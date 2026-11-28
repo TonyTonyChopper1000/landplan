@@ -104,3 +104,17 @@ The v1 HTML file was not available in the repository, so the engine was ported f
   and a farm project's larger minimum plot.
 - **Massing by type**: villas are solid; open plots show see-through "future homes"; farm plots show
   plantation and no buildings. The sun path uses the site's real location when it has one.
+
+## High-rise setbacks (gated apartments)
+- **Rule**: role `HR-SETBACK` per state: setback all round and minimum abutting road by tower height.
+  Telangana: GO Ms 168 (2012) Table IV, bands entered to 30 m (≤21: 7 m / 12 m road, ≤24: 8 / 12,
+  ≤27: 9 / 18, ≤30: 10 / 18). Andhra Pradesh: GO Ms 119 (2017) Table-18, same bands plus 30–35 m:
+  11 m / 24 m road; AP also has `HR-GAP` (open space between blocks = the setback for the height).
+- **Sources**: secondary extracts that agree with each other; the official PDFs could not be fetched
+  from the build environment. All rules are `verify`. AP's Table-18 was replaced by GO Ms 4 (2025),
+  whose values were not legible, so the 2017 bands may be out of date.
+- **No guessing**: bands above the last verified row are not entered. A taller tower (e.g. 40 floors ≈
+  123 m) gets "not checked" with a note, never an interpolated number. Telangana's inter-block distance
+  is not checked for the same reason.
+- **Height** for the table = (floors + 1) × floor height (a ground / stilt storey under the flats).
+- Fixes for setback and gap also re-size the blocks so the towers keep fitting.

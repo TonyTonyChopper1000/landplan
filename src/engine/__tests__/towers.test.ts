@@ -65,3 +65,37 @@ describe('flat schedule', () => {
     expect(finance(layout).months[0].sales).toBeCloseTo(units.find((u) => u.id === 'A-4002')!.price, 0);
   });
 });
+
+describe('high-rise rules', () => {
+  const make = (authority: string, floors: number, extra: Record<string, number> = {}) => {
+    const d = defaultDetails('apartments');
+    return paramsFor('apartments', 'T', { ...d, authority, approachExisting: 18, towers: { ...d.towers, floors, ...extra } });
+  };
+  const check = (p: ReturnType<typeof make>, id: string) => runChecks(generate(p)).find((c) => c.id === id)!;
+  it('checks setback and road inside the entered bands (Telangana GO 168 Table IV)', () => {
+    // 8 floors + ground at 3 m = 27 m: 9 m setback, 18 m road.
+    expect(check(make('HMDA', 8), 'chk-hr-setback').status).toBe('pass');
+    const bad = check(make('HMDA', 8, { setback: 8 }), 'chk-hr-setback');
+    expect(bad.status).toBe('fail');
+    expect(bad.required).toContain('9 m');
+    expect(bad.fixes![0].patch.towers).toEqual({ setback: 9 });
+    const road = check({ ...make('HMDA', 8), site: { ...make('HMDA', 8).site, approachExisting: 12 } }, 'chk-hr-road');
+    expect(road.status).toBe('fail');
+  });
+  it('does not guess above the last verified band', () => {
+    for (const a of ['HMDA', 'APCRDA']) {
+      const c = check(make(a, 40), 'chk-hr-setback');
+      expect(c.status).toBe('not-checked');
+      expect(c.note).toMatch(/not entered yet/);
+    }
+  });
+  it('AP: gap between towers must equal the setback; Telangana gap is not checked', () => {
+    // 10 floors + ground = 33 m: AP band 30–35 m → 11 m.
+    expect(check(make('APCRDA', 10, { gap: 10 }), 'chk-hr-gap').status).toBe('fail');
+    expect(check(make('APCRDA', 10, { gap: 12 }), 'chk-hr-gap').status).toBe('pass');
+    expect(check(make('HMDA', 8), 'chk-hr-gap').status).toBe('not-checked');
+  });
+  it('only runs for apartment projects', () => {
+    expect(runChecks(generate(paramsFor('plots', 'P', defaultDetails('plots')))).some((c) => c.id.startsWith('chk-hr'))).toBe(false);
+  });
+});

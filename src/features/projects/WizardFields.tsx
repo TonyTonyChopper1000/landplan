@@ -5,6 +5,7 @@ import type { Authority, Params, PresetId } from '@/engine/types';
 import { NumberInput, Select, Toggle, cx } from '@/components/ui/controls';
 import type { ProjectDetails, ProjectType } from './types';
 import { DEFAULT_TOWERS, floorPlate, type TowerSpec } from '@/engine/towers';
+import { highRiseHint } from '@/engine/highrise';
 
 const BoundaryMap = lazy(() => import('./BoundaryMap'));
 
@@ -382,10 +383,11 @@ function TowerFields({ d, set }: { d: ProjectDetails; set: (p: Partial<ProjectDe
       <L label="Sales pace" hint={`${t.buildMonths} months to handover`}>
         <NumberInput label="Units sold per month" unit="units/mo" value={t.unitsPerMonth} min={1} max={500} step={1} onChange={(v) => put({ unitsPerMonth: v })} className="h-9" />
       </L>
-      <L label="Tower setback" hint="from block edge · verify for the height">
+      <p className="text-[12px] text-lane-dim md:col-span-2">{highRiseHint(d.authority, t.floors, t.floorHeight)}</p>
+      <L label="Tower setback" hint="all round, from the block edge">
         <NumberInput label="Tower setback" unit="m" value={t.setback} min={3} max={40} step={0.5} onChange={(v) => put({ setback: v })} className="h-9" />
       </L>
-      <L label="Gap between towers" hint="verify for the height">
+      <L label="Gap between towers" hint="open space between blocks">
         <NumberInput label="Tower gap" unit="m" value={t.gap} min={3} max={60} step={0.5} onChange={(v) => put({ gap: v })} className="h-9" />
       </L>
     </>

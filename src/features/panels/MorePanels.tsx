@@ -4,6 +4,7 @@ import { DIRS } from '@/engine/types';
 import { Caps, Field, NumberInput, Row, Segmented, Select, Toggle } from '@/components/ui/controls';
 import { SQYD } from '@/engine/geometry';
 import { blocksForTowers, floorPlate, type TowerSpec } from '@/engine/towers';
+import { highRiseHint } from '@/engine/highrise';
 
 export function PlotsPanel() {
   const pl = useProject((s) => s.params.plots);
@@ -167,6 +168,7 @@ export function MoneyPanel() {
 /** Gated apartments: floors, flat mix and tower placement, edited on the layout parameters. */
 export function TowersPanel() {
   const t = useProject((s) => s.params.towers);
+  const authority = useProject((s) => s.params.site.authority);
   const put = (patch: Partial<TowerSpec>) =>
     useProject.getState().update((p) => {
       const next = { ...p.towers, ...patch };
@@ -210,7 +212,7 @@ export function TowersPanel() {
       <Field label="Sales pace" unit="units/mo" value={t.unitsPerMonth} min={1} max={500} step={1} onChange={(v) => put({ unitsPerMonth: v })} />
       <Field label="Tower setback" unit="m" value={t.setback} min={3} max={40} step={0.5} onChange={(v) => put({ setback: v })} />
       <Field label="Tower gap" unit="m" value={t.gap} min={3} max={60} step={0.5} onChange={(v) => put({ gap: v })} />
-      <p className="text-[11px] text-lane-dim">Setback and gap are your inputs; verify them against the building rules for a {(t.floors * t.floorHeight).toFixed(0)} m tower.</p>
+      <p className="text-[11px] text-lane-dim">{highRiseHint(authority, t.floors, t.floorHeight)} The Feasibility tab checks setback, road and gap.</p>
     </div>
   );
 }

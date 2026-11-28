@@ -25,7 +25,7 @@ describe('road table bands', () => {
 describe('rules seed data', () => {
   it('encodes every seed rule with source and status', () => {
     const tg = RULES.filter((r) => r.state === 'TG');
-    expect(tg.length).toBe(30);
+    expect(tg.length).toBe(31);
     for (const r of RULES) expect(r.sourceUrl).toMatch(/^https:\/\//);
     for (const r of tg) {
       expect(r.lastVerified).toBe('2026-11-17');
@@ -35,7 +35,7 @@ describe('rules seed data', () => {
     const ids = new Set(tg.map((r) => r.id));
     for (const r of RULES.filter((x) => x.state !== 'TG')) {
       expect(r.status).toBe('verify');
-      expect(ids.has(r.role) || r.role === 'OS-ROADS-40').toBe(true);
+      expect(ids.has(r.role) || ['OS-ROADS-40', 'HR-GAP'].includes(r.role)).toBe(true);
       for (const a of r.authorities) expect(PROFILES[a]?.state).toBe(r.state);
     }
     expect(Object.keys(CONFLICT_GROUPS)).toEqual(['mortgage', 'os-split', 'hmda-frontage']);

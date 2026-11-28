@@ -6,6 +6,7 @@ import { ACRE, HECTARE, polyDistance } from './geometry';
 import { mortgagedArea } from './mortgage';
 import { base, choice, m2, pct, type Check } from './checkutil';
 import { geometryChecks2 } from './checks2';
+import { highRiseChecks } from './highrise';
 import type { Layout, Params } from './types';
 
 export * from './checkutil';
@@ -80,6 +81,7 @@ export function runChecks(layout: Layout): Check[] {
     checks.push(c);
   }
   checks.push(...geometryChecks2(layout, { park, util, social, net }));
+  checks.push(...highRiseChecks(layout));
 
   // Mortgage
   {

@@ -12,7 +12,43 @@ const RULES_TEXT = 'https://www.legitquest.com/act/andhra-pradesh-land-developme
 const GO178 = 'https://www.teamleaseregtech.com/updates/article/11146/government-of-andhra-pradesh-amends-the-ap-land-development-layout-and/';
 const AP = ['APCRDA', 'AP-UDA', 'AP-DTCP'];
 
+const BR2017 = 'https://crda.ap.gov.in/apcrdacommuni/media/apcrdadocs/developmentpromotion/Andhra%20Pradesh%20G.O.Ms.No.119,Dt.28-03-2017-AP%20Building%20Rules-2017.pdf';
+
 export const ANDHRA_RULES: Seed[] = [
+  {
+    id: 'AP-HR-SETBACK',
+    role: 'HR-SETBACK',
+    state: 'AP',
+    lastVerified: '2026-11-28',
+    title: 'High-rise setback all round and minimum road, by height',
+    category: 'Built form',
+    authorities: AP,
+    reference: 'AP Building Rules 2017 (GO Ms 119) Table-18; replaced by GO Ms 4 (2025)',
+    value: { bands: [{ maxH: 21, road: 12, setback: 7 }, { maxH: 24, road: 12, setback: 8 }, { maxH: 27, road: 18, setback: 9 }, { maxH: 30, road: 18, setback: 10 }, { maxH: 35, road: 24, setback: 11 }], confirmedTo: 35 },
+    valueLabel: '≤21 m: 7 m / 12 m road · … · 30–35 m: 11 m / 24 m road',
+    summary: 'Setback on every side and minimum abutting road by height, from the 2017 Table-18 (bands up to 35 m). GO Ms 4 of 2025 replaced the table; verify against it. Taller towers are not checked.',
+    sourceUrl: BR2017,
+    sourceType: 'secondary',
+    status: 'verify',
+    usedBy: ['chk-hr-setback', 'chk-hr-road'],
+  },
+  {
+    id: 'AP-HR-GAP',
+    role: 'HR-GAP',
+    state: 'AP',
+    lastVerified: '2026-11-28',
+    title: 'Open space between high-rise blocks equals the setback',
+    category: 'Built form',
+    authorities: AP,
+    reference: 'AP Building Rules 2017 (GO Ms 119), Table-18 Column (E)',
+    value: 'setback',
+    valueLabel: 'gap ≥ setback for the height',
+    summary: 'The open space between two high-rise blocks is to be at least the setback of Column (E) of Table-18 for their height.',
+    sourceUrl: BR2017,
+    sourceType: 'secondary',
+    status: 'verify',
+    usedBy: ['chk-hr-gap'],
+  },
   {
     id: 'AP-OS-10',
     role: 'OS-10',
