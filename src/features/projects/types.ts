@@ -4,7 +4,14 @@ import type { Authority, Params, PlotSize, PresetId } from '@/engine/types';
 export type ProjectType = 'plots' | 'villas' | 'farm';
 
 /** Real land boundary chosen in the wizard: local metres centred on `anchor`. */
-export type Boundary = { polygon: { x: number; y: number }[]; anchor: { lat: number; lon: number }; source: 'drawn' | 'import'; located?: boolean };
+export type Boundary = {
+  polygon: { x: number; y: number }[];
+  anchor: { lat: number; lon: number };
+  source: 'drawn' | 'import';
+  located?: boolean;
+  /** Index of the polygon edge (i → i+1, counter-clockwise ring) that faces the approach road. */
+  approachEdge?: number;
+};
 
 export type ProjectDetails = {
   location: string;
@@ -134,7 +141,7 @@ export function paramsFor(type: ProjectType, name: string, d: ProjectDetails): P
       approachMP: d.approachMP,
       recordAcres: d.acres,
       recordGuntas: d.guntas,
-      ...(d.boundary ? { source: d.boundary.source, polygon: d.boundary.polygon, anchor: d.boundary.anchor, bearings: [] } : {}),
+      ...(d.boundary ? { source: d.boundary.source, polygon: d.boundary.polygon, anchor: d.boundary.anchor, bearings: [], approachEdge: d.boundary.approachEdge ?? null } : {}),
     },
     money: { ...p.money, baseRate: d.baseRate, devCost: d.devCost, landCost: d.landCostPerAcre },
   };
