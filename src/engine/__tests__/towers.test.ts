@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { generate } from '../layout';
 import { finance } from '../finance';
 import { runChecks } from '../checks';
-import { floorPlate, placeTowers, towerStats } from '../towers';
+import { floorPlate, placeTowers, towerStats, unitsOf } from '../towers';
 import { defaultDetails, paramsFor } from '../../features/projects/types';
 
 describe('gated apartments', () => {
@@ -36,5 +36,32 @@ describe('gated apartments', () => {
     expect(f.revenue).toBeGreaterThan(st.revenue * 0.99);
     expect(f.totalCost).toBeGreaterThan(st.buildCost);
     expect(runChecks(layout).find((c) => c.id === 'chk-mortgage')!.status).toBe('na');
+  });
+});
+
+describe('flat schedule', () => {
+  const p = paramsFor('apartments', 'Skyline', defaultDetails('apartments'));
+  it('numbers every flat A-101 … and prices the floor rise', () => {
+    const layout = generate(p);
+    const units = unitsOf(layout);
+    const st = towerStats(layout, p.towers, placeTowers(layout, p.towers));
+    expect(units.length).toBe(st.units);
+    expect(units[0].id).toBe('A-101');
+    expect(units.some((u) => u.id === 'A-4002')).toBe(true);
+    expect(new Set(units.map((u) => u.id)).size).toBe(units.length);
+    const top = units.find((u) => u.id === 'A-4001')!;
+    const low = units.find((u) => u.id === 'A-501')!;
+    expect(top.type).toBe(low.type);
+    expect(top.price / top.saleableSqft - low.price / low.saleableSqft).toBeCloseTo(35 * p.towers.floorRise, 6);
+    expect(units.filter((u) => u.floor === 7 && u.tower === 'A').map((u) => u.type).sort()).toEqual(['2 BHK', '2 BHK', '2 BHK', '3 BHK', '3 BHK']);
+    expect(Math.abs(units.reduce((s, u) => s + u.price, 0) - st.revenue)).toBeLessThan(1);
+  });
+  it('keeps status and price overrides per flat, and sold flats count at launch', () => {
+    const sold = { ...p, unitInventory: { 'A-4002': { status: 'Sold' as const }, 'A-101': { price: 1 } } };
+    const layout = generate(sold);
+    const units = unitsOf(layout);
+    expect(units.find((u) => u.id === 'A-4002')!.status).toBe('Sold');
+    expect(units.find((u) => u.id === 'A-101')!.price).toBe(1);
+    expect(finance(layout).months[0].sales).toBeCloseTo(units.find((u) => u.id === 'A-4002')!.price, 0);
   });
 });

@@ -102,6 +102,8 @@ export type Params = {
   cad: CadDoc;
   /** Gated apartments: towers, floors and the flat mix per floor. */
   towers: TowerSpec;
+  /** Apartments: status and price overrides per flat, keyed by unit number (e.g. "A-4002"). */
+  unitInventory: Record<string, { status?: PlotStatus; price?: number }>;
 };
 
 export type DocStatus = 'pending' | 'in-progress' | 'done' | 'na';

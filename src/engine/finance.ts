@@ -1,6 +1,6 @@
 import { SQYD } from './geometry';
 import { applyMortgage } from './mortgage';
-import { placeTowers, towerStats } from './towers';
+import { placeTowers, towerStats, towerUnits } from './towers';
 import type { Layout, Params, Plot } from './types';
 
 export type Month = { m: number; sales: number; spend: number; release: number; net: number; cumulative: number };
@@ -164,12 +164,15 @@ function apartmentFinance(layout: Layout, o: Opts): Finance {
   const devCost = (siteDev + st.buildCost) * (o.cost ?? 1);
   const fees = layout.gross * m.approvalFee;
   const roadImpact = roadImpactFee(params, fees);
-  const unitPrice = st.units ? (st.revenue / st.units) * (o.rate ?? 1) : 0;
+  // Sell the real flat list: sold flats count at launch, the rest go in floor order at the sales pace.
+  const all = towers.flatMap((t) => towerUnits(t, spec, params.unitInventory ?? {}));
+  const price = (u: (typeof all)[number]) => u.price * (o.rate ?? 1);
+  const sold = all.filter((u) => u.status === 'Sold');
+  const queue = all.filter((u) => u.status !== 'Sold' && u.status !== 'Held').sort((a, b) => a.floor - b.floor);
   const velocity = Math.max(0.1, spec.unitsPerMonth * (o.velocity ?? 1));
   const build = Math.max(6, spec.buildMonths);
   const esc = (mm: number) => Math.pow(1 + m.escalation / 100, mm / 12);
   const months: Month[] = [];
-  let left = st.units;
   let carry = 0;
   let revenue = 0;
   let cum = 0;
@@ -177,20 +180,20 @@ function apartmentFinance(layout: Layout, o: Opts): Finance {
   for (let mm = 0; mm <= 360; mm++) {
     let spend = mm === 0 ? landCost + fees + roadImpact : 0;
     if (mm >= 1 && mm <= build) spend += devCost / build;
-    let sales = 0;
-    if (mm >= 1 && left > 0) {
+    let sales = mm === 0 ? sold.reduce((s, u) => s + price(u), 0) : 0;
+    if (mm >= 1 && queue.length) {
       carry += velocity;
-      const n = Math.min(left, Math.floor(carry));
-      carry -= n;
-      left -= n;
-      sales = n * unitPrice * esc(mm);
-      if (n) lastSale = mm;
+      while (carry >= 1 && queue.length) {
+        sales += price(queue.shift()!) * esc(mm);
+        carry -= 1;
+        lastSale = mm;
+      }
     }
     revenue += sales;
     const net = sales - spend;
     cum += net;
     months.push({ m: mm, sales, spend, release: 0, net, cumulative: cum });
-    if (mm >= build && left <= 0) break;
+    if (mm >= build && !queue.length) break;
   }
   const totalCost = landCost + devCost + fees + roadImpact;
   const profit = revenue - totalCost;
@@ -206,7 +209,7 @@ function apartmentFinance(layout: Layout, o: Opts): Finance {
     totalCost,
     profit,
     marginPct: revenue > 0 ? (profit / revenue) * 100 : 0,
-    sellableNow: st.units * unitPrice,
+    sellableNow: all.filter((u) => u.status === 'Available').reduce((s, u) => s + price(u), 0),
     mortgagedValue: 0,
     months,
     irr: r === null ? null : (Math.pow(1 + r, 12) - 1) * 100,

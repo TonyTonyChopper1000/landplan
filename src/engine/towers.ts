@@ -7,7 +7,7 @@
 // (Telangana GO Ms 168 / Andhra Pradesh building rules) for the tower height before relying on them.
 
 import { FT, pointInRegion, rotate, type Pt } from './geometry';
-import type { Layout } from './types';
+import type { Layout, PlotStatus } from './types';
 
 export type FlatType = { name: string; perFloor: number; carpetSqft: number };
 export type TowerSpec = {
@@ -25,6 +25,9 @@ export type TowerSpec = {
   gap: number;
   /** Selling rate per sq ft of super built-up area (₹). */
   ratePerSqft: number;
+  /** Floor-rise premium: ₹ per sq ft added for every floor above `floorRiseFrom`. */
+  floorRise: number;
+  floorRiseFrom: number;
   /** Construction cost per sq ft of built-up area (₹). */
   buildCostPerSqft: number;
   /** Units sold per month. */
@@ -45,6 +48,8 @@ export const DEFAULT_TOWERS: TowerSpec = {
   setback: 16,
   gap: 16,
   ratePerSqft: 9500,
+  floorRise: 30,
+  floorRiseFrom: 5,
   buildCostPerSqft: 4200,
   unitsPerMonth: 25,
   buildMonths: 54,
@@ -202,7 +207,7 @@ export function towerStats(layout: Layout, spec: TowerSpec, towers: Tower[]): To
     heightM: spec.floors * spec.floorHeight,
     parking: spec.mix.reduce((s, f) => s + f.perFloor * spec.floors * n * (f.carpetSqft > 1500 ? 2 : 1), 0),
     population: Math.round(units * 4.5),
-    revenue: saleableSqft * spec.ratePerSqft,
+    revenue: towers.reduce((s, t) => s + towerUnits(t, spec).reduce((a, u) => a + u.basePrice, 0), 0),
     buildCost: (builtUpM2 / SQFT) * spec.buildCostPerSqft,
   };
 }
@@ -212,4 +217,72 @@ export function apartmentKpis(layout: Layout): (TowerStats & { list: Tower[] }) 
   if (layout.params.site.projectType !== 'apartments') return null;
   const list = placeTowers(layout, layout.params.towers);
   return { ...towerStats(layout, layout.params.towers, list), list };
+}
+
+// --- Flat-by-flat schedule ----------------------------------------------------------------
+export type Unit = {
+  /** e.g. "A-4002": tower A, floor 40, flat 02 on that floor. */
+  id: string;
+  tower: string;
+  floor: number;
+  /** Position on the floor, 1 = first bay along the tower. */
+  flat: number;
+  type: string;
+  carpetSqft: number;
+  saleableSqft: number;
+  /** End-of-floor flat (windows on three sides). */
+  corner: boolean;
+  /** Rate × saleable area with the floor rise, before any override. */
+  basePrice: number;
+  price: number;
+  override: boolean;
+  status: PlotStatus;
+};
+
+const towerLetter = (t: Tower) => t.name.replace(/^Tower /, '');
+
+/** Units of one tower, floor 1 to the top; flats numbered along the bays as drawn. */
+export function towerUnits(t: Tower, spec: TowerSpec, inv: Record<string, { status?: PlotStatus; price?: number }> = {}): Unit[] {
+  const carpetOf = new Map(spec.mix.map((m) => [m.name, m.carpetSqft]));
+  const L = towerLetter(t);
+  const out: Unit[] = [];
+  for (let f = 1; f <= t.floors; f++) {
+    const rate = spec.ratePerSqft + Math.max(0, f - spec.floorRiseFrom) * (spec.floorRise ?? 0);
+    t.bays.forEach((b, i) => {
+      const carpet = carpetOf.get(b.type) ?? 0;
+      const saleable = carpet * spec.loading;
+      const id = `${L}-${f}${String(i + 1).padStart(2, '0')}`;
+      const base = saleable * rate;
+      const o = inv[id];
+      out.push({
+        id,
+        tower: L,
+        floor: f,
+        flat: i + 1,
+        type: b.type,
+        carpetSqft: carpet,
+        saleableSqft: saleable,
+        corner: i === 0 || i === t.bays.length - 1,
+        basePrice: base,
+        price: o?.price && o.price > 0 ? o.price : base,
+        override: !!(o?.price && o.price > 0),
+        status: o?.status ?? 'Available',
+      });
+    });
+  }
+  return out;
+}
+
+/** Every flat in an apartments layout (empty for other project types). */
+export function unitsOf(layout: Layout): Unit[] {
+  if (layout.params.site.projectType !== 'apartments') return [];
+  const spec = layout.params.towers;
+  const inv = layout.params.unitInventory ?? {};
+  return placeTowers(layout, spec).flatMap((t) => towerUnits(t, spec, inv));
+}
+
+/** Plot depth and block length so a block holds one row of two towers with setbacks all round. */
+export function blocksForTowers(spec: TowerSpec): { depthFt: number; blockLen: number } {
+  const w = floorPlate(spec).width;
+  return { depthFt: (spec.depth + 2 * spec.setback) / 2 / FT, blockLen: 2 * w + spec.gap + 2 * spec.setback + 1 };
 }

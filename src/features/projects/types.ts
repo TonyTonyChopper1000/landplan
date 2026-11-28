@@ -3,8 +3,7 @@ import type { Authority, Params, PlotSize, PresetId } from '@/engine/types';
 
 export type { ProjectType } from '@/engine/types';
 import type { ProjectType } from '@/engine/types';
-import { DEFAULT_TOWERS, apartmentKpis, floorPlate, type TowerSpec } from '@/engine/towers';
-import { FT } from '@/engine/geometry';
+import { DEFAULT_TOWERS, apartmentKpis, blocksForTowers, type TowerSpec } from '@/engine/towers';
 
 /** Real land boundary chosen in the wizard: local metres centred on `anchor`. */
 export type Boundary = {
@@ -176,12 +175,10 @@ export function paramsFor(type: ProjectType, name: string, d: ProjectDetails): P
   if (type === 'apartments') {
     const spec: TowerSpec = { ...DEFAULT_TOWERS, ...d.towers, mix: (d.towers?.mix ?? DEFAULT_TOWERS.mix).map((m) => ({ ...m })) };
     // Blocks sized for a row of two towers with setbacks all round: depth = tower + 2 × setback.
-    const w = floorPlate(spec).width;
-    const depthFt = (spec.depth + 2 * spec.setback) / 2 / FT;
     p = {
       ...p,
       towers: spec,
-      plots: { ...p.plots, depthFt, blockLen: 2 * w + spec.gap + 2 * spec.setback + 1, sizes: p.plots.sizes.map((s) => ({ ...s, on: false })), mixedDepths: false },
+      plots: { ...p.plots, ...blocksForTowers(spec), sizes: p.plots.sizes.map((s) => ({ ...s, on: false })), mixedDepths: false },
       roads: { ...p.roads, frontage: 12, spine: 18 },
       built: { ...p.built, floors: spec.floors - 1, floorHeight: spec.floorHeight, setbacks: true },
       money: { ...p.money, mortPct: 0, velocity: spec.unitsPerMonth },

@@ -37,9 +37,10 @@ function tower(ctx: SceneCtx, B: Buckets, t: Tower, i: number, floorHeight: numb
   for (const s of [-1, 1]) bx('darkMetal', s * 4.2, -d / 2 - 4, 0.25, 0.25, lobby - 0.6, base);
   // Tower body: one core box, then per-floor slab edges, windows and balconies on top of it.
   const y0 = base + lobby;
-  const H = (t.floors - 1) * floorHeight;
+  // Flats on floors 1 to N above the lobby, matching the unit numbers (A-101 … A-4005).
+  const H = t.floors * floorHeight;
   bx(plaster, 0, 0, w, d, H, y0);
-  for (let f = 0; f < t.floors - 1; f++) {
+  for (let f = 0; f < t.floors; f++) {
     const y = y0 + f * floorHeight;
     bx('white', 0, 0, w + 0.5, d + 0.5, 0.22, y);
     let x = -w / 2;

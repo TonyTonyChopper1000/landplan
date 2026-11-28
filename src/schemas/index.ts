@@ -93,10 +93,13 @@ export const ParamsSchema = z.object({
       gap: num.min(0).max(120),
       ratePerSqft: num.min(0),
       buildCostPerSqft: num.min(0),
+      floorRise: num.min(0).max(5000).optional(),
+      floorRiseFrom: num.int().min(0).max(120).optional(),
       unitsPerMonth: num.min(0.1),
       buildMonths: num.int().min(6).max(240),
     })
     .optional(),
+  unitInventory: z.record(z.string().max(20), z.object({ status: z.enum(['Available', 'Held', 'Booked', 'Sold', 'Mortgaged']).optional(), price: num.min(0).optional() })).optional(),
   cad: z
     .object({
       layers: z.array(z.object({ id: z.string(), name: z.string(), color: z.string(), visible: z.boolean(), locked: z.boolean() })).max(200),

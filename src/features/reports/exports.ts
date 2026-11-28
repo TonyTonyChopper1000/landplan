@@ -1,4 +1,5 @@
 import { useDerived } from '@/state/derived';
+import { unitsOf } from '../../engine/towers';
 import { useProject } from '@/state/project';
 import { toast } from '@/state/ui';
 import { plotPrice } from '@/engine/finance';
@@ -149,4 +150,22 @@ export async function runExport(kind: ExportKind, layoutArg?: Layout): Promise<v
   } catch (e) {
     toast(`Export failed: ${e instanceof Error ? e.message : String(e)}`);
   }
+}
+
+/** Flat-by-flat schedule export (apartments). */
+export async function exportUnits(layout: Layout, kind: 'csv' | 'xlsx'): Promise<void> {
+  const units = unitsOf(layout);
+  const head = ['Flat', 'Tower', 'Floor', 'Flat on floor', 'Type', 'Carpet sq ft', 'Saleable sq ft', 'Corner', 'Status', 'Price INR', 'Price override'];
+  const rows = units.map((u) => [u.id, u.tower, u.floor, u.flat, u.type, Math.round(u.carpetSqft), Math.round(u.saleableSqft), u.corner ? 'Yes' : '', u.status, Math.round(u.price), u.override ? 'Yes' : '']);
+  const base = (layout.params.site.projectName || 'landplan').replace(/[^\w-]+/g, '-').toLowerCase();
+  if (kind === 'csv') {
+    const esc = (v: unknown) => (/[,"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+    save(new Blob([[`# ${DISCLAIMER}`, head.join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n')], { type: 'text/csv' }), `${base}-flats.csv`);
+    return;
+  }
+  const { default: writeXlsxFile } = await import('write-excel-file/browser');
+  const bold = (v: string) => ({ value: v, fontWeight: 'bold' as const });
+  const data = [[{ value: DISCLAIMER, fontWeight: 'bold' as const }], head.map(bold), ...rows.map((r) => r.map((v) => ({ value: v })))];
+  const blob = await writeXlsxFile([{ sheet: 'Flats', data, columns: [{ width: 10 }, { width: 7 }, { width: 7 }, { width: 8 }, { width: 9 }, { width: 11 }, { width: 12 }, { width: 8 }, { width: 10 }, { width: 14 }, { width: 10 }], stickyRowsCount: 2 }]).toBlob();
+  save(blob, `${base}-flats.xlsx`);
 }

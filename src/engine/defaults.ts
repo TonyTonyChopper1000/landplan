@@ -90,6 +90,7 @@ export function defaultParams(): Params {
     documents: {},
     inventory: {},
     cad: emptyCad(),
+    unitInventory: {},
     towers: { ...DEFAULT_TOWERS, mix: DEFAULT_TOWERS.mix.map((m) => ({ ...m })) },
   };
 }
