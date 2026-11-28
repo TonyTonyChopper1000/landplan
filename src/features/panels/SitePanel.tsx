@@ -3,7 +3,7 @@ import { useUi } from '@/state/ui';
 import { go105 } from '@/state/actions';
 import { PRESETS, PRESET_LABELS, parcelFor, presetParcel } from '@/engine/parcel';
 import { reconcile } from '@/engine/reconcile';
-import { PROFILES } from '@/rules/profiles';
+import { authorityOptions } from '@/rules/profiles';
 import { ACRE, GUNTA, area as polyArea } from '@/engine/geometry';
 import type { Authority, PresetId } from '@/engine/types';
 import { Button, Caps, Field, NumberInput, Row, Segmented, Select } from '@/components/ui/controls';
@@ -124,7 +124,7 @@ export function SitePanel() {
         label="Authority profile"
         value={site.authority}
         onChange={(v) => setSection('site', { authority: v as Authority })}
-        options={Object.values(PROFILES).map((p) => ({ value: p.id, label: p.label }))}
+        options={authorityOptions()}
       />
       <Field label="Existing approach road" unit="m" value={site.approachExisting} min={0} max={60} step={0.5} onChange={(v) => setSection('site', { approachExisting: v })} />
       <Field label="Master-plan road width" unit="m" value={site.approachMP} min={0} max={60} step={0.5} onChange={(v) => setSection('site', { approachMP: v })} />

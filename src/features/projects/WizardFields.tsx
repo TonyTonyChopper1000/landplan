@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { PRESETS, PRESET_LABELS } from '@/engine/parcel';
-import { PROFILES } from '@/rules/profiles';
+import { authorityOptions } from '@/rules/profiles';
 import type { Authority, Params, PresetId } from '@/engine/types';
 import { NumberInput, Select, Toggle, cx } from '@/components/ui/controls';
 import type { ProjectDetails, ProjectType } from './types';
@@ -86,7 +86,7 @@ export function SiteStep({
           label="Authority"
           value={d.authority}
           onChange={(v) => set({ authority: v as Authority })}
-          options={Object.values(PROFILES).map((p) => ({ value: p.id, label: p.label }))}
+          options={authorityOptions()}
         />
       </L>
       <L label="Extent (title)" hint="acres + guntas">

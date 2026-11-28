@@ -6,6 +6,7 @@ import { runChecks, tally } from '../checks';
 import { bandFor } from '../roads';
 import { finance, tornado } from '../finance';
 import { RULES, CONFLICT_GROUPS } from '../../rules/regulations';
+import { PROFILES, ruleForRole } from '../../rules/profiles';
 import { circle } from '../clip';
 import { HECTARE, regionArea } from '../geometry';
 import type { Params } from '../types';
@@ -23,10 +24,19 @@ describe('road table bands', () => {
 
 describe('rules seed data', () => {
   it('encodes every seed rule with source and status', () => {
-    expect(RULES.length).toBe(30);
-    for (const r of RULES) {
-      expect(r.sourceUrl).toMatch(/^https:\/\//);
+    const tg = RULES.filter((r) => r.state === 'TG');
+    expect(tg.length).toBe(30);
+    for (const r of RULES) expect(r.sourceUrl).toMatch(/^https:\/\//);
+    for (const r of tg) {
       expect(r.lastVerified).toBe('2026-11-17');
+      expect(r.role).toBe(r.id);
+    }
+    // Partial packs: every rule fills a Telangana role and is flagged for verification.
+    const ids = new Set(tg.map((r) => r.id));
+    for (const r of RULES.filter((x) => x.state !== 'TG')) {
+      expect(r.status).toBe('verify');
+      expect(ids.has(r.role) || r.role === 'OS-ROADS-40').toBe(true);
+      for (const a of r.authorities) expect(PROFILES[a]?.state).toBe(r.state);
     }
     expect(Object.keys(CONFLICT_GROUPS)).toEqual(['mortgage', 'os-split', 'hmda-frontage']);
   });
@@ -137,5 +147,43 @@ describe('performance', () => {
     const cs = runChecks(generate(defaultParams()));
     const t = tally(cs);
     expect(t.verified + t.failing + t.conflict + t.notChecked).toBe(cs.length);
+  });
+});
+
+describe('state rule packs', () => {
+  const ap = (): Params => {
+    const p = applyGo105(defaultParams());
+    return { ...p, site: { ...p.site, authority: 'APCRDA' } };
+  };
+  it('never resolves a role to another state', () => {
+    expect(ruleForRole('OS-10', 'HMDA')?.id).toBe('OS-10');
+    expect(ruleForRole('OS-10', 'APCRDA')?.id).toBe('AP-OS-10');
+    expect(ruleForRole('PL-MIN', 'APCRDA')).toBeNull();
+    expect(ruleForRole('OS-ROADS-40', 'HMDA')).toBeNull();
+  });
+  it('applies AP values where the pack has them and marks the rest not checked', () => {
+    const checks = runChecks(generate(ap()));
+    const by = (id: string) => checks.find((c) => c.id === id)!;
+    expect(by('chk-os-total').ruleIds[0]).toBe('AP-OS-10');
+    expect(['pass', 'fail']).toContain(by('chk-os-total').status);
+    expect(by('chk-os-roads')).toBeDefined();
+    expect(by('chk-approach').ruleIds).toEqual(['AP-RD-APPROACH']);
+    for (const id of ['chk-plot-min', 'chk-road-row', 'chk-mortgage', 'chk-os-split']) {
+      expect(by(id).status).toBe('not-checked');
+      expect(by(id).note).toMatch(/No Andhra Pradesh rule/);
+    }
+  });
+  it('leaves Telangana checks unchanged and without the AP-only check', () => {
+    const checks = runChecks(generate(applyGo105(defaultParams())));
+    expect(checks.some((c) => c.id === 'chk-os-roads')).toBe(false);
+    expect(checks.find((c) => c.id === 'chk-os-total')!.required).toMatch(/^≥ 10%/);
+    expect(checks.every((c) => !c.note?.includes('rule pack'))).toBe(true);
+  });
+  it('caps buffer credit toward open space at half the requirement in AP', () => {
+    const base = ap();
+    const lake = { id: 'L', kind: 'lake' as const, lakeHa: 12, pts: circle({ x: 0, y: 0 }, 60, 24) };
+    const p: Params = { ...base, countBufferAsOpen: true, constraints: [lake] };
+    const c = runChecks(generate(p)).find((x) => x.id === 'chk-os-total')!;
+    expect(c.note).toMatch(/capped at 50% of the requirement/);
   });
 });

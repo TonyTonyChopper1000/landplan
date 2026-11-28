@@ -114,7 +114,17 @@ with sales velocity, price escalation and mortgage release; revenue, profit, mar
 - **30 seed rules** researched 17 Nov 2026, each typed with id, category, authorities, GO reference,
   value, summary, source URL, source type (Official / GO copy / Secondary), status
   (in force / conflict / verify), last-verified date and the checks that use it.
-- **Authority profiles**: HMDA, DTCP, Municipality (GO 105), Custom.
+- **State packs**: rules are grouped by state. Checks ask for a rule *role* (the Telangana rule id, e.g.
+  `OS-10`) and the selected authority's own pack supplies the value; a role with no rule in that pack shows
+  **Not checked — no <state> rule in the pack yet** rather than borrowing another state's number.
+  - **Telangana** (full): HMDA, DTCP, Municipality (GO 105), Custom.
+  - **Andhra Pradesh** (partial, 4 rules, all *Verify*): APCRDA, AP urban development authorities
+    (VMRDA, TUDA, …), AP DTCP. Covers public open space 10%, roads 30% / roads + open space ≥ 40%
+    (new check `chk-os-roads`), green-belt credit capped at 50% of required open space, and widening a
+    public approach road under 12 m to 12 m (G.O.Ms.No.275 of 2017, as amended by G.O.Ms.No.178 of 2020).
+    Layout geometry (road widths by length, buffers, setbacks) still uses the Telangana defaults.
+  - Pickers label authorities by state; Regulations filters by state and authority and only shows the
+    conflicts that apply to the project's authority. Exports stamp the authority's own LP prefix.
 - **Conflict groups** with a per-project choice and audit note: mortgage MG-15 vs MG-25, open-space
   split OS-SPLIT-105 vs OS-SPLIT-MUN, HMDA frontage 12.2 m vs 9 m (LRS).
 - **Overrides** per rule (custom value + mandatory reason) mark the dependent checks "Overridden".

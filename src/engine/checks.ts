@@ -1,5 +1,6 @@
-import { CONFLICT_GROUPS, rule } from '../rules/regulations';
-import { PROFILES, appliesTo } from '../rules/profiles';
+import { CONFLICT_GROUPS, RULES_BY_ID, STATES, rule } from '../rules/regulations';
+import { appliesTo, profileOf, ruleForRole } from '../rules/profiles';
+import { roadsTotal } from './areas';
 import { lakeHa } from './constraints';
 import { ACRE, HECTARE, polyDistance } from './geometry';
 import { mortgagedArea } from './mortgage';
@@ -16,22 +17,29 @@ export function runChecks(layout: Layout): Check[] {
   const park = area('park');
   const util = area('util');
   const social = area('social');
-  const credit = p.countBufferAsOpen
-    ? layout.buffers.filter((b) => b.kind !== 'ht').reduce((s, b) => s + b.area, 0)
-    : 0;
+  // Required share and buffer credit come from the authority's state pack (Telangana: 10%, no cap).
+  const osRule = ruleForRole('OS-10', p.site.authority);
+  const reqPct = osRule ? (osRule.value as number) * 100 : 10;
+  const bfRule = ruleForRole('BF-OS', p.site.authority);
+  const capFrac = bfRule && typeof bfRule.value === 'object' && bfRule.value ? (bfRule.value as { capOfRequired?: number }).capOfRequired : undefined;
+  const rawCredit = p.countBufferAsOpen ? layout.buffers.filter((b) => b.kind !== 'ht').reduce((s, b) => s + b.area, 0) : 0;
+  const credit = capFrac !== undefined ? Math.min(rawCredit, (capFrac * reqPct * net) / 100) : rawCredit;
   const checks: Check[] = [];
 
   // OS-10
   {
-    const c = base('chk-os-total', 'Public-purpose reservation ≥10% of net layout area', ['OS-10', 'BF-OS', 'HT-GREEN']);
+    const ids = [osRule?.id ?? 'OS-10', bfRule?.id ?? 'BF-OS', 'HT-GREEN'];
+    const c = base('chk-os-total', `Public-purpose reservation ≥${reqPct}% of net layout area`, ids);
     const share = ((park + util + social + credit) / net) * 100;
     c.actual = pct(share);
-    c.required = `≥ 10% of ${m2(net)} net`;
-    c.status = share >= 10 - 1e-9 ? 'pass' : 'fail';
-    c.note = credit ? `Includes ${m2(credit)} of buffer counted per Rule 16(1)(e)(ii).` : undefined;
+    c.required = `≥ ${reqPct}% of ${m2(net)} net`;
+    c.status = share >= reqPct - 1e-9 ? 'pass' : 'fail';
+    c.note = credit
+      ? `Includes ${m2(credit)} of buffer counted toward open space${credit < rawCredit ? ` (capped at ${(capFrac ?? 0) * 100}% of the requirement; ${m2(rawCredit)} available)` : ''}.`
+      : undefined;
     c.highlight = { open: layout.open.map((o) => o.id) };
     if (c.status === 'fail') {
-      const want = Math.min(30, Math.ceil(Math.max(p.open.total, 1) * (10 / Math.max(share, 0.1)) + 0.5));
+      const want = Math.min(30, Math.ceil(Math.max(p.open.total, 1) * (reqPct / Math.max(share, 0.1)) + 0.5));
       c.fixes = [{ label: `Raise open space to ${want}%`, patch: { open: { total: want, park: Math.max(p.open.park, want - p.open.util - p.open.social) } } }];
     }
     checks.push(c);
@@ -52,6 +60,22 @@ export function runChecks(layout: Layout): Check[] {
       c.status = ok ? 'pass' : 'fail';
       if (!ok)
         c.fixes = [{ label: `Apply ${v.park}/${v.util}/${v.social} split`, patch: { mode: 'rules', open: { park: v.park, util: v.util, social: v.social } } }];
+    }
+    checks.push(c);
+  }
+  // Roads + open space together (Andhra Pradesh: roads 30%; if short, OS rises so the two reach 40%).
+  const rr = ruleForRole('OS-ROADS-40', p.site.authority);
+  if (rr) {
+    const v = rr.value as { roads: number; combined: number };
+    const c = base('chk-os-roads', `Roads + open space ≥ ${v.combined}% of layout area`, [rr.id]);
+    const roads = (roadsTotal(layout) / net) * 100;
+    const os = ((park + util + social + credit) / net) * 100;
+    c.actual = `${pct(roads)} roads + ${pct(os)} open = ${pct(roads + os)}`;
+    c.required = `roads ${v.roads}%; roads + open ≥ ${v.combined}%`;
+    c.status = roads >= v.roads - 1e-9 || roads + os >= v.combined - 1e-9 ? 'pass' : 'fail';
+    if (c.status === 'fail') {
+      const want = Math.min(30, Math.ceil(p.open.total + (v.combined - roads - os) + 0.5));
+      c.fixes = [{ label: `Raise open space to ${want}%`, patch: { open: { total: want, park: Math.max(p.open.park, want - p.open.util - p.open.social) } } }];
     }
     checks.push(c);
   }
@@ -125,12 +149,19 @@ export function runChecks(layout: Layout): Check[] {
   return finalize(checks, p);
 }
 
-/** Apply authority applicability and overrides. */
+/** Apply state packs, authority applicability and overrides. */
 function finalize(checks: Check[], p: Params): Check[] {
+  const prof = profileOf(p.site.authority);
   return checks.map((c) => {
     const ids = c.ruleIds.map((r) => r.split(':')[0]);
+    // A check backed only by another state's rules has no rule in this authority's pack yet:
+    // say so plainly rather than applying another state's numbers.
+    if (ids.length && ids.every((r) => RULES_BY_ID[r] && RULES_BY_ID[r].state !== prof.state)) {
+      const st = STATES[prof.state].name;
+      return { ...c, status: 'not-checked', actual: '—', required: '—', note: `No ${st} rule for this check in the rule pack yet. Verify against the local rules.`, fixes: undefined, highlight: undefined };
+    }
     if (ids.length && ids.every((r) => !appliesTo(r, p.site.authority))) {
-      return { ...c, status: 'na', note: `Not in the ${PROFILES[p.site.authority].short} profile.`, fixes: undefined };
+      return { ...c, status: 'na', note: `Not in the ${prof.short} profile.`, fixes: undefined };
     }
     const ov = ids.find((r) => p.overrides[r]);
     if (ov) {

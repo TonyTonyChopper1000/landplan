@@ -1,5 +1,5 @@
 import { rule } from '../rules/regulations';
-import { PROFILES } from '../rules/profiles';
+import { profileOf } from '../rules/profiles';
 import { area, polyDistance, segDist, type Poly } from './geometry';
 import type { Layout, Params } from './types';
 
@@ -21,7 +21,7 @@ export type Check = {
 };
 
 export function choice(params: Params, group: string): string | null {
-  return params.ruleChoices[group]?.ruleId ?? PROFILES[params.site.authority].defaults[group] ?? null;
+  return params.ruleChoices[group]?.ruleId ?? profileOf(params.site.authority).defaults[group] ?? null;
 }
 
 export const pct = (n: number) => `${n.toFixed(2)}%`;

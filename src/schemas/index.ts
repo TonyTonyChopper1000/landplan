@@ -1,5 +1,6 @@
 // Shared zod schemas for API inputs and outputs (also exported as JSON Schema / OpenAPI).
 import { z } from 'zod';
+import { AUTHORITY_IDS, PROFILES } from '../rules/profiles';
 
 const num = z.number().finite();
 const pt = z.object({ x: num, y: num });
@@ -12,7 +13,7 @@ export const ParamsSchema = z.object({
     preset: z.enum(['rect', 'tri', 'trap', 'L', 'irr']),
     acres: num.positive().max(2000),
     northOffset: num.min(-360).max(360),
-    authority: z.enum(['HMDA', 'DTCP', 'MUNICIPAL', 'CUSTOM']),
+    authority: z.string().refine((a) => a in PROFILES, { message: `Unknown authority. Use one of ${AUTHORITY_IDS.join(', ')}.` }),
     approachExisting: num.min(0),
     approachMP: num.min(0),
     roadAffected: num.min(0),

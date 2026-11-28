@@ -1,4 +1,5 @@
-// Seed rule library. Researched 17 Nov 2026. Every engine check references these by id.
+// Seed rule library. Telangana researched 17 Nov 2026; other states live in ./packs. Checks look rules
+// up by role (the Telangana id), so each state pack supplies its own value for the same check.
 // Rules change by GO: verify each against the current text before relying on it.
 
 export type RuleCategory =
@@ -11,12 +12,26 @@ export type RuleCategory =
   | 'NOCs'
   | 'Process'
   | 'Built form';
-export type RuleAuthority = 'HMDA' | 'DTCP' | 'MUNICIPAL';
+/** Authority ids (see rules/profiles.ts); each belongs to one state pack. */
+export type RuleAuthority = string;
+/** States with a rule pack. Telangana is complete; others are partial and grow pack by pack. */
+export type StateId = 'TG' | 'AP';
+export const STATES: Record<StateId, { name: string; coverage: 'full' | 'partial' }> = {
+  TG: { name: 'Telangana', coverage: 'full' },
+  AP: { name: 'Andhra Pradesh', coverage: 'partial' },
+};
 export type SourceType = 'official' | 'go-copy' | 'secondary';
 export type RuleStatus = 'in-force' | 'conflict' | 'verify';
 
 export type Rule = {
   id: string;
+  /** State pack the rule belongs to. */
+  state: StateId;
+  /**
+   * The check slot this rule fills. Checks ask for a role (the Telangana rule id, e.g. 'OS-10');
+   * each state supplies its own rule for that role. Telangana rules fill their own id.
+   */
+  role: string;
   title: string;
   category: RuleCategory;
   authorities: RuleAuthority[];
@@ -29,7 +44,7 @@ export type Rule = {
   status: RuleStatus;
   conflictsWith?: string[];
   conflictGroup?: string;
-  lastVerified: '2026-11-17';
+  lastVerified: string;
   usedBy: string[];
 };
 
@@ -41,6 +56,8 @@ export const ROAD_TABLE: RoadBand[] = [
   { maxLen: Infinity, row: 24, splay: 6, carriageway: 'per IRC' },
 ];
 
+import { ANDHRA_RULES } from './packs/andhra';
+
 const FAQ = 'https://tgbpass.telangana.gov.in/html/docs/FAQ_Layout.docx.pdf';
 const LAYOUT_RULES = 'https://www.scribd.com/document/628855812/Layout-Rules-telangana';
 const GO168 = 'https://www.scribd.com/doc/238258500/GOMsNo168';
@@ -48,7 +65,7 @@ const LRS = 'https://www.hmda.gov.in/wp-content/uploads/2020/07/LRS1.pdf';
 const ALL: RuleAuthority[] = ['HMDA', 'DTCP', 'MUNICIPAL'];
 const V = '2026-11-17' as const;
 
-type Seed = Omit<Rule, 'lastVerified' | 'usedBy'> & { usedBy?: string[] };
+export type Seed = Omit<Rule, 'lastVerified' | 'usedBy' | 'state' | 'role'> & { usedBy?: string[]; state?: StateId; role?: string; lastVerified?: string };
 
 const seed: Seed[] = [
   { id: 'OS-10', title: 'Public-purpose reservation', category: 'Open space', authorities: ALL, reference: 'GO Ms 105 (2021)', value: 0.1, valueLabel: '≥10% of layout area', summary: 'At least 10% of the net layout area is reserved for public purposes (open space, utilities, social infrastructure).', sourceUrl: FAQ, sourceType: 'official', status: 'in-force', usedBy: ['chk-os-total'] },
@@ -83,7 +100,7 @@ const seed: Seed[] = [
   { id: 'RD-HMDA-122', title: 'HMDA frontage road (v1 rule)', category: 'Roads', authorities: ['HMDA'], reference: 'HMDA guidance vs LRS', value: { design: 12.2, lrs: 9 }, valueLabel: '12.2 m vs 9 m', summary: '12.2 m design minimum; 9 m is an LRS regularisation standard. Pick which to apply.', sourceUrl: LRS, sourceType: 'official', status: 'conflict', conflictGroup: 'hmda-frontage', usedBy: ['chk-frontage'] },
 ];
 
-export const RULES: Rule[] = seed.map((r) => ({ ...r, lastVerified: V, usedBy: r.usedBy ?? [] }));
+export const RULES: Rule[] = [...seed, ...ANDHRA_RULES].map((r) => ({ ...r, state: r.state ?? 'TG', role: r.role ?? r.id, lastVerified: r.lastVerified ?? V, usedBy: r.usedBy ?? [] }));
 export const RULES_BY_ID: Record<string, Rule> = Object.fromEntries(RULES.map((r) => [r.id, r]));
 export const rule = (id: string): Rule => {
   const r = RULES_BY_ID[id];
@@ -130,4 +147,4 @@ export const DOCUMENT_CHECKS: { id: string; title: string; rule?: string }[] = [
   { id: 'doc-si-use', title: 'SI parcels restricted to permitted uses', rule: 'SI-USE' },
 ];
 
-export const RULES_VERSION = '2026.11.17';
+export const RULES_VERSION = '2026.11.28';

@@ -68,3 +68,22 @@ The v1 HTML file was not available in the repository, so the engine was ported f
   max(18 m, MP width) along the approach edge). Parity mode keeps the numeric deduction only.
 - **Benchmark**: the HMDA LP 000091 boundary is not digitised yet; the harness uses an equal-area
   rectangle and flags the result as approximate.
+
+## State rule packs
+- **Roles, not ids**: every Telangana rule id doubles as a *role*. A check calls
+  `ruleForRole(role, authority)` and gets the rule from the authority's own state pack, so adding a
+  state never changes Telangana results (the parity fixtures are untouched).
+- **No borrowing**: if a state pack has no rule for a role, the check is reported *not checked* with a
+  note naming the state. Silently applying another state's threshold would be wrong in a way users
+  could not see.
+- **Partial packs are labelled**: `STATES[id].coverage` drives the "(partial rules)" tag in pickers and
+  the note on the Regulations page. Every rule in a partial pack is `status: 'verify'`.
+- **Andhra Pradesh**: written from secondary summaries of G.O.Ms.No.275 (2017) and G.O.Ms.No.178 (2020)
+  because the official GO PDFs could not be downloaded from the build environment. Only corroborated
+  values were entered; minimum plot, the road-width table, mortgage share, buffers and setbacks are
+  deliberately absent until checked against the GO text.
+- **Geometry**: the road table, constraint buffers and massing setbacks still come from the Telangana
+  rules for every state. Moving them per pack is the next step once a pack has those values.
+- **Adding a state**: add `src/rules/packs/<state>.ts` with `Seed[]` (each with `state`, `role`,
+  `lastVerified`), register its id in `STATES` and spread it into `RULES` in `regulations.ts`, add its
+  authorities to `PROFILES` in `profiles.ts`, and extend the "state rule packs" tests.

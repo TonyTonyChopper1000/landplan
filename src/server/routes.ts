@@ -48,7 +48,7 @@ const routes: [string, RegExp, Handler][] = [
     if (req.headers['if-none-match'] === etag) return { status: 304, text: '', contentType: 'text/plain', headers: { etag } };
     return json(200, { version: RULES_VERSION, rules: RULES, conflictGroups: CONFLICT_GROUPS, documentChecks: DOCUMENT_CHECKS }, { etag, 'cache-control': 'public, max-age=300' });
   }],
-  ['GET', /^\/rules\/profiles\/([A-Za-z]+)$/, async (_req, m) => {
+  ['GET', /^\/rules\/profiles\/([A-Za-z-]+)$/, async (_req, m) => {
     const a = m[1].toUpperCase() as Authority;
     const prof = PROFILES[a];
     if (!prof) throw new Problem(404, 'Unknown authority', `Use one of ${Object.keys(PROFILES).join(', ')}.`);

@@ -1,7 +1,8 @@
 import type { Poly, Pt, Rect, Region } from './geometry';
 
 export type PresetId = 'rect' | 'tri' | 'trap' | 'L' | 'irr';
-export type Authority = 'HMDA' | 'DTCP' | 'MUNICIPAL' | 'CUSTOM';
+/** Authority profile id from rules/profiles.ts (e.g. 'HMDA', 'APCRDA'); each belongs to a state pack. */
+export type Authority = string;
 export type Dir8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
 export const DIRS: Dir8[] = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 export type EngineMode = 'parity' | 'rules';
