@@ -28,7 +28,11 @@ export function aerialPose(ctx: SceneCtx): { pos: THREE.Vector3; target: THREE.V
   // From the entrance side, slightly off-axis, like a brochure hero shot.
   const dir = new THREE.Vector3(out.x * 0.85 + ctx.gate.tangent.x * 0.5, 0, -(out.y * 0.85 + ctx.gate.tangent.y * 0.5)).normalize();
   const target = v(ctx.centre.x, ctx.centre.y, 0);
-  return { pos: target.clone().addScaledVector(dir, s * 0.62).add(new THREE.Vector3(0, s * 0.42, 0)), target };
+  // Tall towers need the camera further out and higher to frame the whole community.
+  const tall = ctx.type === 'apartments' ? ctx.layout.params.towers.floors * ctx.layout.params.towers.floorHeight : 0;
+  if (!tall) return { pos: target.clone().addScaledVector(dir, s * 0.62).add(new THREE.Vector3(0, s * 0.42, 0)), target };
+  const reach = Math.max(s * 1.1, tall * 2.4);
+  return { pos: target.clone().addScaledVector(dir, reach).add(new THREE.Vector3(0, tall * 1.15, 0)), target: target.clone().setY(tall * 0.42) };
 }
 
 export function Cameras({ ctx, onFilmEnd }: { ctx: SceneCtx; onFilmEnd?: () => void }) {
@@ -215,7 +219,7 @@ export function Cameras({ ctx, onFilmEnd }: { ctx: SceneCtx; onFilmEnd?: () => v
           <MapControls makeDefault target={[ctx.centre.x, 0, -ctx.centre.y]} enableRotate={false} screenSpacePanning />
         </>
       )}
-      {mode === 'aerial' && !filming && <OrbitControls ref={orbit} makeDefault target={pose.target} maxPolarAngle={Math.PI / 2.08} minDistance={8} maxDistance={s * 3} enableDamping dampingFactor={0.12} />}
+      {mode === 'aerial' && !filming && <OrbitControls ref={orbit} makeDefault target={pose.target} maxPolarAngle={Math.PI / 2.08} minDistance={8} maxDistance={Math.max(s * 3, ctx.type === 'apartments' ? ctx.layout.params.towers.floors * ctx.layout.params.towers.floorHeight * 5 : 0)} enableDamping dampingFactor={0.12} />}
     </>
   );
 }

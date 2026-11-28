@@ -1,6 +1,6 @@
 // Optimizer Web Worker (Comlink). Streams each candidate result; cancel by terminating the worker.
 import * as Comlink from 'comlink';
-import { candidates, toGrid, type Candidate } from './optimize';
+import { candidates, toGrid, yieldOf, type Candidate } from './optimize';
 import { generate, prepare } from './layout';
 import { finance } from './finance';
 import { runChecks, tally } from './checks';
@@ -17,8 +17,7 @@ const api = {
       const layout = generate(params, toGrid(c), prep);
       const res: Candidate = {
         ...c,
-        plotted: layout.plotted,
-        plots: layout.plots.length,
+        ...yieldOf(layout),
         margin: finance(layout).marginPct,
         failing: tally(runChecks(layout)).failing,
       };

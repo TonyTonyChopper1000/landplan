@@ -1,6 +1,6 @@
 import type { Rect } from '@/engine/geometry';
 import type { Layout } from '@/engine/types';
-import { Defs, OpenLayer, ParcelLayer, PlotsLayer, RoadsLayer, ConstraintLayer } from '@/features/studio/layers';
+import { Defs, OpenLayer, ParcelLayer, PlotsLayer, RoadsLayer, ConstraintLayer, TowersLayer } from '@/features/studio/layers';
 
 export function StaticPlan({ layout, view, label }: { layout: Layout; view: Rect; label: string }) {
   const pad = 20;
@@ -13,6 +13,7 @@ export function StaticPlan({ layout, view, label }: { layout: Layout; view: Rect
       <OpenLayer layout={layout} genKey={0} />
       <RoadsLayer layout={layout} genKey={0} />
       <PlotsLayer layout={layout} genKey={0} />
+      <TowersLayer layout={layout} s={0.6} />
     </svg>
   );
 }

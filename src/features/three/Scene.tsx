@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { placeTowers } from '@/engine/towers';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -44,7 +45,7 @@ export function Scene({ layout, sun, fly, onFlyEnd }: { layout: Layout; sun: { e
   // see-through "future homes" envelopes; farm plots carry plantation, not buildings.
   const type = p.site.projectType ?? 'plots';
   const buildings = useMemo(() => {
-    if (type === 'farm') return [];
+    if (type === 'farm' || type === 'apartments') return [];
     const h = (p.built.floors + 1) * p.built.floorHeight;
     return layout.plots
       .filter((q) => !q.irregular)
@@ -58,6 +59,30 @@ export function Scene({ layout, sun, fly, onFlyEnd }: { layout: Layout; sun: { e
         return { no: q.no, x: c.x, z: -c.y, w: Math.max(0.5, r.x1 - r.x0 - 2 * side), d: Math.max(0.5, y1 - y0), h, color: BAND(q.sizeSqYd, false) };
       });
   }, [layout.plots, p.built, theta, origin, type]);
+
+  // Apartments: each tower as a stack of floor slabs (a thin gap between floors reads as floor lines).
+  const floorsList = useMemo(() => {
+    if (type !== 'apartments') return [];
+    const out: { x: number; z: number; y: number; w: number; d: number; h: number; rot: number }[] = [];
+    const fh = p.towers.floorHeight;
+    for (const t of placeTowers(layout, p.towers))
+      for (let f = 0; f < t.floors; f++) out.push({ x: t.centre.x, z: -t.centre.y, y: f * fh + 0.06, w: t.w, d: t.d, h: fh * 0.9, rot: (t.theta * Math.PI) / 180 });
+    return out;
+  }, [layout, p.towers, type]);
+  const fRef = useRef<THREE.InstancedMesh>(null);
+  useEffect(() => {
+    const m = fRef.current;
+    if (!m) return;
+    const o = new THREE.Object3D();
+    floorsList.forEach((b, i) => {
+      o.position.set(b.x, b.y + b.h / 2, b.z);
+      o.rotation.set(0, b.rot, 0);
+      o.scale.set(b.w, b.h, b.d);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+    });
+    m.instanceMatrix.needsUpdate = true;
+  }, [floorsList]);
 
   const bRef = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
@@ -188,6 +213,12 @@ export function Scene({ layout, sun, fly, onFlyEnd }: { layout: Layout; sun: { e
         <boxGeometry args={[1, 1, 1]} />
         {type === 'villas' ? <meshStandardMaterial roughness={0.7} /> : <meshStandardMaterial roughness={0.7} transparent opacity={0.28} depthWrite={false} />}
       </instancedMesh>
+      {floorsList.length > 0 && (
+        <instancedMesh key={`f${floorsList.length}`} ref={fRef} args={[undefined, undefined, floorsList.length]} castShadow receiveShadow>
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial color="#d9dde2" roughness={0.6} />
+        </instancedMesh>
+      )}
       <instancedMesh key={`t${trees.length}`} ref={tRef} args={[undefined, undefined, trees.length]} castShadow>
         <coneGeometry args={[2.2, 6.4, 7]} />
         <meshStandardMaterial color="#3E8A5A" roughness={0.9} />

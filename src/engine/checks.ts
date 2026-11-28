@@ -85,6 +85,11 @@ export function runChecks(layout: Layout): Check[] {
   {
     const pick = choice(p, 'mortgage');
     const c = base('chk-mortgage', 'Mortgage share of plotted area', ['MG-15', 'MG-25']);
+    if (p.site.projectType === 'apartments') {
+      c.status = 'na';
+      c.note = 'Apartments: the layout mortgage of plotted area does not apply; building permits carry their own mortgage of built-up area. Not checked here.';
+      checks.push(c);
+    } else {
     const share = layout.plotted ? (mortgagedArea(layout.plots) / layout.plotted) * 100 : 0;
     c.actual = pct(share);
     if (!pick) {
@@ -99,6 +104,7 @@ export function runChecks(layout: Layout): Check[] {
     }
     c.highlight = { plots: layout.plots.filter((x) => x.mortgaged).map((x) => x.no) };
     checks.push(c);
+    }
   }
   // Works window
   {

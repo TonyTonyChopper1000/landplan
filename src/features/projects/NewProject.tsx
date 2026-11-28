@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import * as Comlink from 'comlink';
 import { link, navigate } from '@/router';
 import { generate } from '@/engine/layout';
+import { placeTowers, towerStats } from '@/engine/towers';
 import { compute } from '@/state/derived';
 import type { Candidate } from '@/engine/optimize';
 import type { OptimizerApi } from '@/engine/worker';
@@ -16,7 +17,7 @@ import { PageChrome } from './PageChrome';
 import { TypeGlyph } from './TypeGlyph';
 import { PlanStep, SiteStep } from './WizardFields';
 import { createProject, newId, saveProject } from './repo';
-import { TYPE_INFO, defaultDetails, paramsFor, type ProjectDetails, type ProjectMeta, type ProjectType } from './types';
+import { TYPE_INFO, defaultDetails, paramsFor, summarize, type ProjectDetails, type ProjectMeta, type ProjectType } from './types';
 
 const STEPS = ['Type', 'Site', 'Plan', 'Generate'] as const;
 
@@ -56,11 +57,15 @@ export function NewProject() {
   const quick = useMemo(() => {
     try {
       const l = generate(params);
-      return { plots: l.plots.length, saleable: (l.plotted / l.gross) * 100 };
+      if (type === 'apartments') {
+        const st = towerStats(l, params.towers, placeTowers(l, params.towers));
+        return { plots: st.units, saleable: st.fsi * 100, towers: st.towers };
+      }
+      return { plots: l.plots.length, saleable: (l.plotted / l.gross) * 100, towers: 0 };
     } catch {
       return null;
     }
-  }, [params]);
+  }, [params, type]);
   const canNext = step === 1 ? name.trim().length > 0 && details.acres > 0 : true;
 
   /** Where the project now lives, once its details are saved (so a failed search can still open it). */
@@ -115,7 +120,7 @@ export function NewProject() {
       const final = withGrid(best);
       const d = compute(final);
       const t = new Date().toISOString();
-      const summary = d.layout && d.fin ? { plots: d.layout.plots.length, saleablePct: (d.layout.plotted / d.layout.gross) * 100, revenue: d.fin.revenue, marginPct: d.fin.marginPct, failing: d.tally.failing, gross: d.layout.gross, generatedAt: t } : null;
+      const summary = d.layout && d.fin ? summarize(d.layout, d.fin, d.tally.failing, t) : null;
       const scenarioId = meta.activeScenario ?? newId('scn');
       await saveProject({ ...meta, summary, updatedAt: t }, [{ id: scenarioId, name: 'Base case', params: final, updatedAt: Date.now() }], scenarioId);
       navigate(`/projects/${meta.id}`);
@@ -203,8 +208,12 @@ export function NewProject() {
                       <dd>
                         {details.acres} ac {details.guntas} gn
                       </dd>
-                      <dt className="text-lane-dim">Rate</dt>
-                      <dd>₹{fmtInt(details.baseRate)}/sq yd</dd>
+                      {type !== 'apartments' && (
+                        <>
+                          <dt className="text-lane-dim">Rate</dt>
+                          <dd>₹{fmtInt(details.baseRate)}/sq yd</dd>
+                        </>
+                      )}
                       <dt className="text-lane-dim">Engine</dt>
                       <dd>{details.ruleAware ? 'Rule-aware' : 'v1 parity'}</dd>
                       {type === 'villas' && (
@@ -213,6 +222,16 @@ export function NewProject() {
                           <dd>
                             G+{details.floors ?? 1} · {details.clubhouse ? 'with clubhouse' : 'no clubhouse'}
                           </dd>
+                        </>
+                      )}
+                      {type === 'apartments' && details.towers && (
+                        <>
+                          <dt className="text-lane-dim">Towers</dt>
+                          <dd>
+                            {details.towers.floors} floors · {(details.towers.mix ?? []).map((m) => `${m.perFloor}×${m.name}`).join(' + ')} per floor
+                          </dd>
+                          <dt className="text-lane-dim">Rate</dt>
+                          <dd>₹{fmtInt(details.towers.ratePerSqft ?? 0)}/sq ft</dd>
                         </>
                       )}
                       {type === 'farm' && (
@@ -226,7 +245,15 @@ export function NewProject() {
                     </dl>
                     {quick && (
                       <p className="mt-3 border-t border-line pt-3 text-[12px] text-lane-dim">
-                        First pass: <span className="num text-lane">{quick.plots}</span> plots · <span className="num text-blueprint">{quick.saleable.toFixed(1)}%</span> saleable. Generate searches 486 grid layouts for the best yield.
+                        {type === 'apartments' ? (
+                          <>
+                            First pass: <span className="num text-lane">{quick.towers}</span> towers · <span className="num text-lane">{fmtInt(quick.plots)}</span> flats · FSI <span className="num text-blueprint">{(quick.saleable / 100).toFixed(2)}</span>. Generate searches 486 grid layouts for the most built-up area.
+                          </>
+                        ) : (
+                          <>
+                            First pass: <span className="num text-lane">{quick.plots}</span> plots · <span className="num text-blueprint">{quick.saleable.toFixed(1)}%</span> saleable. Generate searches 486 grid layouts for the best yield.
+                          </>
+                        )}
                       </p>
                     )}
                   </div>
@@ -267,8 +294,8 @@ export function NewProject() {
                   {gen.best && (
                     <div className="num absolute right-2 bottom-2 left-2 flex justify-between rounded-[4px] bg-asphalt/85 px-3 py-2 text-[12px] backdrop-blur">
                       <span>θ {gen.best.theta}°</span>
-                      <span>{gen.best.plots} plots</span>
-                      <span>{fmtInt(gen.best.plotted)} m²</span>
+                      <span>{fmtInt(gen.best.plots)} {type === 'apartments' ? 'flats' : 'plots'}</span>
+                      <span>{fmtInt(gen.best.plotted)} m²{type === 'apartments' ? ' built-up' : ''}</span>
                       <span className="text-signal-ink">{gen.best.margin ? `${gen.best.margin.toFixed(1)}% margin` : ''}</span>
                     </div>
                   )}

@@ -25,6 +25,23 @@ export function TypeGlyph({ type, size = 64 }: { type: ProjectType; size?: numbe
           <circle cx="32" cy="32" r="2.5" fill="var(--signal)" />
         </>
       )}
+      {type === 'apartments' && (
+        <>
+          {[
+            [10, 22, 11, 34],
+            [26, 12, 12, 44],
+            [43, 18, 11, 38],
+          ].map(([x, y, w, h], i) => (
+            <g key={i}>
+              <rect x={x} y={y} width={w} height={h} fill="color-mix(in srgb, var(--blueprint) 18%, transparent)" stroke="var(--blueprint)" strokeWidth={0.8} />
+              {Array.from({ length: Math.floor(h / 4) - 1 }, (_, k) => (
+                <line key={k} x1={x + 1.5} x2={x + w - 1.5} y1={y + 4 + k * 4} y2={y + 4 + k * 4} stroke="var(--blueprint)" strokeWidth={0.5} opacity={0.6} />
+              ))}
+            </g>
+          ))}
+          <path d="M6 56h52" stroke="var(--road-edge)" strokeWidth={1.2} />
+        </>
+      )}
       {type === 'farm' && (
         <>
           <path d="M8 22h48M8 42h48M32 8v48" stroke="var(--road-edge)" strokeWidth={1.4} fill="none" />

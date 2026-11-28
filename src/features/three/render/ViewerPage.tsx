@@ -11,7 +11,7 @@ const RenderView = lazy(() => import('./RenderView'));
 
 type Loaded = { layout: Layout; type: ProjectType; name: string; details: Partial<ProjectDetails>; id?: string };
 
-const DEMO_NAMES: Record<ProjectType, string> = { plots: 'Kothwalguda Greens', villas: 'Aranya Villas', farm: 'Mango Meadows Farms' };
+const DEMO_NAMES: Record<ProjectType, string> = { plots: 'Kothwalguda Greens', villas: 'Aranya Villas', farm: 'Mango Meadows Farms', apartments: 'Skyline Heights' };
 
 function demo(type: ProjectType, lake = false): Loaded {
   const details: ProjectDetails = { ...defaultDetails(type), village: type === 'farm' ? 'Chevella' : 'Shankarpally', location: 'Rangareddy', surveyNos: '112/A, 113, 114/1' };
@@ -52,7 +52,7 @@ export function ViewerPage({ id }: { id: string }) {
   const [state, setState] = useState<Loaded | null | 'missing'>(null);
   useEffect(() => {
     let alive = true;
-    const m = /^demo-(plots|villas|farm)(-lake)?$/.exec(id);
+    const m = /^demo-(plots|villas|farm|apartments)(-lake)?$/.exec(id);
     if (m) {
       setState(demo(m[1] as ProjectType, !!m[2]));
       return;

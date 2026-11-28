@@ -45,6 +45,8 @@ export default function ThreeView() {
   if (!layout) return null;
   const type = layout.params.site.projectType ?? 'plots';
   const size = Math.max(layout.bounds.x1 - layout.bounds.x0, layout.bounds.y1 - layout.bounds.y0);
+  // Tall towers need the camera further out to fit in view.
+  const reach = type === 'apartments' ? Math.max(size, layout.params.towers.floors * layout.params.towers.floorHeight * 2.2) : size;
   const cov = coverageFor(layout);
   if (mode === 'render')
     return (
@@ -60,7 +62,7 @@ export default function ThreeView() {
   return (
     <div className="relative h-full">
       <ModeToggle mode={mode} onChange={setMode} />
-      <Canvas shadows frameloop={fly ? 'always' : 'demand'} camera={{ position: [size * 0.75, size * 0.7, size * 0.95], fov: 40, near: 1, far: size * 10 }} dpr={[1, 2]} aria-label="3D massing view">
+      <Canvas shadows frameloop={fly ? 'always' : 'demand'} camera={{ position: [reach * 0.75, reach * 0.7, reach * 0.95], fov: 40, near: 1, far: reach * 10 }} dpr={[1, 2]} aria-label="3D massing view">
         <Scene layout={layout} sun={sun} fly={fly} onFlyEnd={() => setFly(false)} />
       </Canvas>
       <div className="absolute top-3 left-3 w-[min(300px,calc(100%-24px))] rounded-[4px] border border-line bg-asphalt-2/90 p-3 backdrop-blur">
@@ -78,7 +80,12 @@ export default function ThreeView() {
         </div>
       </div>
       <div className="num absolute right-3 bottom-3 rounded-[4px] max-md:bottom-[84px] max-md:left-3 border border-line bg-asphalt-2/90 px-3 py-2 text-[11px] backdrop-blur">
-        {type === 'farm' ? (
+        {type === 'apartments' ? (
+          <>
+            <div>Towers · {layout.params.towers.floors} floors · {layout.params.towers.floorHeight} m floor to floor · {(layout.params.towers.floors * layout.params.towers.floorHeight).toFixed(0)} m high</div>
+            <div className="text-lane-dim">{layout.params.towers.mix.map((m) => `${m.perFloor} × ${m.name}`).join(' + ')} on every floor</div>
+          </>
+        ) : type === 'farm' ? (
           <>
             <div>Farm plots · plantation shown, no buildings</div>
             <div className="text-lane-dim">{layout.plots.length} plots · park blocks as green cover</div>

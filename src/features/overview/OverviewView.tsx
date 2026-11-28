@@ -9,13 +9,14 @@ import { Icon } from '@/components/ui/Icon';
 import { Ticker } from '@/components/ui/Ticker';
 import { StaticPlan } from '@/features/compare/StaticPlan';
 import { ComplianceRing } from '@/features/shell/ComplianceRing';
-import { LAND_SEGMENTS, landShares } from '@/features/shell/BottomDock';
+import { LAND_SEGMENTS, landShares, segmentLabel } from '@/features/shell/BottomDock';
+import { apartmentKpis } from '@/engine/towers';
 import { TypeGlyph } from '@/features/projects/TypeGlyph';
 import { TYPE_INFO } from '@/features/projects/types';
 import { crore } from '@/lib/format';
 import { TypeDetails } from './TypeDetails';
 
-function Donut({ values }: { values: { key: string; label: string; color: string; v: number }[] }) {
+function Donut({ values, centre }: { values: { key: string; label: string; color: string; v: number }[]; centre?: { value: string; label: string } }) {
   const total = values.reduce((s, x) => s + x.v, 0) || 1;
   const r = 52;
   const c = 2 * Math.PI * r;
@@ -31,10 +32,10 @@ function Donut({ values }: { values: { key: string; label: string; color: string
           return len > 0.5 ? <circle key={x.key} cx="66" cy="66" r={r} fill="none" stroke={x.color} strokeWidth="14" strokeDasharray={`${Math.max(0, len - 1)} ${c}`} strokeDashoffset={-off} transform="rotate(-90 66 66)" /> : null;
         })}
         <text x="66" y="62" textAnchor="middle" className="mono" fontSize="20" fill="var(--lane)">
-          {((values[0].v / total) * 100).toFixed(1)}%
+          {centre?.value ?? `${((values[0].v / total) * 100).toFixed(1)}%`}
         </text>
         <text x="66" y="80" textAnchor="middle" fontSize="10" fill="var(--lane-dim)">
-          saleable
+          {centre?.label ?? 'saleable'}
         </text>
       </svg>
       <figcaption className="space-y-1 text-[11.5px]">
@@ -63,6 +64,7 @@ export function OverviewView() {
   if (!layout || !fin || !params || !meta) return null;
   const info = TYPE_INFO[meta.type] ?? TYPE_INFO.plots;
   const shares = landShares(layout);
+  const apt = apartmentKpis(layout);
   const d = meta.details;
   const failing = checks.filter((c) => c.status === 'fail' || c.status === 'warn' || c.status === 'conflict').slice(0, 4);
   return (
@@ -85,8 +87,15 @@ export function OverviewView() {
         <section className="grid grid-cols-2 gap-2 md:grid-cols-5">
           {[
             { label: 'Gross', v: layout.gross / ACRE, f: (n: number) => `${n.toFixed(2)} ac` },
-            { label: 'Plots', v: layout.plots.length, f: (n: number) => String(Math.round(n)) },
-            { label: 'Saleable', v: (layout.plotted / layout.gross) * 100, f: (n: number) => `${n.toFixed(1)}%` },
+            ...(apt
+              ? [
+                  { label: `Flats · ${apt.towers} towers`, v: apt.units, f: (n: number) => Math.round(n).toLocaleString('en-IN') },
+                  { label: 'FSI', v: apt.fsi, f: (n: number) => n.toFixed(2) },
+                ]
+              : [
+                  { label: 'Plots', v: layout.plots.length, f: (n: number) => String(Math.round(n)) },
+                  { label: 'Saleable', v: (layout.plotted / layout.gross) * 100, f: (n: number) => `${n.toFixed(1)}%` },
+                ]),
             { label: 'Revenue', v: fin.revenue, f: crore },
             { label: 'Margin', v: fin.marginPct, f: (n: number) => `${n.toFixed(1)}%` },
           ].map((k) => (
@@ -112,7 +121,7 @@ export function OverviewView() {
           <div className="space-y-5">
             <div className="rounded-[6px] border border-line bg-asphalt-2 p-4">
               <Caps className="pb-3">Land use</Caps>
-              <Donut values={LAND_SEGMENTS.map((s) => ({ key: s.key, label: s.label, color: s.color, v: shares[s.key] ?? 0 }))} />
+              <Donut values={LAND_SEGMENTS.map((s) => ({ key: s.key, label: segmentLabel(s.key, s.label, layout), color: s.color, v: shares[s.key] ?? 0 }))} centre={apt ? { value: apt.fsi.toFixed(2), label: 'FSI' } : undefined} />
             </div>
             <div className="rounded-[6px] border border-line bg-asphalt-2 p-4">
               <div className="flex items-center justify-between">

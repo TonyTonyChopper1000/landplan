@@ -5,7 +5,7 @@ import { useUi } from '@/state/ui';
 import { bbox, pointInPoly, pointInRegion, polyToPath, regionToPath, type Pt } from '@/engine/geometry';
 import type { ConstraintKind, Layout } from '@/engine/types';
 import { usePanZoom } from './usePanZoom';
-import { ConstraintLayer, Defs, Dimensions, NumbersLayer, OpenLabels, OpenLayer, ParcelLayer, PlotsLayer, RoadsLayer, regionsOf } from './layers';
+import { ConstraintLayer, Defs, Dimensions, NumbersLayer, OpenLabels, OpenLayer, ParcelLayer, PlotsLayer, RoadsLayer, TowersLayer, regionsOf } from './layers';
 import { DraftShape, ParcelEditor, finishConstraint } from './editors';
 import { Coords, Legend, NorthArrow, ScaleBar, Stamp, Toolbar } from './Overlays';
 import { PlotsCanvas } from './PlotsCanvas';
@@ -164,6 +164,7 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
           <OpenLayer layout={layout} genKey={genKey} />
           <RoadsLayer layout={layout} genKey={genKey} />
           {!useCanvas && <PlotsLayer layout={layout} genKey={genKey} />}
+          <TowersLayer layout={layout} s={view.s} />
           <OpenLabels layout={layout} s={view.s} />
           <NumbersLayer layout={layout} s={view.s} />
           {selRegion.length > 0 && <path d={regionToPath(selRegion)} fill="var(--signal)" fillOpacity={0.12} stroke="var(--signal)" strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />}

@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { regionToPath, polyToPath, rotate, type Poly, type Pt, type Region } from '@/engine/geometry';
 import type { Constraint, Layout, Plot } from '@/engine/types';
+import { apartmentKpis } from '@/engine/towers';
 import { bandColor, OPEN_FILL, OPEN_LABEL } from './style';
 
 export function Defs() {
@@ -203,3 +204,38 @@ export function Dimensions({ p, theta, origin, s }: { p: Plot; theta: number; or
     </g>
   );
 }
+
+/** Gated apartments: tower footprints with their name and floor count. */
+export const TowersLayer = memo(function TowersLayer({ layout, s = 1 }: { layout: Layout; s?: number }) {
+  const apt = apartmentKpis(layout);
+  if (!apt || !apt.list.length) return null;
+  return (
+    <g>
+      {apt.list.map((t) => {
+        const a = (t.theta * Math.PI) / 180;
+        const u = { x: Math.cos(a), y: Math.sin(a) };
+        const v = { x: -u.y, y: u.x };
+        const P = (x: number, y: number) => ({ x: t.centre.x + u.x * x + v.x * y, y: t.centre.y + u.y * x + v.y * y });
+        const ring: Poly = [P(-t.w / 2, -t.d / 2), P(t.w / 2, -t.d / 2), P(t.w / 2, t.d / 2), P(-t.w / 2, t.d / 2)];
+        // Flat divisions along the long side.
+        let x = -t.w / 2;
+        const cuts = t.bays.slice(0, -1).map((b) => {
+          x += b.width;
+          return [P(x, -t.d / 2), P(x, t.d / 2)];
+        });
+        const fs = Math.max(2.4, Math.min(t.d * 0.32, 12 / Math.max(0.2, s)));
+        return (
+          <g key={t.id}>
+            <path d={polyToPath(ring)} fill="color-mix(in srgb, var(--blueprint) 28%, transparent)" stroke="var(--blueprint)" strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
+            {cuts.map(([p, q], i) => (
+              <line key={i} x1={p.x} y1={-p.y} x2={q.x} y2={-q.y} stroke="var(--blueprint)" strokeWidth={0.8} strokeDasharray="3 2" vectorEffect="non-scaling-stroke" />
+            ))}
+            <text x={t.centre.x} y={-t.centre.y} fontSize={fs} textAnchor="middle" dominantBaseline="middle" fill="var(--lane)" style={{ fontWeight: 600 }} transform={`rotate(${-t.theta} ${t.centre.x} ${-t.centre.y})`}>
+              {`${t.name.replace('Tower ', '')} · ${t.floors}F`}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+});

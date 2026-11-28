@@ -5,6 +5,7 @@ import { footprint } from '@/engine/massing';
 import { plotPrice, type Finance } from '@/engine/finance';
 import { plotRanges } from '@/engine/mortgage';
 import { line } from '@/engine/areas';
+import { placeTowers, towerStats } from '@/engine/towers';
 import { useUi } from '@/state/ui';
 import { Caps } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
@@ -141,7 +142,42 @@ function FarmDetails({ layout, params, fin, plantation }: { layout: Layout; para
   );
 }
 
+function ApartmentDetails({ layout, params, fin }: { layout: Layout; params: Params; fin: Finance }) {
+  const spec = params.towers;
+  const towers = placeTowers(layout, spec);
+  const st = towerStats(layout, spec, towers);
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <Stat label="Towers" value={String(st.towers)} sub={`${st.floors} floors · ${st.heightM.toFixed(0)} m tall`} tone="text-blueprint" />
+        <Stat label="Flats" value={fmtInt(st.units)} sub={`${st.unitsPerFloor} per floor`} />
+        <Stat label="Saleable" value={`${fmtInt(st.saleableSqft / 1e5)} L sq ft`} sub={`carpet ${fmtInt(st.carpetSqft / 1e5)} L sq ft · ×${spec.loading}`} />
+        <Stat label="FSI" value={st.fsi.toFixed(2)} sub={`coverage ${st.coveragePct.toFixed(1)}% of site`} />
+      </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div>
+          <Caps className="pb-2">Flat mix (all towers)</Caps>
+          <Bars color="var(--blueprint)" rows={st.byType.map((t) => ({ label: t.name, n: t.units, extra: fmtInt(t.units) }))} />
+          <p className="num mt-3 text-[12px] text-lane-dim">
+            Each floor: {spec.mix.map((m) => `${m.perFloor} × ${m.name} (${fmtInt(m.carpetSqft)} sq ft)`).join(' + ')}
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Stat label="Revenue" value={crore(fin.revenue)} sub={`₹${fmtInt(spec.ratePerSqft)}/sq ft`} tone="text-signal-ink" />
+          <Stat label="Construction" value={crore(st.buildCost)} sub={`₹${fmtInt(spec.buildCostPerSqft)}/sq ft · ${fmtInt(st.builtUpM2 / (FT * FT) / 1e5)} L sq ft`} />
+          <Stat label="Parking (est.)" value={fmtInt(st.parking)} sub="1 car per 2 BHK, 2 per larger" />
+          <Stat label="Residents (est.)" value={fmtInt(st.population)} sub="4.5 per flat" />
+        </div>
+      </div>
+      <p className="mt-3 text-[11.5px] text-lane-dim">
+        Towers: {towers.map((t) => t.name.replace('Tower ', '')).join(', ') || 'none fit. Lower the setback or tower gap, or enlarge the site.'} · setback {spec.setback} m, gap {spec.gap} m (project inputs; verify against the building rules for a {st.heightM.toFixed(0)} m tower).
+      </p>
+    </>
+  );
+}
+
 export function TypeDetails({ type, layout, params, fin, plantation }: { type: ProjectType; layout: Layout; params: Params; fin: Finance; plantation?: string }) {
+  if (type === 'apartments') return <ApartmentDetails layout={layout} params={params} fin={fin} />;
   if (type === 'villas') return <VillaDetails layout={layout} params={params} />;
   if (type === 'farm') return <FarmDetails layout={layout} params={params} fin={fin} plantation={plantation} />;
   return <PlotsDetails layout={layout} params={params} fin={fin} />;

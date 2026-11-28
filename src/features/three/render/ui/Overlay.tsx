@@ -18,6 +18,7 @@ import type { RenderProps } from '../RenderView';
 import { EMPTY_FILTER, presetMinutes, STATUS_COLOURS, STATUS_LABEL, todayDoy, useRender, type CameraMode, type Filter, type LightPreset, type Sheet } from '../store';
 import { ESRI_ATTRIBUTION } from '../context/Ground';
 import { googleAttribution } from '../context/GoogleTiles';
+import { placeTowers } from '@/engine/towers';
 import { brochure, captureStill, download, recordFilm, stampLine, type StampInfo } from './exports';
 
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
@@ -153,7 +154,7 @@ export function Overlay({
               else s.set({ menu: s.menu === m ? null : m });
             }}
           >
-            {m === 'plots' ? 'Plots' : m === 'amenities' ? 'Amenities' : 'Film'}
+            {m === 'plots' ? (ctx.type === 'apartments' ? 'Towers' : 'Plots') : m === 'amenities' ? 'Amenities' : 'Film'}
           </button>
         ))}
         {s.menu === 'amenities' && (
@@ -166,7 +167,7 @@ export function Overlay({
             ))}
           </ul>
         )}
-        {s.menu === 'plots' && <PlotsSummary built={built} />}
+        {s.menu === 'plots' && (ctx.type === 'apartments' ? <TowersSummary built={built} /> : <PlotsSummary built={built} />)}
       </nav>
 
       {/* Light: a compact chip that opens the full panel */}
@@ -204,7 +205,7 @@ export function Overlay({
       )}
 
       {/* Legend: only the statuses this project actually has */}
-      {s.layers.status && (
+      {s.layers.status && plots.length > 0 && (
         <div className="rv-legend">
           {STATUSES.filter((k) => statusCounts[k]).map((k) => (
             <span key={k}>
@@ -415,6 +416,25 @@ function Row({ label, value, onCopy, area }: { label: string; value: string; onC
         Copy
       </button>
     </label>
+  );
+}
+
+function TowersSummary({ built }: { built: Built }) {
+  const L = built.ctx.layout;
+  const spec = L.params.towers;
+  const towers = useMemo(() => placeTowers(L, spec), [L, spec]);
+  const per = spec.mix.reduce((s, m) => s + m.perFloor, 0);
+  return (
+    <ul className="rv-menu-list">
+      {towers.map((t) => (
+        <li key={t.id}>
+          <b>{t.name}</b>
+          <span>
+            {t.floors} floors · {t.floors * per} flats ({spec.mix.map((m) => `${m.perFloor * t.floors} × ${m.name}`).join(', ')})
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

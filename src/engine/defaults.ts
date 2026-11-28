@@ -1,5 +1,6 @@
 import { SQYD } from './geometry';
 import { emptyCad } from './cad';
+import { DEFAULT_TOWERS } from './towers';
 import type { Dir8, Params, PlotSize } from './types';
 
 export const V1_PREMIUMS: Record<Dir8, number> = {
@@ -89,6 +90,7 @@ export function defaultParams(): Params {
     documents: {},
     inventory: {},
     cad: emptyCad(),
+    towers: { ...DEFAULT_TOWERS, mix: DEFAULT_TOWERS.mix.map((m) => ({ ...m })) },
   };
 }
 

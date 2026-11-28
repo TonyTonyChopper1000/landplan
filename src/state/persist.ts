@@ -6,7 +6,7 @@ import { useDerived } from './derived';
 import { useWorkspace } from './workspace';
 import { readHash, writeHash, decodeParams, encodeParams } from '@/lib/share';
 import { detectBackend, loadProject, saveProject } from '@/features/projects/repo';
-import type { ProjectMeta, ProjectSummary, ProjectType } from '@/features/projects/types';
+import { summarize, type ProjectMeta, type ProjectSummary, type ProjectType } from '@/features/projects/types';
 import type { Params } from '@/engine/types';
 
 type Saved = { scenarios: { id: string; name: string; p: string; updatedAt: number }[]; activeId: string; compare: [string, string] };
@@ -80,7 +80,7 @@ export function syncDetails(meta: ProjectMeta, p: Params): ProjectMeta['details'
 function summary(): ProjectSummary | null {
   const { layout, fin, tally } = useDerived.getState();
   if (!layout || !fin) return null;
-  return { plots: layout.plots.length, saleablePct: (layout.plotted / layout.gross) * 100, revenue: fin.revenue, marginPct: fin.marginPct, failing: tally.failing, gross: layout.gross, generatedAt: new Date().toISOString() };
+  return summarize(layout, fin, tally.failing, new Date().toISOString());
 }
 
 /** Debounced autosave of the open project (or scratch), plus the URL hash and preferences. */

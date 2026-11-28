@@ -1,8 +1,9 @@
 import type { Poly, Pt, Rect, Region } from './geometry';
 import type { CadDoc } from './cad';
+import type { TowerSpec } from './towers';
 
 /** What is being built. Carried in params so every scenario, share link and API call knows it. */
-export type ProjectType = 'plots' | 'villas' | 'farm';
+export type ProjectType = 'plots' | 'villas' | 'farm' | 'apartments';
 export type PresetId = 'rect' | 'tri' | 'trap' | 'L' | 'irr';
 /** Authority profile id from rules/profiles.ts (e.g. 'HMDA', 'APCRDA'); each belongs to a state pack. */
 export type Authority = string;
@@ -99,6 +100,8 @@ export type Params = {
   inventory: Record<number, { status?: PlotStatus; price?: number }>;
   /** Hand-drafted CAD layers and entities drawn over the layout (Studio → CAD). */
   cad: CadDoc;
+  /** Gated apartments: towers, floors and the flat mix per floor. */
+  towers: TowerSpec;
 };
 
 export type DocStatus = 'pending' | 'in-progress' | 'done' | 'na';

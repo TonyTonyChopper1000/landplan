@@ -102,14 +102,31 @@ export function ProjectsPage() {
                     </p>
                     {p.summary ? (
                       <dl className="num mt-3 grid grid-cols-3 gap-2 text-[12px]">
-                        <div>
-                          <dt className="caps text-[9.5px] text-lane-dim">Plots</dt>
-                          <dd className="text-[15px]">{p.summary.plots}</dd>
-                        </div>
-                        <div>
-                          <dt className="caps text-[9.5px] text-lane-dim">Saleable</dt>
-                          <dd className="text-[15px] text-blueprint">{p.summary.saleablePct.toFixed(1)}%</dd>
-                        </div>
+                        {p.type === 'apartments' && p.summary.units !== undefined ? (
+                          <>
+                            <div>
+                              <dt className="caps text-[9.5px] text-lane-dim">Flats</dt>
+                              <dd className="text-[15px]">
+                                {p.summary.units.toLocaleString('en-IN')} <span className="text-[11px] text-lane-dim">· {p.summary.towers} towers</span>
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="caps text-[9.5px] text-lane-dim">FSI</dt>
+                              <dd className="text-[15px] text-blueprint">{(p.summary.fsi ?? 0).toFixed(2)}</dd>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div>
+                              <dt className="caps text-[9.5px] text-lane-dim">Plots</dt>
+                              <dd className="text-[15px]">{p.summary.plots}</dd>
+                            </div>
+                            <div>
+                              <dt className="caps text-[9.5px] text-lane-dim">Saleable</dt>
+                              <dd className="text-[15px] text-blueprint">{p.summary.saleablePct.toFixed(1)}%</dd>
+                            </div>
+                          </>
+                        )}
                         <div>
                           <dt className="caps text-[9.5px] text-lane-dim">Revenue</dt>
                           <dd className="text-[15px]">{crore(p.summary.revenue)}</dd>
