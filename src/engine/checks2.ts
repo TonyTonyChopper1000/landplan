@@ -1,5 +1,5 @@
 import { rule } from '../rules/regulations';
-import { PROFILES } from '../rules/profiles';
+import { profileOf, ruleForRole } from '../rules/profiles';
 import { constraintFootprint } from './constraints';
 import { bbox, pointInRegion, regionArea, segDist, type Pt, type Rect, type Region } from './geometry';
 
@@ -115,7 +115,7 @@ export function geometryChecks2(
     out.push(c);
   }
   {
-    const prof = PROFILES[p.site.authority];
+    const prof = profileOf(p.site.authority);
     let req = 12;
     let ids = ['RD-TABLE'];
     let conflict = false;
@@ -135,16 +135,22 @@ export function geometryChecks2(
     out.push(c);
   }
   {
-    const c = mk('chk-approach', 'Approach road', ['RD-APPROACH']);
+    const ar = ruleForRole('RD-APPROACH', p.site.authority) ?? rule('RD-APPROACH');
+    const v = ar.value as { existingMin: number; required: number };
+    const tg = ar.state === 'TG';
+    const c = mk('chk-approach', 'Approach road', [ar.id]);
     const s = p.site;
+    const target = Math.max(v.required, s.approachMP);
     c.actual = `${m(s.approachExisting)} existing · ${m(s.approachMP)} MP`;
-    c.required = 'existing ≥ 9 m; 18 m required';
-    if (s.approachExisting < 9) c.status = 'fail';
+    c.required = v.existingMin > 0 ? `existing ≥ ${v.existingMin} m; ${v.required} m required` : `public road; widen to ${v.required} m`;
+    if (s.approachExisting < v.existingMin || s.approachExisting <= 0) c.status = 'fail';
     else {
       c.status = 'pass';
-      if (s.approachExisting < Math.max(18, s.approachMP)) {
+      if (s.approachExisting < target) {
         const half = s.approachExisting >= 15 && s.approachMP <= 18;
-        c.note = `Widen equally both sides to ${Math.max(18, s.approachMP)} m; road impact fee ${half ? '50%' : '100%'} of DC.`;
+        c.note = tg
+          ? `Widen equally both sides to ${target} m; road impact fee ${half ? '50%' : '100%'} of DC.`
+          : `Leave land within the site to widen the road to ${target} m.`;
       }
     }
     out.push(c);

@@ -8,7 +8,7 @@ import type { ProjectDetails, ProjectType } from '@/features/projects/types';
 export type TreeKind = 'palm' | 'gulmohar' | 'jacaranda' | 'neem' | 'rain' | 'mango' | 'coconut' | 'teak' | 'sanders';
 export type TreeSpot = { p: Pt; kind: TreeKind; s: number };
 export type Lamp = { p: Pt; h: number; arm: number; angle: number };
-export type Label = { text: string; p: Pt; h: number; size: number; kind: 'amenity' | 'entry' | 'gate' };
+export type Label = { text: string; p: Pt; h: number; size: number; kind: 'garden' | 'amenity' | 'entry' | 'gate' | 'water' };
 export type RoadLabel = { text: string; p: Pt; angle: number; size: number; id: string };
 export type Garden = { name: string; p: Pt; items: string[] };
 
@@ -42,6 +42,16 @@ const norm = (a: Pt): Pt => {
   const l = len(a) || 1;
   return { x: a.x / l, y: a.y / l };
 };
+
+/** Mostly green shade trees, with flowering gulmohar / jacaranda as occasional accents (~15%). */
+export function shadeTree(r: () => number): TreeKind {
+  const x = r();
+  if (x < 0.08) return 'gulmohar';
+  if (x < 0.15) return 'jacaranda';
+  if (x < 0.45) return 'neem';
+  if (x < 0.72) return 'rain';
+  return 'mango';
+}
 
 export function defaultRoadName(r: RoadRun, i: number): string {
   return r.axis === 'spine' && r.width >= 15 ? `${Math.round(r.width)} m Spine Road` : `${Math.round(r.width)} m Road ${i + 1}`;

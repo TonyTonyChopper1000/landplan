@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CONFLICT_GROUPS, RULES_BY_ID } from '@/rules/regulations';
 import { useProject, setParam } from '@/state/project';
+import { appliesTo } from '@/rules/profiles';
 import { choice } from '@/engine/checks';
 import { Badge, Button, Caps } from '@/components/ui/controls';
 
@@ -59,11 +60,15 @@ function Group({ id }: { id: string }) {
 }
 
 export function ConflictsLane() {
+  // Only conflicts between rules of the project's own state pack (and that apply to its authority).
+  const authority = useProject((s) => s.params.site.authority);
+  const ids = Object.keys(CONFLICT_GROUPS).filter((id) => CONFLICT_GROUPS[id].options.some((o) => appliesTo(o.ruleId.split(':')[0], authority)));
+  if (!ids.length) return null;
   return (
     <section>
       <Caps className="pb-2">Conflicts — pick which to apply</Caps>
       <div className="grid gap-3 lg:grid-cols-3">
-        {Object.keys(CONFLICT_GROUPS).map((id) => (
+        {ids.map((id) => (
           <Group key={id} id={id} />
         ))}
       </div>

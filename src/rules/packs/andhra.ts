@@ -1,0 +1,120 @@
+// Andhra Pradesh rule pack (partial). Source: AP Land Development (Layout and Sub-division) Rules,
+// 2017 (G.O.Ms.No.275, MA&UD, 18 Jul 2017) as amended by G.O.Ms.No.178 (2020).
+//
+// Only values corroborated by the sources below are included, and every rule is marked "verify":
+// the official GO text could not be retrieved when this pack was written. Checks with no AP rule
+// here report "not checked" for AP authorities instead of falling back to Telangana values.
+// To complete the pack, add rules with the matching `role` (the Telangana rule id they replace).
+
+import type { Seed } from '../regulations';
+
+const RULES_TEXT = 'https://www.legitquest.com/act/andhra-pradesh-land-development-layout-and-sub-division-rules-2017/a98c';
+const GO178 = 'https://www.teamleaseregtech.com/updates/article/11146/government-of-andhra-pradesh-amends-the-ap-land-development-layout-and/';
+const AP = ['APCRDA', 'AP-UDA', 'AP-DTCP'];
+
+const BR2017 = 'https://crda.ap.gov.in/apcrdacommuni/media/apcrdadocs/developmentpromotion/Andhra%20Pradesh%20G.O.Ms.No.119,Dt.28-03-2017-AP%20Building%20Rules-2017.pdf';
+
+export const ANDHRA_RULES: Seed[] = [
+  {
+    id: 'AP-HR-SETBACK',
+    role: 'HR-SETBACK',
+    state: 'AP',
+    lastVerified: '2026-11-28',
+    title: 'High-rise setback all round and minimum road, by height',
+    category: 'Built form',
+    authorities: AP,
+    reference: 'AP Building Rules 2017 (GO Ms 119) Table-18; replaced by GO Ms 4 (2025)',
+    value: { bands: [{ maxH: 21, road: 12, setback: 7 }, { maxH: 24, road: 12, setback: 8 }, { maxH: 27, road: 18, setback: 9 }, { maxH: 30, road: 18, setback: 10 }, { maxH: 35, road: 24, setback: 11 }], confirmedTo: 35 },
+    valueLabel: '≤21 m: 7 m / 12 m road · … · 30–35 m: 11 m / 24 m road',
+    summary: 'Setback on every side and minimum abutting road by height, from the 2017 Table-18 (bands up to 35 m). GO Ms 4 of 2025 replaced the table; verify against it. Taller towers are not checked.',
+    sourceUrl: BR2017,
+    sourceType: 'secondary',
+    status: 'verify',
+    usedBy: ['chk-hr-setback', 'chk-hr-road'],
+  },
+  {
+    id: 'AP-HR-GAP',
+    role: 'HR-GAP',
+    state: 'AP',
+    lastVerified: '2026-11-28',
+    title: 'Open space between high-rise blocks equals the setback',
+    category: 'Built form',
+    authorities: AP,
+    reference: 'AP Building Rules 2017 (GO Ms 119), Table-18 Column (E)',
+    value: 'setback',
+    valueLabel: 'gap ≥ setback for the height',
+    summary: 'The open space between two high-rise blocks is to be at least the setback of Column (E) of Table-18 for their height.',
+    sourceUrl: BR2017,
+    sourceType: 'secondary',
+    status: 'verify',
+    usedBy: ['chk-hr-gap'],
+  },
+  {
+    id: 'AP-OS-10',
+    role: 'OS-10',
+    state: 'AP',
+    lastVerified: '2026-11-28',
+    title: 'Public open space',
+    category: 'Open space',
+    authorities: AP,
+    reference: 'GO Ms 275 (2017)',
+    value: 0.1,
+    valueLabel: '≥10% of layout area',
+    summary: '10% of the layout area is reserved as public open space.',
+    sourceUrl: RULES_TEXT,
+    sourceType: 'secondary',
+    status: 'verify',
+    usedBy: ['chk-os-total'],
+  },
+  {
+    id: 'AP-OS-ROADS',
+    role: 'OS-ROADS-40',
+    state: 'AP',
+    lastVerified: '2026-11-28',
+    title: 'Roads 30%, roads + open space at least 40%',
+    category: 'Open space',
+    authorities: AP,
+    reference: 'GO Ms 275 (2017)',
+    value: { roads: 30, combined: 40 },
+    valueLabel: 'roads 30% · roads + OS ≥ 40%',
+    summary: 'Roads take 30% of the layout area. Where roads fall short of 30%, open space is increased so roads and open space together reach at least 40%.',
+    sourceUrl: RULES_TEXT,
+    sourceType: 'secondary',
+    status: 'verify',
+    usedBy: ['chk-os-roads'],
+  },
+  {
+    id: 'AP-BF-OS',
+    role: 'BF-OS',
+    state: 'AP',
+    lastVerified: '2026-11-28',
+    title: 'Green belt counts toward open space (capped)',
+    category: 'Buffers',
+    authorities: AP,
+    reference: 'GO Ms 275 (2017)',
+    value: { capOfRequired: 0.5 },
+    valueLabel: '≤50% of required open space',
+    summary: 'Green belt may be counted toward the required layout open space up to a maximum of 50% of that requirement.',
+    sourceUrl: RULES_TEXT,
+    sourceType: 'secondary',
+    status: 'verify',
+    usedBy: ['chk-os-total'],
+  },
+  {
+    id: 'AP-RD-APPROACH',
+    role: 'RD-APPROACH',
+    state: 'AP',
+    lastVerified: '2026-11-28',
+    title: 'Approach road widened to 12 m',
+    category: 'Roads',
+    authorities: AP,
+    reference: 'GO Ms 275 (2017), as amended by GO Ms 178 (2020)',
+    value: { existingMin: 0, required: 12 },
+    valueLabel: 'public road; widen to 12 m within the site',
+    summary: 'The site must have access from an established public road. If that road is under 12 m and not set by a master plan, the applicant leaves land within the site to make it 12 m.',
+    sourceUrl: GO178,
+    sourceType: 'secondary',
+    status: 'verify',
+    usedBy: ['chk-approach'],
+  },
+];

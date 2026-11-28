@@ -24,6 +24,7 @@ import { statusOf } from '@/features/studio/Inspector';
 import { Button, Segmented } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
 import { fmtInt, rupees } from '@/lib/format';
+import { UnitSchedule } from './UnitSchedule';
 
 export type Row = {
   no: number;
@@ -83,7 +84,13 @@ const columns = [
   h.accessor('price', { header: 'Price ₹', size: 130, cell: (c) => <PriceCell row={c.row.original} />, aggregationFn: 'sum', aggregatedCell: (c) => rupees(c.getValue() as number) }),
 ];
 
+/** Apartments get the flat-by-flat schedule; every other type keeps the plot schedule. */
 export function ScheduleView() {
+  const apt = useProject((s) => s.params.site.projectType === 'apartments');
+  return apt ? <UnitSchedule /> : <PlotSchedule />;
+}
+
+function PlotSchedule() {
   const layout = useDerived((s) => s.layout);
   const params = useProject((s) => s.params);
   const [sorting, setSorting] = useState<SortingState>([]);

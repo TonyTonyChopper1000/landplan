@@ -1,5 +1,6 @@
 import { SQYD } from './geometry';
 import { applyMortgage } from './mortgage';
+import { placeTowers, towerStats, towerUnits } from './towers';
 import type { Layout, Params, Plot } from './types';
 
 export type Month = { m: number; sales: number; spend: number; release: number; net: number; cumulative: number };
@@ -56,6 +57,7 @@ function irrMonthly(flows: number[]): number | null {
 type Opts = { rate?: number; cost?: number; velocity?: number; mortPct?: number };
 
 export function finance(layout: Layout, o: Opts = {}): Finance {
+  if (layout.params.site.projectType === 'apartments') return apartmentFinance(layout, o);
   const params = layout.params;
   const m = params.money;
   let plots = layout.plots;
@@ -141,6 +143,78 @@ export function finance(layout: Layout, o: Opts = {}): Finance {
     irr: r === null ? null : (Math.pow(1 + r, 12) - 1) * 100,
     npv,
     peakFunding: peak,
+    salesMonths: lastSale,
+  };
+}
+
+/**
+ * Apartments: units sell at the per-sq-ft rate on super built-up area, from launch, at the sales
+ * velocity; construction spreads evenly over the build period; land, fees and site development at
+ * month 0 / over the first 24 months as for plots.
+ */
+function apartmentFinance(layout: Layout, o: Opts): Finance {
+  const params = layout.params;
+  const m = params.money;
+  const spec = params.towers;
+  const towers = placeTowers(layout, spec);
+  const st = towerStats(layout, spec, towers);
+  const landCost = (layout.gross / 4046.8564224) * m.landCost;
+  const roadLen = layout.roadRuns.reduce((s, r) => s + r.length, 0);
+  const siteDev = (layout.gross / SQYD) * m.devCost + roadLen * (m.roadCostPerM ?? 0) + layout.openArea * (m.openCostPerM2 ?? 0);
+  const devCost = (siteDev + st.buildCost) * (o.cost ?? 1);
+  const fees = layout.gross * m.approvalFee;
+  const roadImpact = roadImpactFee(params, fees);
+  // Sell the real flat list: sold flats count at launch, the rest go in floor order at the sales pace.
+  const all = towers.flatMap((t) => towerUnits(t, spec, params.unitInventory ?? {}));
+  const price = (u: (typeof all)[number]) => u.price * (o.rate ?? 1);
+  const sold = all.filter((u) => u.status === 'Sold');
+  const queue = all.filter((u) => u.status !== 'Sold' && u.status !== 'Held').sort((a, b) => a.floor - b.floor);
+  const velocity = Math.max(0.1, spec.unitsPerMonth * (o.velocity ?? 1));
+  const build = Math.max(6, spec.buildMonths);
+  const esc = (mm: number) => Math.pow(1 + m.escalation / 100, mm / 12);
+  const months: Month[] = [];
+  let carry = 0;
+  let revenue = 0;
+  let cum = 0;
+  let lastSale = 0;
+  for (let mm = 0; mm <= 360; mm++) {
+    let spend = mm === 0 ? landCost + fees + roadImpact : 0;
+    if (mm >= 1 && mm <= build) spend += devCost / build;
+    let sales = mm === 0 ? sold.reduce((s, u) => s + price(u), 0) : 0;
+    if (mm >= 1 && queue.length) {
+      carry += velocity;
+      while (carry >= 1 && queue.length) {
+        sales += price(queue.shift()!) * esc(mm);
+        carry -= 1;
+        lastSale = mm;
+      }
+    }
+    revenue += sales;
+    const net = sales - spend;
+    cum += net;
+    months.push({ m: mm, sales, spend, release: 0, net, cumulative: cum });
+    if (mm >= build && !queue.length) break;
+  }
+  const totalCost = landCost + devCost + fees + roadImpact;
+  const profit = revenue - totalCost;
+  const flows = months.map((x) => x.net);
+  const r = irrMonthly(flows);
+  const disc = Math.pow(1 + m.discount / 100, 1 / 12) - 1;
+  return {
+    revenue,
+    landCost,
+    devCost,
+    fees,
+    roadImpact,
+    totalCost,
+    profit,
+    marginPct: revenue > 0 ? (profit / revenue) * 100 : 0,
+    sellableNow: all.filter((u) => u.status === 'Available').reduce((s, u) => s + price(u), 0),
+    mortgagedValue: 0,
+    months,
+    irr: r === null ? null : (Math.pow(1 + r, 12) - 1) * 100,
+    npv: flows.reduce((s, f, i) => s + f / Math.pow(1 + disc, i), 0),
+    peakFunding: Math.max(0, -Math.min(0, ...months.map((x) => x.cumulative))),
     salesMonths: lastSale,
   };
 }

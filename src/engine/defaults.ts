@@ -1,4 +1,6 @@
 import { SQYD } from './geometry';
+import { emptyCad } from './cad';
+import { DEFAULT_TOWERS } from './towers';
 import type { Dir8, Params, PlotSize } from './types';
 
 export const V1_PREMIUMS: Record<Dir8, number> = {
@@ -35,6 +37,7 @@ export function defaultParams(): Params {
       acres: 17,
       northOffset: 0,
       authority: 'HMDA',
+      projectType: 'plots',
       approachExisting: 18,
       approachMP: 18,
       roadAffected: 0,
@@ -86,18 +89,27 @@ export function defaultParams(): Params {
     overrides: {},
     documents: {},
     inventory: {},
+    cad: emptyCad(),
+    unitInventory: {},
+    towers: { ...DEFAULT_TOWERS, mix: DEFAULT_TOWERS.mix.map((m) => ({ ...m })) },
   };
 }
 
-/** One-click "Apply GO 105 standards": switches rule-aware defaults on. */
+/**
+ * One-click "Apply GO 105 standards": switches rule-aware defaults on, keeping what the project type
+ * needs: a villa community keeps its clubhouse (social-infrastructure) parcel on top of the 9 + 1 split,
+ * and farm plots keep their larger minimum plot size.
+ */
 export function applyGo105(p: Params): Params {
   const at = new Date().toISOString().slice(0, 10);
+  const type = p.site.projectType ?? 'plots';
+  const social = type === 'villas' ? Math.max(0, p.open.social) : 0;
   return {
     ...p,
     mode: 'rules',
-    plots: { ...p.plots, minPlotM2: 50, minWidth: 6, packing: 'dp' },
+    plots: { ...p.plots, minPlotM2: type === 'farm' ? Math.max(50, p.plots.minPlotM2) : 50, minWidth: 6, packing: 'dp' },
     roads: { ...p.roads, splays: true, hierarchy: true },
-    open: { ...p.open, total: 10, park: 9, util: 1, social: 0 },
+    open: { ...p.open, total: 10 + social, park: 9, util: 1, social },
     money: { ...p.money, mortPct: 15 },
     ruleChoices: {
       ...p.ruleChoices,

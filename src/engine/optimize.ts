@@ -1,4 +1,5 @@
 import { generate, prepare, type GridConfig } from './layout';
+import { placeTowers, towerStats } from './towers';
 import { runChecks, tally } from './checks';
 import { finance } from './finance';
 import type { Layout, Params } from './types';
@@ -37,6 +38,16 @@ export const toGrid = (c: Pick<Candidate, 'theta' | 'blockLen' | 'offX' | 'offY'
   offY: c.offY,
 });
 
+/**
+ * What the grid search maximises: plotted area for plots, villas and farms; for gated apartments
+ * the built-up area of the towers that fit (and units instead of plots).
+ */
+export function yieldOf(layout: Layout): { plotted: number; plots: number } {
+  if (layout.params.site.projectType !== 'apartments') return { plotted: layout.plotted, plots: layout.plots.length };
+  const st = towerStats(layout, layout.params.towers, placeTowers(layout, layout.params.towers));
+  return { plotted: st.builtUpM2, plots: st.units };
+}
+
 /** v1 optimizer: maximum plotted area; first maximum wins ties (deterministic order). */
 export function optimize(
   params: Params,
@@ -48,7 +59,7 @@ export function optimize(
   let bestLayout: Layout | null = null;
   for (const c of candidates(params)) {
     const layout = generate(params, toGrid(c), prep);
-    const res: Candidate = { ...c, plotted: layout.plotted, plots: layout.plots.length, margin: 0, failing: 0 };
+    const res: Candidate = { ...c, ...yieldOf(layout), margin: 0, failing: 0 };
     if (opts.scoreExtras) {
       res.margin = finance(layout).marginPct;
       res.failing = tally(runChecks(layout)).failing;

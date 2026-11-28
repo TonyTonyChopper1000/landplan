@@ -68,3 +68,53 @@ The v1 HTML file was not available in the repository, so the engine was ported f
   max(18 m, MP width) along the approach edge). Parity mode keeps the numeric deduction only.
 - **Benchmark**: the HMDA LP 000091 boundary is not digitised yet; the harness uses an equal-area
   rectangle and flags the result as approximate.
+
+## State rule packs
+- **Roles, not ids**: every Telangana rule id doubles as a *role*. A check calls
+  `ruleForRole(role, authority)` and gets the rule from the authority's own state pack, so adding a
+  state never changes Telangana results (the parity fixtures are untouched).
+- **No borrowing**: if a state pack has no rule for a role, the check is reported *not checked* with a
+  note naming the state. Silently applying another state's threshold would be wrong in a way users
+  could not see.
+- **Partial packs are labelled**: `STATES[id].coverage` drives the "(partial rules)" tag in pickers and
+  the note on the Regulations page. Every rule in a partial pack is `status: 'verify'`.
+- **Andhra Pradesh**: written from secondary summaries of G.O.Ms.No.275 (2017) and G.O.Ms.No.178 (2020)
+  because the official GO PDFs could not be downloaded from the build environment. Only corroborated
+  values were entered; minimum plot, the road-width table, mortgage share, buffers and setbacks are
+  deliberately absent until checked against the GO text.
+- **Geometry**: the road table, constraint buffers and massing setbacks still come from the Telangana
+  rules for every state. Moving them per pack is the next step once a pack has those values.
+- **Adding a state**: add `src/rules/packs/<state>.ts` with `Seed[]` (each with `state`, `role`,
+  `lastVerified`), register its id in `STATES` and spread it into `RULES` in `regulations.ts`, add its
+  authorities to `PROFILES` in `profiles.ts`, and extend the "state rule packs" tests.
+
+## Project types end to end
+- **Save first, then generate**: the wizard's Generate button writes the project (type + every wizard
+  detail) to Neon or this browser first, rebuilds the parameters from that saved record, runs the grid
+  search, then saves the layout and summary back onto the same project. A failed search leaves a saved
+  project that can be opened; Retry updates it instead of creating a duplicate.
+- **Type in params**: `params.site.projectType` ('plots' | 'villas' | 'farm') travels with every
+  scenario, share link and API call. The API forces every scenario of a project to the project's type;
+  projects saved before this field are tagged from their stored type when opened.
+- **One source of truth**: floors and the clubhouse come from the layout parameters everywhere (engine,
+  massing, render, Overview). Autosave writes them back into the saved details so the database agrees.
+  The clubhouse is drawn on the layout's social-infrastructure parcel, so turning that parcel off
+  removes it.
+- **Type-aware standards**: Apply GO 105 keeps a villa community's clubhouse parcel (10% + its SI share)
+  and a farm project's larger minimum plot.
+- **Massing by type**: villas are solid; open plots show see-through "future homes"; farm plots show
+  plantation and no buildings. The sun path uses the site's real location when it has one.
+
+## High-rise setbacks (gated apartments)
+- **Rule**: role `HR-SETBACK` per state: setback all round and minimum abutting road by tower height.
+  Telangana: GO Ms 168 (2012) Table IV, bands entered to 30 m (≤21: 7 m / 12 m road, ≤24: 8 / 12,
+  ≤27: 9 / 18, ≤30: 10 / 18). Andhra Pradesh: GO Ms 119 (2017) Table-18, same bands plus 30–35 m:
+  11 m / 24 m road; AP also has `HR-GAP` (open space between blocks = the setback for the height).
+- **Sources**: secondary extracts that agree with each other; the official PDFs could not be fetched
+  from the build environment. All rules are `verify`. AP's Table-18 was replaced by GO Ms 4 (2025),
+  whose values were not legible, so the 2017 bands may be out of date.
+- **No guessing**: bands above the last verified row are not entered. A taller tower (e.g. 40 floors ≈
+  123 m) gets "not checked" with a note, never an interpolated number. Telangana's inter-block distance
+  is not checked for the same reason.
+- **Height** for the table = (floors + 1) × floor height (a ground / stilt storey under the flats).
+- Fixes for setback and gap also re-size the blocks so the towers keep fitting.

@@ -2,7 +2,8 @@
 import { bbox, regionToPath, polyToPath } from '../../engine/geometry';
 import type { Layout, Plot } from '../../engine/types';
 import { ACRE } from '../../engine/geometry';
-import { PROFILES } from '../../rules/profiles';
+import { profileOf } from '../../rules/profiles';
+import { STATES } from '../../rules/regulations';
 
 const INK = '#1B1E22';
 const LINE = '#2D6E7E';
@@ -77,7 +78,7 @@ export function drawingSheet(layout: Layout, date = new Date()): string {
   const rows: [string, string][] = [
     ['PROJECT', s.projectName],
     ['SURVEY NOS.', s.surveyNos || '—'],
-    ['AUTHORITY', PROFILES[s.authority].label],
+    ['AUTHORITY', `${profileOf(s.authority).label} (${STATES[profileOf(s.authority).state].name})`],
     ['EXTENT', `${(layout.gross / ACRE).toFixed(2)} ac · ${Math.round(layout.gross).toLocaleString('en-IN')} m²`],
     ['PLOTS', `${layout.plots.length} · ${Math.round(layout.plotted).toLocaleString('en-IN')} m²`],
     ['SCALE', `1:${N} @ A3`],

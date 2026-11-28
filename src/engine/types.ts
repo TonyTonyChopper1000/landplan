@@ -1,7 +1,12 @@
 import type { Poly, Pt, Rect, Region } from './geometry';
+import type { CadDoc } from './cad';
+import type { TowerSpec } from './towers';
 
+/** What is being built. Carried in params so every scenario, share link and API call knows it. */
+export type ProjectType = 'plots' | 'villas' | 'farm' | 'apartments';
 export type PresetId = 'rect' | 'tri' | 'trap' | 'L' | 'irr';
-export type Authority = 'HMDA' | 'DTCP' | 'MUNICIPAL' | 'CUSTOM';
+/** Authority profile id from rules/profiles.ts (e.g. 'HMDA', 'APCRDA'); each belongs to a state pack. */
+export type Authority = string;
 export type Dir8 = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW';
 export const DIRS: Dir8[] = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 export type EngineMode = 'parity' | 'rules';
@@ -29,6 +34,8 @@ export type Params = {
     acres: number;
     northOffset: number;
     authority: Authority;
+    /** Open plots, gated villas or farm plots: drives standards, massing and the 3D scene. */
+    projectType: ProjectType;
     approachExisting: number;
     approachMP: number;
     roadAffected: number;
@@ -91,6 +98,12 @@ export type Params = {
   overrides: Record<string, { value: string; reason: string }>;
   documents: Record<string, { status: DocStatus; note: string }>;
   inventory: Record<number, { status?: PlotStatus; price?: number }>;
+  /** Hand-drafted CAD layers and entities drawn over the layout (Studio → CAD). */
+  cad: CadDoc;
+  /** Gated apartments: towers, floors and the flat mix per floor. */
+  towers: TowerSpec;
+  /** Apartments: status and price overrides per flat, keyed by unit number (e.g. "A-4002"). */
+  unitInventory: Record<string, { status?: PlotStatus; price?: number }>;
 };
 
 export type DocStatus = 'pending' | 'in-progress' | 'done' | 'na';

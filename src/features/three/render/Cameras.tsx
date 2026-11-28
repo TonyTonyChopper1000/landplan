@@ -28,7 +28,11 @@ export function aerialPose(ctx: SceneCtx): { pos: THREE.Vector3; target: THREE.V
   // From the entrance side, slightly off-axis, like a brochure hero shot.
   const dir = new THREE.Vector3(out.x * 0.85 + ctx.gate.tangent.x * 0.5, 0, -(out.y * 0.85 + ctx.gate.tangent.y * 0.5)).normalize();
   const target = v(ctx.centre.x, ctx.centre.y, 0);
-  return { pos: target.clone().addScaledVector(dir, s * 0.62).add(new THREE.Vector3(0, s * 0.42, 0)), target };
+  // Tall towers need the camera further out and higher to frame the whole community.
+  const tall = ctx.type === 'apartments' ? ctx.layout.params.towers.floors * ctx.layout.params.towers.floorHeight : 0;
+  if (!tall) return { pos: target.clone().addScaledVector(dir, s * 0.62).add(new THREE.Vector3(0, s * 0.42, 0)), target };
+  const reach = Math.max(s * 1.1, tall * 2.4);
+  return { pos: target.clone().addScaledVector(dir, reach).add(new THREE.Vector3(0, tall * 1.15, 0)), target: target.clone().setY(tall * 0.42) };
 }
 
 export function Cameras({ ctx, onFilmEnd }: { ctx: SceneCtx; onFilmEnd?: () => void }) {
@@ -69,6 +73,18 @@ export function Cameras({ ctx, onFilmEnd }: { ctx: SceneCtx; onFilmEnd?: () => v
     const tt = v(p.centroid.x, p.centroid.y, 0);
     const back = new THREE.Vector3(-ctx.gate.inward.x, 0, ctx.gate.inward.y).normalize();
     const to = tt.clone().addScaledVector(back, 42).add(new THREE.Vector3(0, 46, 0));
+    // Keep the plot clear of the plot card: on desktop the card sits bottom-left, so push the plot
+    // right of centre; on phones the card is a bottom sheet, so push the plot up.
+    const persp = camera as THREE.PerspectiveCamera;
+    if (persp.isPerspectiveCamera) {
+      const dir = tt.clone().sub(to).normalize();
+      const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+      const up = new THREE.Vector3().crossVectors(right, dir).normalize();
+      const ppm = vp.height / (2 * to.distanceTo(tt) * Math.tan(((persp.fov || 38) * Math.PI) / 360));
+      const shift = vp.width > 760 ? right.multiplyScalar(-Math.min(190, vp.width * 0.14) / ppm) : up.multiplyScalar(-Math.min(170, vp.height * 0.2) / ppm);
+      tt.add(shift);
+      to.add(shift);
+    }
     const tf = orbit.current?.target.clone() ?? pose.target.clone();
     if (reducedMotion()) {
       camera.position.copy(to);
@@ -203,7 +219,7 @@ export function Cameras({ ctx, onFilmEnd }: { ctx: SceneCtx; onFilmEnd?: () => v
           <MapControls makeDefault target={[ctx.centre.x, 0, -ctx.centre.y]} enableRotate={false} screenSpacePanning />
         </>
       )}
-      {mode === 'aerial' && !filming && <OrbitControls ref={orbit} makeDefault target={pose.target} maxPolarAngle={Math.PI / 2.08} minDistance={8} maxDistance={s * 3} enableDamping dampingFactor={0.12} />}
+      {mode === 'aerial' && !filming && <OrbitControls ref={orbit} makeDefault target={pose.target} maxPolarAngle={Math.PI / 2.08} minDistance={8} maxDistance={Math.max(s * 3, ctx.type === 'apartments' ? ctx.layout.params.towers.floors * ctx.layout.params.towers.floorHeight * 5 : 0)} enableDamping dampingFactor={0.12} />}
     </>
   );
 }

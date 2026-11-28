@@ -1,10 +1,19 @@
 import { applyGo105, defaultParams } from '@/engine/defaults';
 import type { Authority, Params, PlotSize, PresetId } from '@/engine/types';
 
-export type ProjectType = 'plots' | 'villas' | 'farm';
+export type { ProjectType } from '@/engine/types';
+import type { ProjectType } from '@/engine/types';
+import { DEFAULT_TOWERS, apartmentKpis, blocksForTowers, type TowerSpec } from '@/engine/towers';
 
 /** Real land boundary chosen in the wizard: local metres centred on `anchor`. */
-export type Boundary = { polygon: { x: number; y: number }[]; anchor: { lat: number; lon: number }; source: 'drawn' | 'import'; located?: boolean };
+export type Boundary = {
+  polygon: { x: number; y: number }[];
+  anchor: { lat: number; lon: number };
+  source: 'drawn' | 'import';
+  located?: boolean;
+  /** Index of the polygon edge (i → i+1, counter-clockwise ring) that faces the approach road. */
+  approachEdge?: number;
+};
 
 export type ProjectDetails = {
   location: string;
@@ -24,6 +33,8 @@ export type ProjectDetails = {
   floors?: number;
   clubhouse?: boolean;
   plantation?: string;
+  /** Gated apartments: floors, flat mix per floor and tower placement. */
+  towers?: Partial<TowerSpec>;
   // sales viewer (optional)
   /** Accent colour for the public viewer, e.g. #C8102E. */
   brandColour?: string;
@@ -37,6 +48,10 @@ export type ProjectDetails = {
 
 export type ProjectSummary = {
   plots: number;
+  /** Apartments only. */
+  towers?: number;
+  units?: number;
+  fsi?: number;
   saleablePct: number;
   revenue: number;
   marginPct: number;
@@ -71,6 +86,13 @@ export const TYPE_INFO: Record<ProjectType, { title: string; tag: string; blurb:
     accent: 'var(--band-3)',
     bullets: ['Built-up area and coverage', '3D massing and sun path', 'Clubhouse / amenity parcel'],
   },
+  apartments: {
+    title: 'Gated apartments',
+    tag: 'High-rise towers',
+    blurb: 'Towers placed inside the layout blocks: floors, flats per floor and the BHK mix you set, with units, FSI and per-sq-ft revenue.',
+    accent: 'var(--blueprint)',
+    bullets: ['Towers × floors × flat mix', 'Units, saleable sq ft, FSI, parking', '3D towers floor by floor'],
+  },
   farm: {
     title: 'Farm plots',
     tag: 'Managed farmland',
@@ -86,17 +108,18 @@ export function defaultDetails(type: ProjectType): ProjectDetails {
     village: '',
     surveyNos: '',
     authority: type === 'farm' ? 'DTCP' : 'HMDA',
-    acres: type === 'farm' ? 40 : type === 'villas' ? 15 : 17,
+    acres: type === 'farm' ? 40 : type === 'villas' ? 15 : type === 'apartments' ? 10 : 17,
     guntas: 0,
-    shape: type === 'farm' ? 'irr' : 'L',
-    approachExisting: type === 'farm' ? 9 : 18,
-    approachMP: type === 'farm' ? 12 : 18,
+    shape: type === 'farm' ? 'irr' : type === 'apartments' ? 'rect' : 'L',
+    approachExisting: type === 'farm' ? 9 : type === 'apartments' ? 24 : 18,
+    approachMP: type === 'farm' ? 12 : type === 'apartments' ? 30 : 18,
     baseRate: type === 'farm' ? 3500 : type === 'villas' ? 45000 : 32000,
     devCost: type === 'farm' ? 900 : type === 'villas' ? 9000 : 6500,
     landCostPerAcre: 0,
     ruleAware: type !== 'farm',
   };
   if (type === 'villas') return { ...base, floors: 1, clubhouse: true };
+  if (type === 'apartments') return { ...base, towers: { ...DEFAULT_TOWERS, mix: DEFAULT_TOWERS.mix.map((m) => ({ ...m })) } };
   if (type === 'farm') return { ...base, plantation: 'Mango / red sanders' };
   return base;
 }
@@ -126,6 +149,7 @@ export function paramsFor(type: ProjectType, name: string, d: ProjectDetails): P
     site: {
       ...p.site,
       projectName: name,
+      projectType: type,
       surveyNos: d.surveyNos,
       authority: d.authority,
       acres: Math.max(0.5, acres),
@@ -134,7 +158,7 @@ export function paramsFor(type: ProjectType, name: string, d: ProjectDetails): P
       approachMP: d.approachMP,
       recordAcres: d.acres,
       recordGuntas: d.guntas,
-      ...(d.boundary ? { source: d.boundary.source, polygon: d.boundary.polygon, anchor: d.boundary.anchor, bearings: [] } : {}),
+      ...(d.boundary ? { source: d.boundary.source, polygon: d.boundary.polygon, anchor: d.boundary.anchor, bearings: [], approachEdge: d.boundary.approachEdge ?? null } : {}),
     },
     money: { ...p.money, baseRate: d.baseRate, devCost: d.devCost, landCost: d.landCostPerAcre },
   };
@@ -148,6 +172,18 @@ export function paramsFor(type: ProjectType, name: string, d: ProjectDetails): P
       money: { ...p.money, corner: 0.15, premiums: { ...p.money.premiums, E: 0.1, NE: 0.12 } },
     };
   }
+  if (type === 'apartments') {
+    const spec: TowerSpec = { ...DEFAULT_TOWERS, ...d.towers, mix: (d.towers?.mix ?? DEFAULT_TOWERS.mix).map((m) => ({ ...m })) };
+    // Blocks sized for a row of two towers with setbacks all round: depth = tower + 2 × setback.
+    p = {
+      ...p,
+      towers: spec,
+      plots: { ...p.plots, ...blocksForTowers(spec), sizes: p.plots.sizes.map((s) => ({ ...s, on: false })), mixedDepths: false },
+      roads: { ...p.roads, frontage: 12, spine: 18 },
+      built: { ...p.built, floors: spec.floors - 1, floorHeight: spec.floorHeight, setbacks: true },
+      money: { ...p.money, mortPct: 0, velocity: spec.unitsPerMonth },
+    };
+  }
   if (type === 'farm') {
     p = {
       ...p,
@@ -159,4 +195,19 @@ export function paramsFor(type: ProjectType, name: string, d: ProjectDetails): P
     };
   }
   return p;
+}
+
+/** The card / list summary of a generated layout; apartments record towers, flats and FSI. */
+export function summarize(layout: import('@/engine/types').Layout, fin: { revenue: number; marginPct: number }, failing: number, at: string): ProjectSummary {
+  const apt = apartmentKpis(layout);
+  return {
+    plots: layout.plots.length,
+    saleablePct: (layout.plotted / layout.gross) * 100,
+    revenue: fin.revenue,
+    marginPct: fin.marginPct,
+    failing,
+    gross: layout.gross,
+    generatedAt: at,
+    ...(apt ? { towers: apt.towers, units: apt.units, fsi: apt.fsi } : {}),
+  };
 }

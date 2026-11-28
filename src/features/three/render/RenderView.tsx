@@ -6,6 +6,7 @@ import { istDate, sunPosition } from '../sun';
 import type { Layout } from '@/engine/types';
 import type { ProjectDetails, ProjectType } from '@/features/projects/types';
 import { useUi } from '@/state/ui';
+import { siteIsGeoreferenced } from '@/lib/geo';
 import { useWorkspace } from '@/state/workspace';
 import { buildScene, type Built } from './build';
 import { Cameras } from './Cameras';
@@ -35,9 +36,7 @@ export type RenderProps = {
 const GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_KEY as string | undefined) ?? '';
 
 export function isGeoreferenced(layout: Layout) {
-  const s = layout.params.site;
-  // A DXF import has no location: its anchor stays at the default, so it is not georeferenced.
-  return s.source === 'drawn' || (s.source === 'import' && !(s.anchor.lat === 17.385 && s.anchor.lon === 78.4867));
+  return siteIsGeoreferenced(layout.params.site);
 }
 
 function Heading() {
@@ -129,7 +128,7 @@ export default function RenderView(props: RenderProps) {
       day: todayDoy(),
       minutes: PRESET_MINUTES.noon,
       preset: 'noon',
-      layers: { status: true, labels: true, future: false, amenities: true, context: geo && GOOGLE_KEY ? '3d' : 'satellite' },
+      layers: { status: true, statusFill: q.get('fill') === '1', labels: true, future: false, amenities: true, context: geo && GOOGLE_KEY ? '3d' : 'satellite' },
       filter: { status: [], budget: null, size: 'all', custom: [0, 0], facing: [], frontage: 0, cornerOnly: false },
     });
     const qq = q.get('quality');

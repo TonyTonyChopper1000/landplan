@@ -11,11 +11,29 @@ const RenderView = lazy(() => import('./RenderView'));
 
 type Loaded = { layout: Layout; type: ProjectType; name: string; details: Partial<ProjectDetails>; id?: string };
 
-const DEMO_NAMES: Record<ProjectType, string> = { plots: 'Kothwalguda Greens', villas: 'Aranya Villas', farm: 'Mango Meadows Farms' };
+const DEMO_NAMES: Record<ProjectType, string> = { plots: 'Kothwalguda Greens', villas: 'Aranya Villas', farm: 'Mango Meadows Farms', apartments: 'Skyline Heights' };
 
-function demo(type: ProjectType): Loaded {
+function demo(type: ProjectType, lake = false): Loaded {
   const details: ProjectDetails = { ...defaultDetails(type), village: type === 'farm' ? 'Chevella' : 'Shankarpally', location: 'Rangareddy', surveyNos: '112/A, 113, 114/1' };
-  const params = paramsFor(type, DEMO_NAMES[type], details);
+  const params0 = paramsFor(type, DEMO_NAMES[type], details);
+  // Optional lake (demo-*-lake): an irregular pond in the north-east, so the 3D shows water from the layout.
+  const params = lake
+    ? {
+        ...params0,
+        constraints: [
+          {
+            id: 'demo-lake',
+            kind: 'lake' as const,
+            lakeHa: 0.45,
+            pts: Array.from({ length: 18 }, (_, i) => {
+              const a = (i / 18) * Math.PI * 2;
+              const r = 38 + 7 * Math.sin(a * 3 + 0.6) + 4 * Math.cos(a * 5);
+              return { x: 95 + Math.cos(a) * r * 1.25, y: 40 + Math.sin(a) * r * 0.85 };
+            }),
+          },
+        ],
+      }
+    : params0;
   const layout0 = generate(params);
   // Sprinkle a believable sales state so status colours mean something.
   const r = mulberry32(5);
@@ -34,9 +52,9 @@ export function ViewerPage({ id }: { id: string }) {
   const [state, setState] = useState<Loaded | null | 'missing'>(null);
   useEffect(() => {
     let alive = true;
-    const m = /^demo-(plots|villas|farm)$/.exec(id);
+    const m = /^demo-(plots|villas|farm|apartments)(-lake)?$/.exec(id);
     if (m) {
-      setState(demo(m[1] as ProjectType));
+      setState(demo(m[1] as ProjectType, !!m[2]));
       return;
     }
     loadProject(id)

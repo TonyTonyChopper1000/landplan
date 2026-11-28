@@ -2,7 +2,7 @@ import { useStore } from 'zustand';
 import { useProject, undo, redo, setSection } from '@/state/project';
 import { useUi } from '@/state/ui';
 import { copyShare, go105, optimize, regenerate, toggleTheme } from '@/state/actions';
-import { PROFILES } from '@/rules/profiles';
+import { authorityOptions, profileOf } from '@/rules/profiles';
 import type { Authority } from '@/engine/types';
 import { Button } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
@@ -58,16 +58,16 @@ export function TopBar() {
         </span>
       </div>
       {md && (
-        <label className="relative" title={PROFILES[authority].label}>
+        <label className="relative" title={profileOf(authority).label}>
           <span className="sr-only">Authority profile</span>
           <select
             value={authority}
             onChange={(e) => setSection('site', { authority: e.target.value as Authority })}
             className="mono h-6 appearance-none rounded-[3px] border border-blueprint/50 bg-blueprint/10 px-2 text-[11px] font-semibold text-blueprint outline-none"
           >
-            {Object.values(PROFILES).map((p) => (
-              <option key={p.id} value={p.id} className="bg-asphalt-2 text-lane">
-                {p.short}
+            {authorityOptions(true).map((o) => (
+              <option key={o.value} value={o.value} className="bg-asphalt-2 text-lane">
+                {o.label}
               </option>
             ))}
           </select>

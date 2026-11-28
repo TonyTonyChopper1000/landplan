@@ -10,6 +10,7 @@ import { buildSite } from './kit/site';
 import { disposeTextures, makeTextures, type Textures } from './kit/textures';
 import { buildLamps, buildTrees } from './kit/trees';
 import { buildFarm, buildPlots, buildVillas, type TypeBuild } from './builders/types';
+import { buildApartments } from './builders/towers';
 
 export type Built = {
   ctx: SceneCtx;
@@ -46,8 +47,8 @@ export async function buildScene(
     buildSite(ctx, B);
     await step(0.3, 'Laying out gardens and amenities');
     buildAmenities(ctx, B);
-    await step(0.5, type === 'villas' ? 'Raising villas' : type === 'farm' ? 'Planting the farm' : 'Levelling plot pads');
-    const tb = type === 'villas' ? buildVillas(ctx, B, mats) : type === 'farm' ? buildFarm(ctx, B, mats) : buildPlots(ctx, B, mats);
+    await step(0.5, type === 'villas' ? 'Raising villas' : type === 'farm' ? 'Planting the farm' : type === 'apartments' ? 'Raising towers floor by floor' : 'Levelling plot pads');
+    const tb = type === 'villas' ? buildVillas(ctx, B, mats) : type === 'farm' ? buildFarm(ctx, B, mats) : type === 'apartments' ? buildApartments(ctx, B, mats) : buildPlots(ctx, B, mats);
     await step(0.72, 'Merging geometry');
     const root = new THREE.Group();
     root.name = 'render-root';
@@ -60,6 +61,8 @@ export async function buildScene(
     await step(1, 'Ready');
     const dispose = () => {
       tb.pads.mesh.geometry.dispose();
+      tb.pads.edge.geometry.dispose();
+      (tb.pads.edge.material as THREE.Material).dispose();
       tb.ghosts?.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       root.traverse((o) => {
         const m = o as THREE.Mesh;

@@ -114,7 +114,17 @@ with sales velocity, price escalation and mortgage release; revenue, profit, mar
 - **30 seed rules** researched 17 Nov 2026, each typed with id, category, authorities, GO reference,
   value, summary, source URL, source type (Official / GO copy / Secondary), status
   (in force / conflict / verify), last-verified date and the checks that use it.
-- **Authority profiles**: HMDA, DTCP, Municipality (GO 105), Custom.
+- **State packs**: rules are grouped by state. Checks ask for a rule *role* (the Telangana rule id, e.g.
+  `OS-10`) and the selected authority's own pack supplies the value; a role with no rule in that pack shows
+  **Not checked — no <state> rule in the pack yet** rather than borrowing another state's number.
+  - **Telangana** (full): HMDA, DTCP, Municipality (GO 105), Custom.
+  - **Andhra Pradesh** (partial, 4 rules, all *Verify*): APCRDA, AP urban development authorities
+    (VMRDA, TUDA, …), AP DTCP. Covers public open space 10%, roads 30% / roads + open space ≥ 40%
+    (new check `chk-os-roads`), green-belt credit capped at 50% of required open space, and widening a
+    public approach road under 12 m to 12 m (G.O.Ms.No.275 of 2017, as amended by G.O.Ms.No.178 of 2020).
+    Layout geometry (road widths by length, buffers, setbacks) still uses the Telangana defaults.
+  - Pickers label authorities by state; Regulations filters by state and authority and only shows the
+    conflicts that apply to the project's authority. Exports stamp the authority's own LP prefix.
 - **Conflict groups** with a per-project choice and audit note: mortgage MG-15 vs MG-25, open-space
   split OS-SPLIT-105 vs OS-SPLIT-MUN, HMDA frontage 12.2 m vs 9 m (LRS).
 - **Overrides** per rule (custom value + mandatory reason) mark the dependent checks "Overridden".
@@ -131,7 +141,7 @@ with sales velocity, price escalation and mortgage release; revenue, profit, mar
 | --- | --- |
 | `/` | **Landing page**: full-screen hero with live engine layouts drawing themselves behind the headline, scan-line and cursor-coordinate effects, live stats from the engine, GO-reference marquee, how-it-works, project types, cited-compliance showcase, feature grid and call to action. |
 | `/projects` | **Projects list**: cards with type, location, plots, saleable %, revenue and check status; delete; shows whether projects sync to Neon or stay in this browser. |
-| `/projects/new` | **New-project wizard**: 1) type, 2) site details (name, location, village, survey nos., authority, acres + guntas, approach roads, parcel shape), 3) rates and rules (base rate, development cost, land cost, rule-aware toggle, type-specific options), 4) **Generate** — searches 486 grid layouts in a Web Worker with a live best-so-far plan preview, then saves the project and opens its dashboard. `?type=plots|villas|farm` preselects a type. |
+| `/projects/new` | **New-project wizard**: 1) type, 2) site details (name, location, village, survey nos., authority, acres + guntas, approach roads, parcel shape), 3) rates and rules (base rate, development cost, land cost, rule-aware toggle, type-specific options), 4) **Generate** — searches 486 grid layouts in a Web Worker with a live best-so-far plan preview, then saves the project and opens its dashboard. `?type=plots|villas|farm` preselects a type. The **land boundary** can be a standard shape or traced on satellite imagery (with optional road and place-name overlays): find the land from coordinates, degrees-minutes-seconds or a pasted Google Maps / OpenStreetMap link, or *Locate me* on site; click corners (live edge lengths, rubber-band line, optional square-corner snap, *Corner here* adds a GPS corner; Enter finishes, Backspace undoes); then drag corners, click midpoint handles to add one, right-click to remove one, and *Mark approach road* on the edge facing the road (drives the entrance, give-up strip and facing). Crossing edges and spike corners are flagged; the area is checked against the title extent; the layout previews live on the map. KML / GeoJSON / DXF import is unchanged. The saved boundary is anchored on its area centroid. |
 | `/projects/:id` | **Project workspace** opening on the **Overview dashboard**, plus Studio, 3D, Schedule, Feasibility, Financials, Regulations and Compare. Autosaves (Neon when available). |
 | `/studio` | Scratch studio without a project (also where old share links open). |
 
@@ -140,6 +150,7 @@ with sales velocity, price escalation and mortgage release; revenue, profit, mar
 | --- | --- | --- |
 | Residential plots | 150–400 sq yd mix, 60 ft depth, 12.2 m roads, GO 105 rules | Sellable-now vs mortgaged value, price band, corner plots, plot mix, facing, mortgaged plot ranges |
 | Gated villa community | 240–500 sq yd villas, 70 ft depth, 18 m spine, G+1/G+2, optional clubhouse parcel (1 % SI), higher east/corner premiums | Villa count, total and average built-up (sq ft), clubhouse area, premium villas, link to 3D |
+| Gated apartments | Towers inside the layout blocks (`src/engine/towers.ts`): floors (default 40), floor-to-floor height, flat mix per floor (default 2 × 3 BHK 1,850 sq ft + 3 × 2 BHK 1,250 sq ft, editable, add types), loading 1.35, 24 m floor-plate depth, tower setback and gap (inputs to verify for the height), ₹/sq ft rate and construction cost, sales pace; blocks sized for a row of two towers; the grid search maximises tower built-up area | Towers, flats by type, saleable and carpet sq ft, FSI, coverage, height, parking and residents (estimates), revenue and construction cost; towers drawn on the plan (A · 40F with flat divisions), stacked floors in massing, and in Render mode built floor by floor (slab edges, a window per flat, balconies on corner flats, lobby, roof plant, driveway loop). Demo `/view/demo-apartments`. **Flat schedule** (Schedule tab, apartments only): every flat numbered A-4002 = Tower A, floor 40, flat 02, with type, carpet / saleable sq ft, corner flag and floor-rise price; search, filter by tower / type / status / floors, group by tower / floor / type, edit status and price per flat (saved), CSV / XLSX. With no flats it says which input is missing. **Towers & flats** panel replaces Plots for apartments |
 | Farm plots | 10–40 gunta plots, 220 ft depth, 9/12 m farm roads, distributed green, per-acre pricing, plantation | Plots by gunta band, price per acre, farm-road length, green cover, saleable acres/guntas, sell-out |
 
 The **Overview dashboard** (all types) also has KPI tickers, a plan preview, a land-use donut, the
@@ -181,26 +192,53 @@ which ("Neon cloud" / "this browser") and the save state.
    1 m snap); constraint drawing tools; satellite map tracing (MapLibre + Esri imagery); generate animation
    (roads draw, blocks fade, plots ripple outward); canvas renderer above 600 plots; designed empty state
    with the three most effective one-click fixes.
+   **CAD mode** (CAD button on the plan; `src/engine/cad.ts`, `src/features/cad/`): draft over the
+   generated layout. Tools: Select, Line (L), Polyline (PL, C closes), Rectangle (REC), Circle (C),
+   Text (T), Dimension (DIM), Move (M), Copy (CO), Rotate (RO), Mirror (MI), Erase (E / Del).
+   Object snaps to endpoints, intersections, midpoints, centres and perpendicular (F3), over both
+   drawings and the layout (plot corners, parcel and open-space edges, road centrelines). Ortho (F8 or
+   hold Shift) follows the layout's grid angle, as do rectangles. Typed input on the command line:
+   `x,y`, `@dx,dy`, `@length<angle`, or just a length along the cursor; `@width,depth` for rectangles
+   is measured along the grid. Window (left→right) and crossing (right→left) selection, grip editing,
+   live length / angle readout, layers (colour, show/hide, lock, current, add), properties (layer,
+   length, area in m² and sq yd, text, closed). Drawings live in `params.cad`, so they save with the
+   scenario (Neon or this browser), undo/redo, share and export to DXF on `CAD-<layer>` layers.
    **Inspector**: plot card (status Available / Held / Booked / Sold / Mortgaged, price override),
    bulk actions, layout summary with ±5° rotate and area statement.
    **Optimizer drawer**: live θ × block-length heatmap that fills as results stream, best-cell pulse,
    Pareto chart (yield vs margin, coloured by failing checks); click any cell or point to load it; cancel.
-2. **3D** — massing with react-three-fiber: villas extruded per plot with setbacks, roads, trees on parks,
+2. **Map** (3D tab → Map; `src/features/map/ProjectMap.tsx`): the project on OpenStreetMap vector tiles
+   with 3D buildings (OpenFreeMap) or Esri satellite, tilt and rotate like Google Earth, layout overlaid
+   (roads, open space, plots coloured by status, parcel outline) with villas and towers extruded to their
+   real heights. Address search (Nominatim, India-biased, one request per search, cached) or paste
+   coordinates / a maps link; *Place project here* gives a standard-shape project a real location, which
+   then drives satellite context, sun path and 3D surroundings. The wizard's boundary map uses the same
+   address search.
+   2. **3D** — massing with react-three-fiber: villas extruded per plot with setbacks, roads, trees on parks,
    real shadows from a **sun-path** slider (date + time, Hyderabad 17.385°N), orbit camera, one-click
    fly-through, coverage label derived from setbacks.
    **Render mode** (toggle at the top of the 3D tab; code in `src/features/three/render/`, lazy-loaded):
    a detailed scene built per project type from the exact engine geometry —
    - *Shared kit*: true-width roads with markings, zebras, kerbs, paver footpaths and painted road names;
      lamps; compound wall and entrance arch; external approach road; named gardens with amenities chosen by
-     size; clubhouse; utilities; buffers drawn as water, green belts and HT towers; instanced trees with sway.
-   - *Plots*: levelled pads, boundary stones, sample homes, "future homes" ghost massing.
+     size; clubhouse; utilities; lakes and nalas from the layout's constraints as rippling water with a
+     stone rim, reeds and a size label (never paved over); green belts and HT towers; instanced trees with
+     sway (mostly neem / rain tree / mango, flowering gulmohar and jacaranda as ~15% accents).
+   - *Plots*: natural pads with a thin status-coloured edge (full status fill is a Layers toggle for the
+     sales desk, or `?fill=1`), boundary stones, sample homes, "future homes" ghost massing.
      *Villas*: contemporary villas from setbacks and floors (flat roof + parapet, stair headroom, tanks,
-     chajjas, framed glazing, balconies, porch, stone cladding, compound wall and gate).
+     chajjas, framed glazing, balconies, porch, stone cladding, compound wall and gate). The design follows
+     plot size (compact / mid / large) with flat roofs carrying solar arrays or terrace gardens, hip, gable
+     or mono-pitch roofs, nine facade palettes that never repeat next door, and landscaped setbacks with
+     front-yard trees, side hedges, rear lawns and parked cars.
      *Farm*: plantation rows, drip lines, fenced plots with gates, cottages, borewell, farm pond.
    - *Viewer*: light presets following the real sun (blue-hour night with lit streets and windows), four
      cameras (Aerial, Arrival drive, Plan, Walk with WASD / joystick), status colours, ground labels, Find a
      plot, Refine filters, plot card with price and share link, Layers / Info / Share / Gallery / Download.
-   - *Rendering*: fitted soft shadows, sky + Lightformer environment, N8AO, bloom, AgX tone mapping, SMAA,
+   - *Labels*: garden and water names always, amenity labels only when zoomed in; labels fade with distance
+     and any label that would overlap a more important one is hidden.
+   - *Rendering*: fitted soft shadows, time-of-day sky baked into the reflection environment, drifting
+     cloud layer, horizon haze and hills, N8AO, bloom (HDR emissives only), AgX tone mapping, SMAA,
      vignette; Mobile / High / Ultra (progressive path tracing when idle; disabled without WebGL 2 /
      float targets). Mobile is picked automatically on phones and low-end GPUs.
    - *Surroundings*: Google Photorealistic 3D Tiles (key from `VITE_GOOGLE_MAPS_KEY`, georeferenced parcels
@@ -208,7 +246,8 @@ which ("Neon cloud" / "this browser") and the save state.
    - *Exports*: PNG 1×/2×/4K, 28 s 1080p WebM film, PDF brochure; stamped "Yield study only — not a
      submission drawing" or the LP number.
    **Public viewer** `/view/:projectId` (`?plot=N` deep link, iframe embed) opens straight into Render mode
-   without editing UI; demos at `/view/demo-plots`, `/view/demo-villas`, `/view/demo-farm`.
+   without editing UI; demos at `/view/demo-plots`, `/view/demo-villas`, `/view/demo-farm`, and with a
+   lake added to the layout at `/view/demo-plots-lake` (also `-villas-lake`, `-farm-lake`).
 3. **Schedule** — virtualised TanStack table with sticky header, sort, filters (size, facing, status),
    group by size or facing with totals, inline price override, XLSX/CSV export.
 4. **Feasibility** — compliance tally, computed checks with cited rules, actual vs required, notes,

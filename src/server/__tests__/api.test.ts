@@ -87,4 +87,19 @@ describe('project metadata (wizard flow)', () => {
     expect(r.status).toBe(400);
     expect((body(await call('GET', '/projects')) as unknown as unknown[]).length).toBe(before);
   });
+  it('saves the project type and details, and every scenario carries that type', async () => {
+    const details = { location: 'Shankarpally', floors: 2, clubhouse: true, authority: 'HMDA' };
+    // The client sends params tagged as open plots; the project is villas, so the server corrects it.
+    const r = await call('POST', '/projects', { name: 'Villas', type: 'villas', details, scenario: { id: 'scn_v1', name: 'Base', params: { site: { projectType: 'plots' } } } });
+    expect(r.status).toBe(201);
+    const id = (body(r) as { id: string }).id;
+    const full = body(await call('GET', `/projects/${id}`, undefined, 'include=params')) as { type: string; details: Record<string, unknown>; scenarios: { params: { site: { projectType: string } } }[] };
+    expect(full.type).toBe('villas');
+    expect(full.details).toMatchObject(details);
+    expect(full.scenarios[0].params.site.projectType).toBe('villas');
+    await call('PUT', `/projects/${id}/scenarios/scn_v2`, { name: 'Alt', params: { site: { projectType: 'farm' } } });
+    const alt = body(await call('GET', `/projects/${id}/scenarios/scn_v2`)) as { params: { site: { projectType: string } } };
+    expect(alt.params.site.projectType).toBe('villas');
+    expect((await call('POST', '/layouts/generate', { params: { site: { projectType: 'castle' } } })).status).toBe(400);
+  });
 });

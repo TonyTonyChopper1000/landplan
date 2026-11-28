@@ -1,5 +1,6 @@
 // Shared zod schemas for API inputs and outputs (also exported as JSON Schema / OpenAPI).
 import { z } from 'zod';
+import { AUTHORITY_IDS, PROFILES } from '../rules/profiles';
 
 const num = z.number().finite();
 const pt = z.object({ x: num, y: num });
@@ -12,7 +13,8 @@ export const ParamsSchema = z.object({
     preset: z.enum(['rect', 'tri', 'trap', 'L', 'irr']),
     acres: num.positive().max(2000),
     northOffset: num.min(-360).max(360),
-    authority: z.enum(['HMDA', 'DTCP', 'MUNICIPAL', 'CUSTOM']),
+    projectType: z.enum(['plots', 'villas', 'farm', 'apartments']).optional(),
+    authority: z.string().refine((a) => a in PROFILES, { message: `Unknown authority. Use one of ${AUTHORITY_IDS.join(', ')}.` }),
     approachExisting: num.min(0),
     approachMP: num.min(0),
     roadAffected: num.min(0),
@@ -80,6 +82,30 @@ export const ParamsSchema = z.object({
   ruleChoices: z.record(z.string(), z.object({ ruleId: z.string(), note: z.string(), at: z.string() })),
   overrides: z.record(z.string(), z.object({ value: z.string(), reason: z.string().min(1) })),
   documents: z.record(z.string(), z.object({ status: z.enum(['pending', 'in-progress', 'done', 'na']), note: z.string() })),
+  towers: z
+    .object({
+      floors: num.int().min(1).max(120),
+      floorHeight: num.min(2.4).max(6),
+      mix: z.array(z.object({ name: z.string().max(40), perFloor: num.int().min(0).max(40), carpetSqft: num.min(100).max(20000) })).min(1).max(12),
+      loading: num.min(1).max(2.5),
+      depth: num.min(8).max(60),
+      setback: num.min(0).max(60),
+      gap: num.min(0).max(120),
+      ratePerSqft: num.min(0),
+      buildCostPerSqft: num.min(0),
+      floorRise: num.min(0).max(5000).optional(),
+      floorRiseFrom: num.int().min(0).max(120).optional(),
+      unitsPerMonth: num.min(0.1),
+      buildMonths: num.int().min(6).max(240),
+    })
+    .optional(),
+  unitInventory: z.record(z.string().max(20), z.object({ status: z.enum(['Available', 'Held', 'Booked', 'Sold', 'Mortgaged']).optional(), price: num.min(0).optional() })).optional(),
+  cad: z
+    .object({
+      layers: z.array(z.object({ id: z.string(), name: z.string(), color: z.string(), visible: z.boolean(), locked: z.boolean() })).max(200),
+      entities: z.array(z.object({ id: z.string(), layer: z.string(), kind: z.enum(['line', 'poly', 'circle', 'text', 'dim']) }).passthrough()).max(20000),
+    })
+    .optional(),
   inventory: z.record(z.string(), z.object({ status: z.enum(['Available', 'Held', 'Booked', 'Sold', 'Mortgaged']).optional(), price: num.min(0).optional() })),
 });
 
@@ -150,7 +176,7 @@ export type LayoutResult = z.infer<typeof LayoutResultSchema>;
 export type GenerateRequest = z.infer<typeof GenerateRequestSchema>;
 export type OptimizeRequest = z.infer<typeof OptimizeRequestSchema>;
 
-const projectType = z.enum(['plots', 'villas', 'farm']);
+const projectType = z.enum(['plots', 'villas', 'farm', 'apartments']);
 const idPattern = z.string().regex(/^[\w-]{3,64}$/);
 export const ProjectCreateSchema = z.object({
   id: idPattern.optional(),

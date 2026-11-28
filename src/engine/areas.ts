@@ -41,7 +41,7 @@ export function areaStatement(
       { key: 'plots', label: 'Plots', m2: layout.plotted },
       { key: 'park', label: 'Open space', m2: layout.openArea },
       { key: 'roads', label: 'Roads (v1: gross − blocks)', m2: layout.gross - blockArea },
-      { key: 'slivers', label: 'Residual in blocks', m2: blockArea - layout.plotted - layout.openArea },
+      { key: 'slivers', label: layout.params.site.projectType === 'apartments' ? 'Tower sites (blocks)' : 'Residual in blocks', m2: blockArea - layout.plotted - layout.openArea },
     ];
     layout.areaLines = lines;
     layout.netLayout = layout.gross;
@@ -65,7 +65,7 @@ export function areaStatement(
     { key: 'buffers', label: 'Statutory buffers', m2: insetA - devA },
     {
       key: 'slivers',
-      label: 'Unusable slivers',
+      label: layout.params.site.projectType === 'apartments' ? 'Tower sites (blocks)' : 'Unusable slivers',
       m2: Math.max(0, extra.fragments - extra.splayArea - layout.plotted - park - util - social),
     },
   ];

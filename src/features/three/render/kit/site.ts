@@ -4,7 +4,8 @@ import { difference, intersect, offsetRegion, union } from '@/engine/clip';
 import { pointInRegion, type Pt, type Region } from '@/engine/geometry';
 import type { RoadRun } from '@/engine/types';
 import { box, Buckets, cyl, flatRegion, planarUV, slabRegion, strip, wallSeg } from './geom';
-import { defaultRoadName, type SceneCtx } from './ctx';
+import { defaultRoadName, shadeTree, type SceneCtx } from './ctx';
+import { constraintGround } from './amenities';
 
 const add = (a: Pt, b: Pt, k = 1): Pt => ({ x: a.x + b.x * k, y: a.y + b.y * k });
 const sub = (a: Pt, b: Pt): Pt => ({ x: a.x - b.x, y: a.y - b.y });
@@ -61,7 +62,9 @@ export function buildSite(ctx: SceneCtx, B: Buckets) {
   const junc = junctions(runs);
 
   // Road surface: whole parcel minus blocks (internal roads + peripheral road + approach strip).
-  const roadSurf = difference(wallIn, blocks);
+  // Water bodies and their green belts keep their own ground; never pave over them.
+  const keepOff = constraintGround(ctx);
+  const roadSurf = difference(wallIn, keepOff.length ? union([...blocks, ...keepOff]) : blocks);
   const rg = flatRegion(roadSurf, 0.02);
   if (rg) B.add(farm ? 'murrum' : 'asphalt', planarUV(rg, farm ? 6 : 4));
   // Under-wall strip.
@@ -76,7 +79,7 @@ export function buildSite(ctx: SceneCtx, B: Buckets) {
     if (pg) B.add('paver', planarUV(pg, 2.5));
     // Kerbs along the road-side edge of the footpath ring.
     const wallIn2 = offsetRegion(wallIn, -0.4);
-    const gateZone = (p: Pt) => dist(p, ctx.gate.p) < 30 || junc.some((j) => dist(p, j.p) < j.w / 2 + 6);
+    const gateZone = (p: Pt) => dist(p, ctx.gate.p) < 26;
     for (const ring of ringOuter)
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i];
@@ -149,8 +152,8 @@ export function buildSite(ctx: SceneCtx, B: Buckets) {
       // Avenue tree between lamps on the opposite footpath.
       const tt = t + step / 2;
       if (!farm && tt < L - 6 && !mine.some((j) => Math.abs(sub(j.p, r.a).x * d.x + sub(j.p, r.a).y * d.y - tt) < j.w / 2 + 4)) {
-        const kind = r.width >= 15 || r.axis === 'spine' ? 'palm' : ri % 2 ? 'jacaranda' : 'gulmohar';
-        ctx.trees.push({ p: add(add(r.a, d, tt), n, -side * (r.width / 2 - 0.8)), kind, s: kind === 'palm' ? 0.8 : 0.55 + ctx.rng() * 0.15 });
+        const kind = r.width >= 15 ? 'palm' : shadeTree(ctx.rng);
+        ctx.trees.push({ p: add(add(r.a, d, tt), n, -side * (r.width / 2 - 0.8)), kind, s: kind === 'palm' ? 0.8 : 0.5 + ctx.rng() * 0.2 });
       }
       side = -side;
     }
@@ -279,7 +282,7 @@ function buildApproachRoad(ctx: SceneCtx, B: Buckets) {
     const p = add(A, t, s);
     if (Math.abs(s - gT) < gate.width + 6) continue;
     ctx.trees.push({ p: add(p, out, -w / 2 - verge / 2), kind: 'palm', s: 0.9 + ctx.rng() * 0.25 });
-    ctx.trees.push({ p: add(p, out, w / 2 + 3.6), kind: s % 28 < 14 ? 'palm' : 'rain', s: 0.85 + ctx.rng() * 0.3 });
+    ctx.trees.push({ p: add(p, out, w / 2 + 3.6), kind: s % 28 < 14 ? 'palm' : shadeTree(ctx.rng), s: 0.85 + ctx.rng() * 0.3 });
     if (w >= 18 && s % 28 < 14) ctx.trees.push({ p, kind: 'palm', s: 0.75 });
   }
   // Arrival drive: along the main road, turn in at the gate, up the entry road.

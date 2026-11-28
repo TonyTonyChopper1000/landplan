@@ -3,6 +3,7 @@ import { useDerived } from '@/state/derived';
 import { useUi } from '@/state/ui';
 import { line, roadsTotal } from '@/engine/areas';
 import { ACRE, SQYD } from '@/engine/geometry';
+import { apartmentKpis } from '@/engine/towers';
 import { Ticker } from '@/components/ui/Ticker';
 import { area as fmtArea, fmtInt } from '@/lib/format';
 import { t } from '@/i18n';
@@ -21,6 +22,10 @@ export const LAND_SEGMENTS = [
   { key: 'buffers', label: 'Buffers', color: 'color-mix(in srgb, var(--conflict) 45%, transparent)' },
   { key: 'slivers', label: 'Slivers', color: 'var(--unk)' },
 ] as const;
+
+/** Apartments: the land inside blocks is the tower site, not a sliver. */
+export const segmentLabel = (key: string, label: string, l: { params: { site: { projectType?: string } } }) =>
+  key === 'slivers' && l.params.site.projectType === 'apartments' ? 'Tower sites' : label;
 
 export function landShares(l: NonNullable<ReturnType<typeof useDerived.getState>['layout']>) {
   const v: Record<string, number> = {
@@ -43,7 +48,7 @@ export function LandBar() {
   const total = layout.gross || 1;
   return (
     <div>
-      <div className="flex h-2 overflow-hidden rounded-[2px] bg-asphalt" role="img" aria-label={LAND_SEGMENTS.map((s) => `${s.label} ${((v[s.key] / total) * 100).toFixed(1)}%`).join(', ')}>
+      <div className="flex h-2 overflow-hidden rounded-[2px] bg-asphalt" role="img" aria-label={LAND_SEGMENTS.map((s) => `${segmentLabel(s.key, s.label, layout)} ${((v[s.key] / total) * 100).toFixed(1)}%`).join(', ')}>
         {LAND_SEGMENTS.map((s) => (
           <motion.div
             key={s.key}
@@ -59,7 +64,7 @@ export function LandBar() {
         {LAND_SEGMENTS.filter((s) => v[s.key] > 0.5).map((s) => (
           <span key={s.key} className="flex items-center gap-1 text-[10.5px] text-lane-dim">
             <i className="inline-block h-2 w-2 rounded-[1px]" style={{ background: s.color }} />
-            {s.label} <span className="num text-lane">{((v[s.key] / total) * 100).toFixed(1)}%</span>
+            {segmentLabel(s.key, s.label, layout)} <span className="num text-lane">{((v[s.key] / total) * 100).toFixed(1)}%</span>
           </span>
         ))}
       </div>
@@ -88,21 +93,38 @@ export function BottomDock() {
   const g = layout.gross || 1;
   const v = landShares(layout);
   const avg = layout.plots.length ? layout.plotted / layout.plots.length : 0;
+  const apt = apartmentKpis(layout);
   return (
     <footer className="border-t border-line bg-asphalt-2 px-3 pt-1.5 pb-2">
       <div className="flex snap-x snap-mandatory items-stretch gap-1 overflow-x-auto pb-1 md:gap-0 md:divide-x md:divide-line">
         <Kpi label={t('kpi.gross')} value={layout.gross / ACRE} format={f2} unit="ac" />
-        <Kpi label={t('kpi.plots')} value={layout.plots.length} format={int} />
-        <Kpi label={t('kpi.saleable')} value={(layout.plotted / g) * 100} format={f1} unit="%" tone="text-blueprint" />
+        {apt ? (
+          <>
+            <Kpi label="Towers" value={apt.towers} format={int} />
+            <Kpi label="Flats" value={apt.units} format={int} />
+            <Kpi label="FSI" value={apt.fsi} format={f2} tone="text-blueprint" />
+          </>
+        ) : (
+          <>
+            <Kpi label={t('kpi.plots')} value={layout.plots.length} format={int} />
+            <Kpi label={t('kpi.saleable')} value={(layout.plotted / g) * 100} format={f1} unit="%" tone="text-blueprint" />
+          </>
+        )}
         <Kpi label={t('kpi.roads')} value={(v.roads / g) * 100} format={f1} unit="%" />
         <Kpi label={t('kpi.open')} value={((v.park + v.util + v.social) / g) * 100} format={f1} unit="%" tone="text-green-ink" />
-        <Kpi label={t('kpi.avg')} value={units === 'sqyd' ? avg / SQYD : avg} format={int} unit={units === 'sqyd' ? 'yd²' : 'm²'} />
-        <Kpi label={t('kpi.sellable')} value={fin.sellableNow} format={cr} unit="Cr" tone="text-signal-ink" />
-        <Kpi label={t('kpi.mortgaged')} value={fin.mortgagedValue} format={cr} unit="Cr" />
+        {apt ? (
+          <Kpi label="Saleable" value={apt.saleableSqft / 1e5} format={f1} unit="L sq ft" />
+        ) : (
+          <>
+            <Kpi label={t('kpi.avg')} value={units === 'sqyd' ? avg / SQYD : avg} format={int} unit={units === 'sqyd' ? 'yd²' : 'm²'} />
+            <Kpi label={t('kpi.sellable')} value={fin.sellableNow} format={cr} unit="Cr" tone="text-signal-ink" />
+            <Kpi label={t('kpi.mortgaged')} value={fin.mortgagedValue} format={cr} unit="Cr" />
+          </>
+        )}
         <Kpi label={t('kpi.margin')} value={fin.marginPct} format={f1} unit="%" tone={fin.marginPct < 0 ? 'text-brake-ink' : 'text-green-ink'} />
         <div className="ml-auto hidden flex-col items-end justify-center px-2 text-[10px] text-lane-dim xl:flex">
           <span className="num">{ms.toFixed(1)} ms regen</span>
-          <span className="num">{fmtArea(layout.plotted, units)} plotted</span>
+          <span className="num">{apt ? `${fmtInt(apt.builtUpM2)} m² built-up` : `${fmtArea(layout.plotted, units)} plotted`}</span>
         </div>
       </div>
       <LandBar />

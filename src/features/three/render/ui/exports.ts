@@ -6,11 +6,12 @@ import type { Built } from '../build';
 import { statusOf } from '../Plots';
 import { useRender } from '../store';
 import { registry } from './registry';
+import { profileOf } from '@/rules/profiles';
 
 export type StampInfo = { name: string; lpNumber?: string; authority?: string; attribution: string };
 
 export function stampLine(s: StampInfo): string {
-  return s.lpNumber ? `${s.authority === 'DTCP' ? 'DTCP' : 'HMDA'} LP No. ${s.lpNumber}` : 'Yield study only — not a submission drawing';
+  return s.lpNumber ? `${profileOf(s.authority ?? 'HMDA').lpPrefix} ${s.lpNumber}` : 'Yield study only — not a submission drawing';
 }
 
 const frames = (n: number) =>

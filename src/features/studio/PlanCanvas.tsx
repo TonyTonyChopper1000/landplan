@@ -5,11 +5,13 @@ import { useUi } from '@/state/ui';
 import { bbox, pointInPoly, pointInRegion, polyToPath, regionToPath, type Pt } from '@/engine/geometry';
 import type { ConstraintKind, Layout } from '@/engine/types';
 import { usePanZoom } from './usePanZoom';
-import { ConstraintLayer, Defs, Dimensions, NumbersLayer, OpenLabels, OpenLayer, ParcelLayer, PlotsLayer, RoadsLayer, regionsOf } from './layers';
+import { ConstraintLayer, Defs, Dimensions, NumbersLayer, OpenLabels, OpenLayer, ParcelLayer, PlotsLayer, RoadsLayer, TowersLayer, regionsOf } from './layers';
 import { DraftShape, ParcelEditor, finishConstraint } from './editors';
 import { Coords, Legend, NorthArrow, ScaleBar, Stamp, Toolbar } from './Overlays';
 import { PlotsCanvas } from './PlotsCanvas';
 import { PlotTooltip } from './PlotTooltip';
+import { useCadEditor } from '@/features/cad/useCadEditor';
+import { CadCommandLine, CadPalette, CadSidePanel } from '@/features/cad/CadPanels';
 
 const CANVAS_THRESHOLD = 600;
 const DRAW_TOOLS = ['lake', 'nala', 'ht', 'rail', 'heritage'];
@@ -68,7 +70,10 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }, []);
 
+  const cad = useCadEditor({ enabled: interactive, layout, scale: view.s, toWorld: pz.toWorld, local, pan: { start: pz.onPanStart, move: pz.onPanMove, end: pz.onPanEnd } });
+
   const onDown = (e: React.PointerEvent) => {
+    if (cad.on) return cad.onDown(e);
     if (!interactive || e.button !== 0) return;
     const l = local(e);
     const w = pz.toWorld(l.x, l.y);
@@ -89,6 +94,7 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
     const w = pz.toWorld(l.x, l.y);
     setCursor(w);
     setScreen(l);
+    if (cad.on) return cad.onMove(e);
     if (lasso) {
       setLasso((ls) => (ls ? [...ls, w] : ls));
       return;
@@ -100,6 +106,7 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
     }
   };
   const onUp = (e: React.PointerEvent) => {
+    if (cad.on) return cad.onUp(e);
     if (lasso) {
       const sel = lasso.length > 2 ? layout.plots.filter((p) => pointInPoly(p.centroid, lasso)).map((p) => p.no) : [];
       useUi.setState({ selected: e.altKey ? selected.filter((n) => !sel.includes(n)) : Array.from(new Set([...(e.metaKey || e.ctrlKey ? selected : []), ...sel])) });
@@ -143,7 +150,8 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
         setScreen(null);
         if (hover !== null) useUi.setState({ hover: null });
       }}
-      onDoubleClick={() => DRAW_TOOLS.includes(tool) && finishConstraint(tool as ConstraintKind, draft)}
+      onDoubleClick={() => (cad.on ? cad.submit('') : DRAW_TOOLS.includes(tool) && finishConstraint(tool as ConstraintKind, draft))}
+      onContextMenu={(e) => cad.on && e.preventDefault()}
       role="application"
       aria-label={`Site plan, ${layout.plots.length} plots. The Schedule tab lists every plot.`}
     >
@@ -156,6 +164,7 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
           <OpenLayer layout={layout} genKey={genKey} />
           <RoadsLayer layout={layout} genKey={genKey} />
           {!useCanvas && <PlotsLayer layout={layout} genKey={genKey} />}
+          <TowersLayer layout={layout} s={view.s} />
           <OpenLabels layout={layout} s={view.s} />
           <NumbersLayer layout={layout} s={view.s} />
           {selRegion.length > 0 && <path d={regionToPath(selRegion)} fill="var(--signal)" fillOpacity={0.12} stroke="var(--signal)" strokeWidth={2} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
@@ -163,22 +172,30 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
           {hlRuns.map((r) => (
             <line key={r.id} className="pulse-outline" x1={r.a.x} y1={-r.a.y} x2={r.b.x} y2={-r.b.y} stroke="var(--brake)" vectorEffect="non-scaling-stroke" />
           ))}
-          {hovered && <path d={regionToPath(hovered.region)} fill="none" stroke="var(--lane)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
-          {hovered && <Dimensions p={hovered} theta={layout.theta} origin={centroidOf(layout)} s={view.s} />}
+          {hovered && !cad.on && <path d={regionToPath(hovered.region)} fill="none" stroke="var(--lane)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+          {hovered && !cad.on && <Dimensions p={hovered} theta={layout.theta} origin={centroidOf(layout)} s={view.s} />}
           {lasso && <path d={polyToPath(lasso)} fill="var(--signal)" fillOpacity={0.08} stroke="var(--signal)" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />}
+          {cad.svg}
           {DRAW_TOOLS.includes(tool) && <DraftShape kind={tool as ConstraintKind} pts={draft} cursor={cursor} />}
           {tool === 'parcel' && interactive && <ParcelEditor s={view.s} toWorld={pz.toWorld} />}
         </g>
       </svg>
       {interactive && (
         <>
-          <Stamp />
+          {!cad.on && <Stamp />}
           <NorthArrow offset={northOffset} />
           <Toolbar onZoom={(f) => pz.zoomAt(f, size.w / 2, size.h / 2)} onFit={pz.fit} />
           <ScaleBar s={view.s} />
-          <Legend />
+          {!cad.on && <Legend />}
           <Coords p={cursor} />
-          {hovered && screen && <PlotTooltip plot={hovered} x={screen.x} y={screen.y} w={size.w} />}
+          {hovered && screen && !cad.on && <PlotTooltip plot={hovered} x={screen.x} y={screen.y} w={size.w} />}
+          {cad.on && (
+            <>
+              <CadPalette onTool={cad.startTool} onErase={cad.erase} />
+              <CadSidePanel />
+              <CadCommandLine onSubmit={cad.submit} />
+            </>
+          )}
         </>
       )}
     </div>
