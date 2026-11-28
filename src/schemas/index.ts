@@ -82,6 +82,12 @@ export const ParamsSchema = z.object({
   ruleChoices: z.record(z.string(), z.object({ ruleId: z.string(), note: z.string(), at: z.string() })),
   overrides: z.record(z.string(), z.object({ value: z.string(), reason: z.string().min(1) })),
   documents: z.record(z.string(), z.object({ status: z.enum(['pending', 'in-progress', 'done', 'na']), note: z.string() })),
+  cad: z
+    .object({
+      layers: z.array(z.object({ id: z.string(), name: z.string(), color: z.string(), visible: z.boolean(), locked: z.boolean() })).max(200),
+      entities: z.array(z.object({ id: z.string(), layer: z.string(), kind: z.enum(['line', 'poly', 'circle', 'text', 'dim']) }).passthrough()).max(20000),
+    })
+    .optional(),
   inventory: z.record(z.string(), z.object({ status: z.enum(['Available', 'Held', 'Booked', 'Sold', 'Mortgaged']).optional(), price: num.min(0).optional() })),
 });
 

@@ -1,4 +1,5 @@
 import type { Poly, Pt, Rect, Region } from './geometry';
+import type { CadDoc } from './cad';
 
 /** What is being built. Carried in params so every scenario, share link and API call knows it. */
 export type ProjectType = 'plots' | 'villas' | 'farm';
@@ -96,6 +97,8 @@ export type Params = {
   overrides: Record<string, { value: string; reason: string }>;
   documents: Record<string, { status: DocStatus; note: string }>;
   inventory: Record<number, { status?: PlotStatus; price?: number }>;
+  /** Hand-drafted CAD layers and entities drawn over the layout (Studio → CAD). */
+  cad: CadDoc;
 };
 
 export type DocStatus = 'pending' | 'in-progress' | 'done' | 'na';

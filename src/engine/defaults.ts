@@ -1,4 +1,5 @@
 import { SQYD } from './geometry';
+import { emptyCad } from './cad';
 import type { Dir8, Params, PlotSize } from './types';
 
 export const V1_PREMIUMS: Record<Dir8, number> = {
@@ -87,6 +88,7 @@ export function defaultParams(): Params {
     overrides: {},
     documents: {},
     inventory: {},
+    cad: emptyCad(),
   };
 }
 

@@ -5,6 +5,7 @@ import { useWide } from '@/lib/useMedia';
 import { PlanCanvas } from './PlanCanvas';
 import { Inspector } from './Inspector';
 import { NoPlots } from './EmptyState';
+import { useCad } from '@/features/cad/store';
 
 const MapTrace = lazy(() => import('./MapTrace'));
 const SatellitePlan = lazy(() => import('./SatellitePlan'));
@@ -16,6 +17,7 @@ export function StudioView() {
   const mapTrace = useUi((s) => s.mapTrace);
   const wide = useWide();
   const [sat, setSat] = useState(false);
+  const cadOn = useCad((s) => s.on);
   const site = params?.site;
   const geo = !!site && (site.source === 'drawn' || (site.source === 'import' && !(site.anchor.lat === 17.385 && site.anchor.lon === 78.4867)));
   return (
@@ -43,6 +45,21 @@ export function StudioView() {
             className="absolute top-3 left-3 z-20 rounded-full border border-line bg-asphalt-2/90 px-3 py-1 text-[12px] backdrop-blur hover:text-lane disabled:opacity-40 aria-pressed:bg-lane aria-pressed:text-asphalt"
           >
             Satellite
+          </button>
+        )}
+        {layout && (
+          <button
+            type="button"
+            onClick={() => {
+              const next = !cadOn;
+              useCad.setState({ on: next, selected: [] });
+              if (next) useUi.setState({ tool: 'select', selected: [], hover: null });
+            }}
+            aria-pressed={cadOn}
+            title="Draft over the layout: lines, polylines, rectangles, circles, text, dimensions, with snaps and typed lengths"
+            className="absolute top-3 left-[92px] z-20 rounded-full border border-line bg-asphalt-2/90 px-3 py-1 text-[12px] backdrop-blur hover:text-lane aria-pressed:bg-signal aria-pressed:text-[#140800]"
+          >
+            CAD
           </button>
         )}
         {mapTrace && (

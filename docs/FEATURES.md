@@ -191,6 +191,17 @@ which ("Neon cloud" / "this browser") and the save state.
    1 m snap); constraint drawing tools; satellite map tracing (MapLibre + Esri imagery); generate animation
    (roads draw, blocks fade, plots ripple outward); canvas renderer above 600 plots; designed empty state
    with the three most effective one-click fixes.
+   **CAD mode** (CAD button on the plan; `src/engine/cad.ts`, `src/features/cad/`): draft over the
+   generated layout. Tools: Select, Line (L), Polyline (PL, C closes), Rectangle (REC), Circle (C),
+   Text (T), Dimension (DIM), Move (M), Copy (CO), Rotate (RO), Mirror (MI), Erase (E / Del).
+   Object snaps to endpoints, intersections, midpoints, centres and perpendicular (F3), over both
+   drawings and the layout (plot corners, parcel and open-space edges, road centrelines). Ortho (F8 or
+   hold Shift) follows the layout's grid angle, as do rectangles. Typed input on the command line:
+   `x,y`, `@dx,dy`, `@length<angle`, or just a length along the cursor; `@width,depth` for rectangles
+   is measured along the grid. Window (left→right) and crossing (right→left) selection, grip editing,
+   live length / angle readout, layers (colour, show/hide, lock, current, add), properties (layer,
+   length, area in m² and sq yd, text, closed). Drawings live in `params.cad`, so they save with the
+   scenario (Neon or this browser), undo/redo, share and export to DXF on `CAD-<layer>` layers.
    **Inspector**: plot card (status Available / Held / Booked / Sold / Mortgaged, price override),
    bulk actions, layout summary with ±5° rotate and area statement.
    **Optimizer drawer**: live θ × block-length heatmap that fills as results stream, best-cell pulse,
