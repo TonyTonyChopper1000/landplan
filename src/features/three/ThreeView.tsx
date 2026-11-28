@@ -11,13 +11,15 @@ import { useWorkspace } from '@/state/workspace';
 import { siteIsGeoreferenced } from '@/lib/geo';
 
 const RenderView = lazy(() => import('./render/RenderView'));
+const ProjectMap = lazy(() => import('@/features/map/ProjectMap'));
+type Mode = 'massing' | 'render' | 'map';
 
-function ModeToggle({ mode, onChange }: { mode: 'massing' | 'render'; onChange: (m: 'massing' | 'render') => void }) {
+function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
   return (
     <div className="absolute top-3 right-3 z-10 flex rounded-full border border-line bg-asphalt-2/90 p-0.5 text-[12px] backdrop-blur" role="group" aria-label="3D mode">
-      {(['massing', 'render'] as const).map((m) => (
+      {(['massing', 'render', 'map'] as const).map((m) => (
         <button key={m} onClick={() => onChange(m)} aria-pressed={mode === m} className={`rounded-full px-3 py-1 ${mode === m ? 'bg-lane text-asphalt' : 'text-lane-dim hover:text-lane'}`}>
-          {m === 'massing' ? 'Massing' : 'Render'}
+          {m === 'massing' ? 'Massing' : m === 'render' ? 'Render' : 'Map'}
         </button>
       ))}
     </div>
@@ -33,7 +35,7 @@ export default function ThreeView() {
   const [day, setDay] = useState(172);
   const [minutes, setMinutes] = useState(15 * 60 + 30);
   const [fly, setFly] = useState(false);
-  const [mode, setMode] = useState<'massing' | 'render'>('massing');
+  const [mode, setMode] = useState<Mode>('massing');
   const meta = useWorkspace((s) => s.meta);
   const projectName = useProject((s) => s.params.site.projectName);
   // Sun path at the project's own location (Andhra Pradesh projects aren't in Hyderabad).
@@ -48,6 +50,17 @@ export default function ThreeView() {
   // Tall towers need the camera further out to fit in view.
   const reach = type === 'apartments' ? Math.max(size, layout.params.towers.floors * layout.params.towers.floorHeight * 2.2) : size;
   const cov = coverageFor(layout);
+  if (mode === 'map')
+    return (
+      <div className="relative h-full">
+        <Suspense fallback={<div className="h-full bg-asphalt" />}>
+          <ProjectMap layout={layout} />
+        </Suspense>
+        <div className="absolute top-3 left-1/2 z-20 -translate-x-1/2 max-md:top-auto max-md:bottom-[140px]">
+          <ModeToggle mode={mode} onChange={setMode} />
+        </div>
+      </div>
+    );
   if (mode === 'render')
     return (
       <div className="relative h-full">

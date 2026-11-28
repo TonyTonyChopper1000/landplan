@@ -15,6 +15,7 @@ import { centre } from '@/engine/parcel';
 import { area, centroid, signedArea, type Pt } from '@/engine/geometry';
 import { lonLatToLocal, localToLonLat } from '@/lib/geo';
 import { cornerAngles, crossingEdges, parseLocation, snapSquare } from '@/lib/coords';
+import { geocode, GEOCODE_ATTRIBUTION, type Place } from '@/lib/geocode';
 import { acres as fmtAcres } from '@/lib/format';
 import { parseParcelFile } from '@/features/reports/importers';
 import type { Boundary } from './types';
@@ -463,11 +464,29 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
     if (c) c.style.cursor = mode === 'draw' ? 'crosshair' : '';
   }, [mode]);
 
-  const goTo = (raw: string) => {
-    const r = parseLocation(raw);
-    if (!r) return setMsg('Paste coordinates (17.41, 78.35 or 17°24′44″N 78°21′02″E) or a Google Maps / OpenStreetMap link.');
-    map.current?.jumpTo({ center: [r.lon, r.lat], zoom: 17 });
-    setMsg(null);
+  const [places, setPlaces] = useState<Place[] | null>(null);
+  const flyTo = (p: Place) => {
+    const m = map.current;
+    if (p.bbox && p.kind !== 'coordinates') m?.fitBounds([[p.bbox[0], p.bbox[1]], [p.bbox[2], p.bbox[3]]], { padding: 40, maxZoom: 17, duration: 1000 });
+    else m?.jumpTo({ center: [p.lon, p.lat], zoom: 17 });
+    setPlaces(null);
+    setMsg(p.kind === 'coordinates' ? null : `Showing ${p.name.split(',').slice(0, 3).join(',')}. Zoom in to the land and trace its corners.`);
+  };
+  /** Coordinates and map links jump straight there; anything else is an address search (Nominatim). */
+  const goTo = async (raw: string) => {
+    if (!raw.trim()) return;
+    const ll = parseLocation(raw);
+    if (ll) return flyTo({ name: raw, lat: ll.lat, lon: ll.lon, kind: 'coordinates' });
+    setMsg('Searching…');
+    try {
+      const r = await geocode(raw);
+      if (!r.length) return setMsg('No match. Try the village, mandal and district, or paste coordinates or a maps link.');
+      if (r.length === 1) return flyTo(r[0]);
+      setPlaces(r);
+      setMsg(null);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Address search failed');
+    }
   };
   const locate = () => {
     if (!navigator.geolocation) return setMsg('This browser cannot share its location.');
@@ -506,11 +525,24 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
           className="flex gap-1.5"
           onSubmit={(e) => {
             e.preventDefault();
-            goTo(String(new FormData(e.currentTarget).get('ll') ?? ''));
+            void goTo(String(new FormData(e.currentTarget).get('ll') ?? ''));
           }}
         >
-          <input name="ll" placeholder="Lat, lon · DMS · or paste a maps link" aria-label="Go to coordinates or a maps link" className="h-8 w-[260px] rounded-[4px] border border-line bg-asphalt px-2.5 text-[12.5px] outline-none focus:border-signal" />
-          <button className={btn}>Go</button>
+          <div className="relative">
+            <input name="ll" placeholder="Address, village, coordinates or maps link" aria-label="Search an address, coordinates or a maps link" className="h-8 w-[280px] rounded-[4px] border border-line bg-asphalt px-2.5 text-[12.5px] outline-none focus:border-signal" />
+            {places && (
+              <ul className="absolute top-9 left-0 z-30 max-h-64 w-[420px] max-w-[90vw] overflow-auto rounded-[4px] border border-line bg-asphalt-2 text-[12.5px] shadow-lg" role="listbox" aria-label="Address results">
+                {places.map((p, i) => (
+                  <li key={i}>
+                    <button type="button" onClick={() => flyTo(p)} className="block w-full px-3 py-2 text-left hover:bg-asphalt-3">
+                      {p.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <button className={btn}>Search</button>
         </form>
         <button type="button" className={btn} onClick={locate} title="Centre the map on where you are (for site visits)">
           ◎ Locate me
@@ -627,7 +659,7 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
       </div>
       <p className="text-[11.5px] text-lane-dim">
         {failed ? 'Satellite tiles could not load here; import a KML or DXF instead. ' : 'Find the land, click each corner in order, then Finish. Scroll or pinch to zoom, drag to move. '}
-        A traced boundary is accurate to a few metres; for exact land, import the surveyor&apos;s DGPS/DXF or KML.
+        {GEOCODE_ATTRIBUTION}. A traced boundary is accurate to a few metres; for exact land, import the surveyor&apos;s DGPS/DXF or KML.
         {msg && <strong className="ml-1 text-lane">{msg}</strong>}
       </p>
     </div>

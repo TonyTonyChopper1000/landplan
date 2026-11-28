@@ -150,7 +150,7 @@ with sales velocity, price escalation and mortgage release; revenue, profit, mar
 | --- | --- | --- |
 | Residential plots | 150–400 sq yd mix, 60 ft depth, 12.2 m roads, GO 105 rules | Sellable-now vs mortgaged value, price band, corner plots, plot mix, facing, mortgaged plot ranges |
 | Gated villa community | 240–500 sq yd villas, 70 ft depth, 18 m spine, G+1/G+2, optional clubhouse parcel (1 % SI), higher east/corner premiums | Villa count, total and average built-up (sq ft), clubhouse area, premium villas, link to 3D |
-| Gated apartments | Towers inside the layout blocks (`src/engine/towers.ts`): floors (default 40), floor-to-floor height, flat mix per floor (default 2 × 3 BHK 1,850 sq ft + 3 × 2 BHK 1,250 sq ft, editable, add types), loading 1.35, 24 m floor-plate depth, tower setback and gap (inputs to verify for the height), ₹/sq ft rate and construction cost, sales pace; blocks sized for a row of two towers; the grid search maximises tower built-up area | Towers, flats by type, saleable and carpet sq ft, FSI, coverage, height, parking and residents (estimates), revenue and construction cost; towers drawn on the plan (A · 40F with flat divisions), stacked floors in massing, and in Render mode built floor by floor (slab edges, a window per flat, balconies on corner flats, lobby, roof plant, driveway loop). Demo `/view/demo-apartments` |
+| Gated apartments | Towers inside the layout blocks (`src/engine/towers.ts`): floors (default 40), floor-to-floor height, flat mix per floor (default 2 × 3 BHK 1,850 sq ft + 3 × 2 BHK 1,250 sq ft, editable, add types), loading 1.35, 24 m floor-plate depth, tower setback and gap (inputs to verify for the height), ₹/sq ft rate and construction cost, sales pace; blocks sized for a row of two towers; the grid search maximises tower built-up area | Towers, flats by type, saleable and carpet sq ft, FSI, coverage, height, parking and residents (estimates), revenue and construction cost; towers drawn on the plan (A · 40F with flat divisions), stacked floors in massing, and in Render mode built floor by floor (slab edges, a window per flat, balconies on corner flats, lobby, roof plant, driveway loop). Demo `/view/demo-apartments`. **Flat schedule** (Schedule tab, apartments only): every flat numbered A-4002 = Tower A, floor 40, flat 02, with type, carpet / saleable sq ft, corner flag and floor-rise price; search, filter by tower / type / status / floors, group by tower / floor / type, edit status and price per flat (saved), CSV / XLSX. With no flats it says which input is missing. **Towers & flats** panel replaces Plots for apartments |
 | Farm plots | 10–40 gunta plots, 220 ft depth, 9/12 m farm roads, distributed green, per-acre pricing, plantation | Plots by gunta band, price per acre, farm-road length, green cover, saleable acres/guntas, sell-out |
 
 The **Overview dashboard** (all types) also has KPI tickers, a plan preview, a land-use donut, the
@@ -207,7 +207,14 @@ which ("Neon cloud" / "this browser") and the save state.
    bulk actions, layout summary with ±5° rotate and area statement.
    **Optimizer drawer**: live θ × block-length heatmap that fills as results stream, best-cell pulse,
    Pareto chart (yield vs margin, coloured by failing checks); click any cell or point to load it; cancel.
-2. **3D** — massing with react-three-fiber: villas extruded per plot with setbacks, roads, trees on parks,
+2. **Map** (3D tab → Map; `src/features/map/ProjectMap.tsx`): the project on OpenStreetMap vector tiles
+   with 3D buildings (OpenFreeMap) or Esri satellite, tilt and rotate like Google Earth, layout overlaid
+   (roads, open space, plots coloured by status, parcel outline) with villas and towers extruded to their
+   real heights. Address search (Nominatim, India-biased, one request per search, cached) or paste
+   coordinates / a maps link; *Place project here* gives a standard-shape project a real location, which
+   then drives satellite context, sun path and 3D surroundings. The wizard's boundary map uses the same
+   address search.
+   2. **3D** — massing with react-three-fiber: villas extruded per plot with setbacks, roads, trees on parks,
    real shadows from a **sun-path** slider (date + time, Hyderabad 17.385°N), orbit camera, one-click
    fly-through, coverage label derived from setbacks.
    **Render mode** (toggle at the top of the 3D tab; code in `src/features/three/render/`, lazy-loaded):
