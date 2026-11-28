@@ -43,6 +43,8 @@ const ICONS = {
   info: 'M12 8h.01M11 12h1v5h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
   close: 'M6 6l12 12M18 6L6 18',
   play: 'M7 4l13 8-13 8z',
+  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
 };
 
 export function Overlay({
@@ -85,6 +87,15 @@ export function Overlay({
   const brand = d.brandColour && /^#[0-9a-f]{6}$/i.test(d.brandColour) ? d.brandColour : undefined;
   const shareBase = props.projectId ? `${window.location.origin}/view/${props.projectId}` : '';
   const [toast, setToast] = useState<string | null>(null);
+  const [lightOpen, setLightOpen] = useState(false);
+  const statusCounts = useMemo(() => {
+    const c: Partial<Record<PlotStatus, number>> = {};
+    for (const p of plots) {
+      const st = statusOf(p, params.inventory);
+      c[st] = (c[st] ?? 0) + 1;
+    }
+    return c;
+  }, [plots, params]);
   const say = (t: string) => {
     setToast(t);
     setTimeout(() => setToast(null), 2200);
@@ -102,7 +113,10 @@ export function Overlay({
   };
 
   const setPreset = (p: Exclude<LightPreset, 'custom'>) => s.set({ preset: p, minutes: presetMinutes(p, s.day, (dd, mm) => sunPosition(istDate(dd, mm), lat, lon).elevation) });
-  const sheet = (x: Sheet) => s.set({ sheet: s.sheet === x ? null : x });
+  const sheet = (x: Sheet) => {
+    setLightOpen(false);
+    s.set({ sheet: s.sheet === x ? null : x });
+  };
   const find = (raw: string) => {
     const no = Number(raw.replace(/\D/g, ''));
     if (!plots.some((p) => p.no === no)) return say(`No plot № ${raw}`);
@@ -129,7 +143,7 @@ export function Overlay({
       </header>
 
       {/* Left menu */}
-      <nav className="rv-menu" aria-label="Viewer sections">
+      <nav className={`rv-menu ${s.camera === 'walk' || sel ? 'rv-hide' : ''}`} aria-label="Viewer sections">
         {(['plots', 'amenities', 'film'] as const).map((m) => (
           <button
             key={m}
@@ -155,44 +169,44 @@ export function Overlay({
         {s.menu === 'plots' && <PlotsSummary built={built} />}
       </nav>
 
-      {/* Find + Refine */}
-      <div className="rv-find">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            find(new FormData(e.currentTarget).get('no') as string);
-          }}
-        >
-          <input name="no" inputMode="numeric" placeholder="Find a plot №" aria-label="Find a plot number" />
-        </form>
-        <button className={`rv-chip ${filterActive(s.filter) ? 'on' : ''}`} onClick={() => sheet('filter')}>
-          Refine
-        </button>
-      </div>
-
-      {/* Light panel */}
-      <section className="rv-light" aria-label="Light">
-        <div className="rv-seg">
-          {(['morning', 'noon', 'golden', 'night'] as const).map((p) => (
-            <button key={p} className={s.preset === p ? 'on' : ''} onClick={() => setPreset(p)}>
-              {p[0].toUpperCase() + p.slice(1)}
-            </button>
-          ))}
-        </div>
-        <label className="rv-slider">
+      {/* Light: a compact chip that opens the full panel */}
+      {!lightOpen ? (
+        <button className="rv-light-chip" onClick={() => setLightOpen(true)} aria-expanded={false} aria-label="Light and time of day">
+          <I d={sun.elevation < -0.5 ? ICONS.moon : ICONS.sun} size={16} />
           <span>
-            {s.day === todayDoy() ? 'Today' : istDate(s.day, 720).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })} · {fmtTime(s.minutes)}
+            {s.preset === 'custom' ? 'Custom' : s.preset[0].toUpperCase() + s.preset.slice(1)} · {fmtTime(s.minutes)}
           </span>
-          <input type="range" min={300} max={1260} step={5} value={s.minutes} onChange={(e) => s.set({ minutes: Number(e.target.value), preset: 'custom' })} aria-label="Time of day" />
-          <input type="range" min={1} max={365} step={1} value={s.day} onChange={(e) => s.set({ day: Number(e.target.value), preset: 'custom' })} aria-label="Day of year" className="rv-day" />
-        </label>
-        <div className="rv-readout">{nightLabel}</div>
-      </section>
+        </button>
+      ) : (
+        <section className="rv-light" aria-label="Light">
+          <div className="rv-light-head">
+            <b>Light</b>
+            <button className="rv-x" onClick={() => setLightOpen(false)} aria-label="Close light panel">
+              <I d={ICONS.close} size={14} />
+            </button>
+          </div>
+          <div className="rv-seg">
+            {(['morning', 'noon', 'golden', 'night'] as const).map((p) => (
+              <button key={p} className={s.preset === p ? 'on' : ''} onClick={() => setPreset(p)}>
+                {p[0].toUpperCase() + p.slice(1)}
+              </button>
+            ))}
+          </div>
+          <label className="rv-slider">
+            <span>
+              {s.day === todayDoy() ? 'Today' : istDate(s.day, 720).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })} · {fmtTime(s.minutes)}
+            </span>
+            <input type="range" min={300} max={1260} step={5} value={s.minutes} onChange={(e) => s.set({ minutes: Number(e.target.value), preset: 'custom' })} aria-label="Time of day" />
+            <input type="range" min={1} max={365} step={1} value={s.day} onChange={(e) => s.set({ day: Number(e.target.value), preset: 'custom' })} aria-label="Day of year" className="rv-day" />
+          </label>
+          <div className="rv-readout">{nightLabel}</div>
+        </section>
+      )}
 
-      {/* Legend */}
+      {/* Legend: only the statuses this project actually has */}
       {s.layers.status && (
         <div className="rv-legend">
-          {(['Available', 'Booked', 'Sold', 'Held'] as PlotStatus[]).map((k) => (
+          {STATUSES.filter((k) => statusCounts[k]).map((k) => (
             <span key={k}>
               <i style={{ background: STATUS_COLOURS[k] }} />
               {STATUS_LABEL[k]}
@@ -224,7 +238,7 @@ export function Overlay({
             ['info', 'Info', () => sheet('info')],
           ] as [keyof typeof ICONS, string, () => void][]
         ).map(([k, label, f]) => (
-          <button key={k} onClick={f} aria-label={label} title={label} className={s.sheet === k ? 'on' : ''}>
+          <button key={k} onClick={f} aria-label={label} title={label} className={s.sheet === k || (k === 'filter' && filterActive(s.filter)) ? 'on' : ''}>
             <I d={ICONS[k]} />
             <span>{label}</span>
           </button>
@@ -514,6 +528,7 @@ function LayersSheet({ built, geo, googleAvailable, editable, onRenameRoad }: { 
       {(
         [
           ['status', 'Status colours'],
+          ['statusFill', 'Fill plots with status colour (sales desk)'],
           ['labels', 'Labels'],
           ['amenities', 'Amenities'],
           ...(built.type.ghosts ? [['future', 'Show future homes']] : []),

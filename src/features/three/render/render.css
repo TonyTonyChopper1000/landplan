@@ -26,26 +26,29 @@
 .rv-title h1 { margin: 0; font-size: clamp(26px, 3.4vw, 44px); line-height: 1.02; }
 .rv-sub { margin-top: 6px; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--rv-dim); }
 
-.rv-menu { position: absolute; left: 22px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 2px; }
-.rv-menu > button { background: none; border: 0; text-align: left; padding: 6px 0; font-family: ui-serif, Georgia, serif; font-size: 20px; color: var(--rv-dim); cursor: pointer; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5); transition: color 0.15s; }
+.rv-menu { position: absolute; left: 22px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 2px; padding: 8px 6px; border-radius: 14px; background: var(--rv-glass); border: 1px solid var(--rv-line); backdrop-filter: blur(12px); transition: opacity 0.2s; }
+.rv-menu.rv-hide { opacity: 0; pointer-events: none; }
+.rv-menu > button { background: none; border: 0; border-radius: 9px; text-align: left; padding: 7px 12px; font-family: ui-serif, Georgia, serif; font-size: 18px; color: var(--rv-dim); cursor: pointer; transition: color 0.15s, background 0.15s; }
+.rv-menu > button:hover { background: rgba(255, 255, 255, 0.07); }
 .rv-menu > button:hover, .rv-menu > button.on { color: var(--rv-ink); }
 .rv-menu > button.on::before { content: ''; display: inline-block; width: 18px; height: 1px; background: var(--rv-brand); margin-right: 8px; vertical-align: middle; }
 .rv-menu-list { list-style: none; margin: 6px 0 0; padding: 10px 12px; background: var(--rv-glass); border: 1px solid var(--rv-line); border-radius: 10px; backdrop-filter: blur(10px); max-width: 260px; max-height: 40vh; overflow: auto; font-size: 12.5px; }
 .rv-menu-list li { padding: 4px 0; display: flex; flex-direction: column; }
 .rv-menu-list li span { color: var(--rv-dim); }
 
-.rv-find { position: absolute; top: 18px; right: 22px; display: flex; gap: 8px; }
-.rv-find input, .rv-search input { height: 38px; width: 160px; border-radius: 999px; border: 1px solid var(--rv-line); background: var(--rv-glass); backdrop-filter: blur(10px); padding: 0 16px; outline: none; }
-.rv-find input:focus, .rv-search input:focus { border-color: var(--rv-brand); }
+.rv-search input { height: 38px; width: 160px; border-radius: 999px; border: 1px solid var(--rv-line); background: var(--rv-glass); backdrop-filter: blur(10px); padding: 0 16px; outline: none; }
+.rv-search input:focus { border-color: var(--rv-brand); }
 
 .rv-chip { height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rv-line); background: var(--rv-glass); backdrop-filter: blur(10px); cursor: pointer; font-size: 13px; white-space: nowrap; }
-.rv-find .rv-chip { height: 38px; }
 .rv-chip.sm { height: 30px; padding: 0 10px; font-size: 12px; }
 .rv-chip.on { background: var(--rv-ink); color: #111 !important; border-color: var(--rv-ink); }
 .rv-chip:disabled { opacity: 0.4; cursor: not-allowed; }
 .rv-cta { height: 38px; padding: 0 18px; border-radius: 999px; border: 0; background: var(--rv-brand); color: #fff; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 13.5px; }
 
-.rv-light { position: absolute; top: 66px; right: 22px; width: 280px; padding: 12px; border-radius: 14px; background: var(--rv-glass); border: 1px solid var(--rv-line); backdrop-filter: blur(12px); }
+.rv-light-chip { position: absolute; top: 18px; right: 22px; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rv-line); background: var(--rv-glass); backdrop-filter: blur(10px); cursor: pointer; font-size: 13px; }
+.rv-light-head { display: flex; align-items: center; justify-content: space-between; margin: -2px 0 8px 2px; font-size: 13px; }
+.rv-light-head .rv-x { position: static; width: 26px; height: 26px; color: var(--rv-ink); }
+.rv-light { position: absolute; top: 18px; right: 22px; width: 280px; padding: 12px; border-radius: 14px; background: var(--rv-glass); border: 1px solid var(--rv-line); backdrop-filter: blur(12px); }
 .rv-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: rgba(255, 255, 255, 0.06); border-radius: 999px; padding: 2px; }
 .rv-seg button, .rv-cams button { border: 0; background: none; padding: 6px 0; border-radius: 999px; cursor: pointer; font-size: 12.5px; color: var(--rv-dim); }
 .rv-seg button.on, .rv-cams button.on { background: var(--rv-ink); color: #111; }
@@ -139,8 +142,9 @@
   .rv-title { top: 12px; left: 14px; }
   .rv-title h1 { font-size: 24px; }
   .rv-sub { font-size: 9.5px; }
-  .rv-menu, .rv-find { display: none; }
-  .rv-light { top: auto; bottom: 150px; right: 10px; left: auto; width: 214px; padding: 8px; }
+  .rv-menu { display: none; }
+  .rv-light-chip { top: 66px; right: 12px; height: 34px; font-size: 12px; }
+  .rv-light { top: 66px; right: 10px; left: auto; width: 230px; padding: 8px; }
   .rv-light .rv-slider { display: none; }
   .rv-light .rv-readout { font-size: 11px; }
   .rv-seg button { font-size: 11px; }

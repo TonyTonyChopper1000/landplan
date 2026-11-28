@@ -1,9 +1,10 @@
 // Gardens, amenities, utilities, clubhouse and constraint buffers.
 import * as THREE from 'three';
-import { bufferLine, difference, intersect, offsetRegion } from '@/engine/clip';
+import { bufferLine, difference, intersect, offsetRegion, union } from '@/engine/clip';
+import type { Constraint } from '@/engine/types';
 import { ensureCCW, pointInRegion, regionArea, rotate, rotateRegion, type Pt, type Region } from '@/engine/geometry';
 import { box, Buckets, cyl, flatRegion, normalise, planarUV, slabRegion, strip, wallSeg } from './geom';
-import type { SceneCtx, TreeKind } from './ctx';
+import { shadeTree, type SceneCtx } from './ctx';
 
 type Item = { key: string; w: number; d: number; label?: string; build: (c: Pt, a: number) => void };
 
@@ -41,7 +42,6 @@ export function buildAmenities(ctx: SceneCtx, B: Buckets) {
   const parks = open.filter((o) => o.use === 'park');
   const clubhouseHost = villas && ctx.details.clubhouse !== false ? (open.find((o) => o.use === 'social') ?? parks[0]) : undefined;
   const used = new Map<string, number>();
-  const parkTrees: TreeKind[] = ['gulmohar', 'jacaranda', 'neem', 'gulmohar', 'rain', 'jacaranda'];
 
   for (const [oi, o] of open.entries()) {
     const c = regionCentroidSafe(o.region);
@@ -107,7 +107,7 @@ export function buildAmenities(ctx: SceneCtx, B: Buckets) {
     }
     const placed = place(ctx, B, inner, R, items, 2);
     const parkLabel = o.use === 'park' ? name.toUpperCase() : undefined;
-    if (parkLabel && regionArea(o.region) > 500) ctx.labels.push({ text: parkLabel, p: c, h: 13, size: Math.min(4, Math.max(2.2, Math.sqrt(o.area) / 14)), kind: 'amenity' });
+    if (parkLabel && regionArea(o.region) > 500) ctx.labels.push({ text: parkLabel, p: c, h: 13, size: Math.min(4, Math.max(2.2, Math.sqrt(o.area) / 14)), kind: 'garden' });
     ctx.gardens.push({ name, p: c, items: placed });
 
     // Trees: a ring just inside the hedge and a scatter on open lawn.
@@ -120,7 +120,7 @@ export function buildAmenities(ctx: SceneCtx, B: Buckets) {
         for (let t = 4; t < L - 2; t += farm ? 9 : 8) {
           const p = { x: a.x + ((b.x - a.x) * t) / L, y: a.y + ((b.y - a.y) * t) / L };
           if (ctx.occupied(p)) continue;
-          ctx.trees.push({ p, kind: farm ? 'neem' : parkTrees[Math.floor(ctx.rng() * parkTrees.length)], s: 0.8 + ctx.rng() * 0.4 });
+          ctx.trees.push({ p, kind: farm ? 'neem' : shadeTree(ctx.rng), s: 0.8 + ctx.rng() * 0.4 });
         }
       }
     }
@@ -128,7 +128,7 @@ export function buildAmenities(ctx: SceneCtx, B: Buckets) {
     for (let k = 0; k < o.area / 260; k++) {
       const p = rotate({ x: R.x0 + ctx.rng() * (R.x1 - R.x0), y: R.y0 + ctx.rng() * (R.y1 - R.y0) }, theta, origin);
       if (!pointInRegion(p, scatterR) || ctx.occupied(p)) continue;
-      ctx.trees.push({ p, kind: ctx.rng() > 0.7 ? 'palm' : parkTrees[Math.floor(ctx.rng() * parkTrees.length)], s: 0.8 + ctx.rng() * 0.5 });
+      ctx.trees.push({ p, kind: ctx.rng() > 0.8 ? 'palm' : shadeTree(ctx.rng), s: 0.8 + ctx.rng() * 0.5 });
     }
   }
   buildBuffers(ctx, B);
@@ -376,23 +376,60 @@ function pond(B: Buckets, c: Pt, a: number, w: number, d: number) {
   B.add('stone', box(at(c, a, 0, -d / 2 + 0.8), 3, 1.6, 0.5, 0.2, a));
 }
 
+/** The open-water footprint of a lake or nala constraint (world metres). */
+export function waterOf(c: Constraint): Region {
+  if (c.kind === 'lake' && c.pts.length >= 3) return [ensureCCW(c.pts)];
+  if (c.kind === 'nala' && c.pts.length >= 2) return bufferLine(c.pts, Math.max(2, (c.widthM ?? 6) / 2));
+  return [];
+}
+
+/** Everything the constraints occupy on the ground (water + bank + buffer belt), so roads are not paved over it. */
+export function constraintGround(ctx: SceneCtx): Region {
+  const out: Region = [];
+  for (const c of ctx.layout.params.constraints) {
+    const w = waterOf(c);
+    if (w.length) out.push(...offsetRegion(w, 3));
+  }
+  for (const b of ctx.layout.buffers) if (b.kind !== 'ht') out.push(...b.region);
+  return out.length ? union(out) : [];
+}
+
 /** Water bodies, green belts and HT towers for the constraint buffers. */
 function buildBuffers(ctx: SceneCtx, B: Buckets) {
   const L = ctx.layout;
   for (const c of L.params.constraints) {
     const buf = L.buffers.find((b) => b.id === c.id);
-    let water: Region = [];
-    if (c.kind === 'lake' && c.pts.length >= 3) water = [ensureCCW(c.pts)];
-    if (c.kind === 'nala' && c.pts.length >= 2) water = bufferLine(c.pts, Math.max(2, (c.widthM ?? 6) / 2));
+    const water = waterOf(c);
     if (water.length) {
-      const wg = flatRegion(water, 0.05);
-      if (wg) B.add('water', planarUV(wg, 30));
-      const bank = difference(offsetRegion(water, 2), water);
-      const bg = flatRegion(bank, 0.04);
-      if (bg) B.add('murrum', planarUV(bg, 6));
+      // Glossy water just above grade, a stone-pitched rim, a muddy shallow band and reeds at the edge.
+      const wg = flatRegion(water, 0.07);
+      if (wg) B.add('water', planarUV(wg, 18));
+      const shallow = difference(water, offsetRegion(water, -1.6));
+      const sg = flatRegion(shallow, 0.075);
+      if (sg) B.add('murrum', planarUV(sg, 6));
+      const rim = difference(offsetRegion(water, 1.2), water);
+      const rg = slabRegion(rim, 0, 0.22);
+      if (rg) B.add('stone', planarUV(rg, 1.5));
+      const bank = difference(offsetRegion(water, 3), offsetRegion(water, 1.2));
+      const bg = flatRegion(bank, 0.045);
+      if (bg) B.add('lawn', planarUV(bg, 24));
+      for (const ring of offsetRegion(water, -0.6))
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i];
+          const b = ring[(i + 1) % ring.length];
+          const len = Math.hypot(b.x - a.x, b.y - a.y);
+          for (let t = ctx.rng() * 3; t < len; t += 2.5 + ctx.rng() * 4) {
+            if (ctx.rng() > 0.55) continue;
+            const p = { x: a.x + ((b.x - a.x) * t) / len, y: a.y + ((b.y - a.y) * t) / len };
+            for (let k = 0; k < 5; k++) B.add('reed', cone({ x: p.x + (ctx.rng() - 0.5) * 0.9, y: p.y + (ctx.rng() - 0.5) * 0.9 }, 0.06, 0.9 + ctx.rng() * 0.9, 0.05, 3));
+          }
+        }
+      const ha = regionArea(water) / 10000;
+      const name = c.kind === 'lake' ? `LAKE · ${ha >= 0.1 ? ha.toFixed(1) + ' ha' : Math.round(ha * 10000) + ' m²'}` : 'NALA';
+      ctx.labels.push({ text: name, p: regionCentroidSafe(water), h: 5, size: c.kind === 'lake' ? 2.6 : 1.8, kind: 'water' });
     }
     if (buf) {
-      const belt = difference(buf.region, offsetRegion(water, 2));
+      const belt = water.length ? difference(buf.region, offsetRegion(water, 3)) : buf.region;
       const gg = flatRegion(belt, 0.03);
       if (gg) B.add('lawn', planarUV(gg, 24));
       // Trees on the green belt (not under HT lines).
@@ -403,7 +440,7 @@ function buildBuffers(ctx: SceneCtx, B: Buckets) {
           const p = { x: Math.min(...xs) + ctx.rng() * (Math.max(...xs) - Math.min(...xs)), y: Math.min(...ys) + ctx.rng() * (Math.max(...ys) - Math.min(...ys)) };
           if (pointInRegion(p, belt)) ctx.trees.push({ p, kind: ctx.rng() > 0.5 ? 'neem' : 'rain', s: 0.8 + ctx.rng() * 0.5 });
         }
-      ctx.labels.push({ text: buf.label.toUpperCase().slice(0, 28), p: regionCentroidSafe(intersect(buf.region, buf.region)), h: 6, size: 1.8, kind: 'amenity' });
+      if (!water.length) ctx.labels.push({ text: buf.label.toUpperCase().slice(0, 28), p: regionCentroidSafe(intersect(buf.region, buf.region)), h: 6, size: 1.8, kind: 'amenity' });
     }
     if (c.kind === 'ht' && c.pts.length >= 2) {
       const towers: Pt[] = [];

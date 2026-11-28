@@ -60,6 +60,8 @@ export async function buildScene(
     await step(1, 'Ready');
     const dispose = () => {
       tb.pads.mesh.geometry.dispose();
+      tb.pads.edge.geometry.dispose();
+      (tb.pads.edge.material as THREE.Material).dispose();
       tb.ghosts?.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       root.traverse((o) => {
         const m = o as THREE.Mesh;

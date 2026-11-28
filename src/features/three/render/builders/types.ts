@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { offsetRegion } from '@/engine/clip';
 import { pointInRegion, type Pt } from '@/engine/geometry';
 import { mulberry32 } from '@/engine/prng';
-import type { Plot } from '@/engine/types';
 import { box, Buckets, flatRegion, normalise, planarUV, strip, wallSeg } from '../kit/geom';
 import type { SceneCtx, TreeKind } from '../kit/ctx';
 import type { Mats } from '../kit/materials';
@@ -23,18 +22,11 @@ function verges(ctx: SceneCtx, B: Buckets, mat: string) {
   }
 }
 
-function edges(B: Buckets, plots: Plot[], y: number, w = 0.12) {
-  for (const p of plots)
-    for (const ring of offsetRegion(p.region, -0.12))
-      for (let i = 0; i < ring.length; i++) B.add('padEdge', strip(ring[i], ring[(i + 1) % ring.length], w, y));
-}
-
 export function buildPlots(ctx: SceneCtx, B: Buckets, mats: Mats): TypeBuild {
   const L = ctx.layout;
   const p = L.params;
   verges(ctx, B, 'lawn');
   const pads = buildPads(L.plots, mats.pad, 0.05, 0.3, 0.12);
-  edges(B, L.plots, 0.305);
   // Boundary stones at every plot corner: white, red-capped.
   const seen = new Set<string>();
   for (const pl of L.plots)
@@ -58,7 +50,7 @@ export function buildPlots(ctx: SceneCtx, B: Buckets, mats: Mats): TypeBuild {
   for (const q of regular) if (!samples.has(q.no)) buildVilla(ctx, GB, q, { floors: 1, floorHeight: p.built.floorHeight, setbacks: p.built.setbacks, premium: false, hero: false, rng, ghost: true }, 0.3);
   const ghosts = GB.build(mats, { cast: () => false, receive: () => false });
   ghosts.name = 'ghosts';
-  return { pads, ghosts, padColour: new THREE.Color('#cdb79a') };
+  return { pads, ghosts, padColour: new THREE.Color('#8fa35e') };
 }
 
 export function buildVillas(ctx: SceneCtx, B: Buckets, mats: Mats): TypeBuild {

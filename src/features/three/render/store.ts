@@ -32,7 +32,7 @@ type S = {
   minutes: number;
   preset: LightPreset;
   camera: CameraMode;
-  layers: { status: boolean; labels: boolean; future: boolean; amenities: boolean; context: ContextMode };
+  layers: { status: boolean; statusFill: boolean; labels: boolean; future: boolean; amenities: boolean; context: ContextMode };
   selected: number | null;
   focus: { no: number; k: number } | null;
   filter: Filter;
@@ -53,7 +53,7 @@ export const useRender = create<S>()((set) => ({
   minutes: PRESET_MINUTES.noon,
   preset: 'noon',
   camera: 'aerial',
-  layers: { status: true, labels: true, future: false, amenities: true, context: 'satellite' },
+  layers: { status: true, statusFill: false, labels: true, future: false, amenities: true, context: 'satellite' },
   selected: null,
   focus: null,
   filter: EMPTY_FILTER,
@@ -74,7 +74,7 @@ export const STATUS_COLOURS: Record<PlotStatus, string> = {
   Booked: '#f2b632',
   Sold: '#d94848',
   Held: '#8c939c',
-  Mortgaged: '#7d8796',
+  Mortgaged: '#6f86b0',
 };
 export const STATUS_LABEL: Record<PlotStatus, string> = { Available: 'Available', Booked: 'Booked', Sold: 'Sold', Held: 'Builder', Mortgaged: 'Mortgaged' };
 

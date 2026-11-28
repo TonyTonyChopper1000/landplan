@@ -2,11 +2,14 @@
 // haze at the edges) over procedural fields with hedgerow trees.
 import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
+import { offsetRegion } from '@/engine/clip';
 import { pointInPoly, type Pt } from '@/engine/geometry';
+import { mulberry32 } from '@/engine/prng';
 import { lonLatToLocal } from '@/lib/geo';
 import type { Built } from '../build';
-import type { TreeSpot } from '../kit/ctx';
+import { shadeTree, type TreeSpot } from '../kit/ctx';
 import { buildTrees } from '../kit/trees';
+import { waterOf } from '../kit/amenities';
 
 export const ESRI_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 export const ESRI_ATTRIBUTION = 'Imagery © Esri, Maxar, Earthstar Geographics';
@@ -33,6 +36,9 @@ export function ProceduralGround({ built, showTrees }: { built: Built; showTrees
     const out = { x: -g.inward.x, y: -g.inward.y };
     const roadC = { x: g.edgeMid.x + out.x * (2.5 + ctx.approachWidth / 2), y: g.edgeMid.y + out.y * (2.5 + ctx.approachWidth / 2) };
     const offRoad = (p: Pt) => Math.abs((p.x - roadC.x) * out.x + (p.y - roadC.y) * out.y) > ctx.approachWidth / 2 + 8;
+    // Never plant in (or right at the edge of) a lake or nala, even where it runs outside the parcel.
+    const wet = ctx.layout.params.constraints.flatMap((c) => offsetRegion(waterOf(c), 4));
+    const dry = (p: Pt) => !wet.some((r) => pointInPoly(p, r));
     const nearParcel = (p: Pt) => {
       if (pointInPoly(p, parcel)) return true;
       for (let i = 0; i < parcel.length; i++) {
@@ -45,6 +51,22 @@ export function ProceduralGround({ built, showTrees }: { built: Built; showTrees
       }
       return false;
     };
+    // A dense belt of shade trees just outside the compound wall frames the site.
+    for (const off of [18, 30, 44, 62]) {
+      for (const ring of offsetRegion([parcel], off)) {
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i];
+          const b = ring[(i + 1) % ring.length];
+          const len = Math.hypot(b.x - a.x, b.y - a.y);
+          for (let t = rng() * 6; t < len; t += 6 + rng() * 7) {
+            if (rng() > 0.82 - off * 0.004) continue;
+            const p = { x: a.x + ((b.x - a.x) * t) / len + (rng() - 0.5) * 6, y: a.y + ((b.y - a.y) * t) / len + (rng() - 0.5) * 6 };
+            if (!offRoad(p)) continue;
+            spots.push({ p, kind: rng() > 0.9 ? 'palm' : shadeTree(rng), s: 0.8 + rng() * 0.6 });
+          }
+        }
+      }
+    }
     // Hedgerows along a loose field grid, plus clumps.
     const R = ctx.size * 2.2;
     const c = ctx.centre;
@@ -52,7 +74,7 @@ export function ProceduralGround({ built, showTrees }: { built: Built; showTrees
       for (let t = -R; t < R; t += 9 + rng() * 10) {
         for (const p of [{ x: c.x + gx + rng() * 4, y: c.y + t }, { x: c.x + t, y: c.y + gx + rng() * 4 }]) {
           if (rng() > 0.55 || nearParcel(p) || !offRoad(p)) continue;
-          spots.push({ p, kind: rng() > 0.85 ? 'palm' : rng() > 0.4 ? 'neem' : 'rain', s: 0.7 + rng() * 0.6 });
+          spots.push({ p, kind: rng() > 0.85 ? 'palm' : rng() > 0.4 ? 'neem' : rng() > 0.2 ? 'rain' : 'mango', s: 0.7 + rng() * 0.6 });
         }
       }
     for (let k = 0; k < 60; k++) {
@@ -64,20 +86,45 @@ export function ProceduralGround({ built, showTrees }: { built: Built; showTrees
         if (!nearParcel(p) && offRoad(p)) spots.push({ p, kind: rng() > 0.7 ? 'palm' : 'neem', s: 0.8 + rng() * 0.5 });
       }
     }
-    return buildTrees(spots.slice(0, 2600), built.mats, rng);
+    return buildTrees(spots.filter((t) => dry(t.p)).slice(0, 4200), built.mats, rng);
   }, [ctx, built.mats]);
+  // Low, hazy hills on the horizon so eye-level views don't end in a flat line.
+  const hills = useMemo(() => {
+    const r0 = Math.max(900, ctx.size * 3);
+    const r1 = S / 2;
+    const g = new THREE.RingGeometry(r0, r1, 160, 8);
+    g.rotateX(-Math.PI / 2);
+    const p = g.attributes.position;
+    const rng = mulberry32(41);
+    const ph = [rng() * 6, rng() * 6, rng() * 6];
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const z = p.getZ(i);
+      const r = Math.hypot(x, z);
+      const a = Math.atan2(z, x);
+      const t = Math.min(1, Math.max(0, (r - r0) / (r1 - r0)));
+      const ridge = 0.55 + 0.25 * Math.sin(a * 3 + ph[0]) + 0.15 * Math.sin(a * 7 + ph[1]) + 0.08 * Math.sin(a * 17 + ph[2]);
+      p.setY(i, Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.6)), 1.5) * ridge * Math.min(140, ctx.size * 0.18 + 40));
+    }
+    g.computeVertexNormals();
+    return g;
+  }, [ctx.size, S]);
+  const hillMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#566a40', roughness: 1 }), []);
   useEffect(
     () => () => {
+      hills.dispose();
+      hillMat.dispose();
       mat.map?.dispose();
       mat.dispose();
       geo.dispose();
       trees.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     },
-    [mat, geo, trees],
+    [mat, geo, trees, hills, hillMat],
   );
   return (
     <>
       <mesh geometry={geo} material={mat} position={[ctx.centre.x, -0.06, -ctx.centre.y]} receiveShadow />
+      <mesh geometry={hills} material={hillMat} position={[ctx.centre.x, -0.5, -ctx.centre.y]} />
       {showTrees && <primitive object={trees} />}
     </>
   );

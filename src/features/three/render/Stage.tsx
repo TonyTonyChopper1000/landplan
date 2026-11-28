@@ -68,6 +68,55 @@ function NightDome({ night, sunDir }: { night: number; sunDir: THREE.Vector3 }) 
   );
 }
 
+const CLOUD_FS = `
+uniform float uTime; uniform vec3 uSun; uniform vec3 uLit; uniform vec3 uShade; uniform float uNight; varying vec3 vDir;
+float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+float fbm(vec2 p){ float a = 0.5; float s = 0.0; for (int i = 0; i < 5; i++) { s += a * vn(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+void main(){
+  vec3 d = normalize(vDir);
+  if (d.y < 0.0) discard;
+  vec2 uv = d.xz / (d.y + 0.12) * 1.6 + vec2(uTime * 0.004, uTime * 0.0015);
+  float n = fbm(uv);
+  float cov = smoothstep(0.5, 0.78, n);
+  float thick = smoothstep(0.55, 0.95, n);
+  float sunSide = pow(max(0.0, dot(normalize(d.xz + 1e-4), normalize(uSun.xz + 1e-4))), 4.0);
+  vec3 col = mix(uLit, uShade, thick * 0.65) + uLit * sunSide * 0.25 * (1.0 - thick);
+  float horizon = smoothstep(0.0, 0.14, d.y);
+  gl_FragColor = vec4(col, cov * horizon * (0.9 - uNight * 0.55));
+  #include <colorspace_fragment>
+}`;
+
+/** Fair-weather cumulus on a far dome: cheap fbm, lit from the sun side, drifting slowly. */
+function CloudDome({ sunDir, lit, shade, night }: { sunDir: THREE.Vector3; lit: THREE.Color; shade: THREE.Color; night: number }) {
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: NIGHT_VS,
+        fragmentShader: CLOUD_FS,
+        uniforms: { uTime: shared.time, uSun: { value: new THREE.Vector3() }, uLit: { value: new THREE.Color() }, uShade: { value: new THREE.Color() }, uNight: { value: 0 } },
+        side: THREE.BackSide,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      }),
+    [],
+  );
+  useEffect(() => () => mat.dispose(), [mat]);
+  mat.uniforms.uSun.value.copy(sunDir);
+  mat.uniforms.uLit.value.copy(lit);
+  mat.uniforms.uShade.value.copy(shade);
+  mat.uniforms.uNight.value = night;
+  const ref = useRef<THREE.Mesh>(null);
+  useFrame(({ camera }) => ref.current?.position.copy(camera.position));
+  return (
+    <mesh ref={ref} material={mat} renderOrder={-9} frustumCulled={false}>
+      <sphereGeometry args={[90, 48, 24]} />
+    </mesh>
+  );
+}
+
 export function Stage({ built, lat, lon }: { built: Built; lat: number; lon: number }) {
   const sun = useSun(lat, lon);
   const quality = useRender((s) => s.quality);
@@ -90,7 +139,11 @@ export function Stage({ built, lat, lon }: { built: Built; lat: number; lon: num
   const hemiSky = nf > 0.5 ? lerpC('#8fa6dc', '#4a64a8', nf) : lerpC('#cfe2f5', '#f2c79a', low * 0.6);
   const hemiGround = nf > 0.5 ? '#1a2238' : '#5d5440';
   const hemiI = 0.9 - nf * 0.62;
-  const fogCol = nf > 0.5 ? lerpC('#3c4d74', '#16213d', (nf - 0.5) * 2) : lerpC('#cbd9e6', '#e9c49c', low);
+  const fogCol = nf > 0.5 ? lerpC('#3c4d74', '#16213d', (nf - 0.5) * 2) : lerpC('#c4d3de', '#e6bf98', low);
+  const cloudLit = nf > 0.5 ? new THREE.Color('#5d6b8c') : lerpC('#ffffff', '#ffd2a0', low);
+  const cloudShade = nf > 0.5 ? new THREE.Color('#2a3350') : lerpC('#b9c4d2', '#9a7f8a', low);
+  // Re-bake the reflection environment only when the sun moves meaningfully.
+  const envKey = `${Math.round(sun.elevation / 4)}|${Math.round(sun.azimuth / 15)}|${nf > 0.5 ? 'n' : 'd'}`;
   const pos = useMemo(() => new THREE.Vector3(c.x, 0, -c.y).addScaledVector(lightDir, size * 1.6), [c, lightDir, size]);
   const lightRef = useRef<THREE.DirectionalLight>(null);
   useEffect(() => {
@@ -112,7 +165,7 @@ export function Stage({ built, lat, lon }: { built: Built; lat: number; lon: num
   }, [c, size, pos, invalidate]);
 
   useEffect(() => {
-    scene.fog = plan ? null : new THREE.Fog(fogCol, size * 1.4, size * 7);
+    scene.fog = plan ? null : new THREE.Fog(fogCol, size * 1.1, size * 6.5);
     shared.night.value = nf;
     built.glowMats.forEach((m) => {
       (m as THREE.Material & { opacity: number }).opacity = nf * 0.95;
@@ -120,8 +173,15 @@ export function Stage({ built, lat, lon }: { built: Built; lat: number; lon: num
     invalidate();
   }, [scene, fogCol, nf, size, built, invalidate, plan]);
 
+  const ripples = (built.mats.water as THREE.MeshStandardMaterial).normalMap;
   useFrame((_, dt) => {
-    if (quality !== 'mobile') shared.time.value += dt;
+    if (quality !== 'mobile') {
+      shared.time.value += dt;
+      if (ripples) {
+        ripples.offset.x += dt * 0.012;
+        ripples.offset.y += dt * 0.007;
+      }
+    }
   });
 
   const shadowSize = quality === 'mobile' ? 2048 : 4096;
@@ -129,6 +189,7 @@ export function Stage({ built, lat, lon }: { built: Built; lat: number; lon: num
     <>
       {nf < 0.98 && <Sky distance={450000} sunPosition={[sunDir.x, Math.max(sunDir.y, -0.05), sunDir.z]} turbidity={7} rayleigh={1.4 + low * 1.2} mieCoefficient={0.006} mieDirectionalG={0.82} />}
       <NightDome night={nf} sunDir={sunDir} />
+      {!plan && <CloudDome sunDir={sunDir} lit={cloudLit} shade={cloudShade} night={nf} />}
       <hemisphereLight args={[hemiSky, hemiGround, hemiI]} />
       <directionalLight
         ref={lightRef}
@@ -141,14 +202,19 @@ export function Stage({ built, lat, lon }: { built: Built; lat: number; lon: num
         shadow-normalBias={0.05}
         shadow-radius={4}
       />
-      <Environment frames={1} resolution={128} environmentIntensity={0.55 - nf * 0.4}>
-        <Lightformer form="rect" intensity={2} position={[0, 6, -8]} scale={[16, 4, 1]} color="#eef4ff" />
-        <Lightformer form="rect" intensity={1.2} position={[-10, 3, 4]} rotation-y={Math.PI / 2} scale={[12, 3, 1]} color="#fff1dd" />
-        <Lightformer form="ring" intensity={1.5} position={[8, 10, 6]} scale={4} color="#ffffff" />
+      <Environment key={envKey} frames={1} resolution={quality === 'mobile' ? 128 : 256} environmentIntensity={0.7 - nf * 0.5}>
+        {/* The real sky (and a dark ground) so glass and water reflect the time of day. */}
         <mesh scale={100}>
           <sphereGeometry args={[1, 32, 16]} />
-          <meshBasicMaterial color="#9fb4c8" side={THREE.BackSide} />
+          <meshBasicMaterial color={nf > 0.5 ? '#1b2540' : fogCol} side={THREE.BackSide} />
         </mesh>
+        {nf < 0.98 && <Sky distance={400} sunPosition={[sunDir.x, Math.max(sunDir.y, -0.05), sunDir.z]} turbidity={7} rayleigh={1.4 + low * 1.2} mieCoefficient={0.006} mieDirectionalG={0.82} />}
+        <mesh position={[0, -2, 0]} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[400, 400]} />
+          <meshBasicMaterial color={nf > 0.5 ? '#0c1018' : '#4d5a3c'} />
+        </mesh>
+        <Lightformer form="rect" intensity={1.2} position={[0, 6, -8]} scale={[16, 4, 1]} color="#eef4ff" />
+        <Lightformer form="rect" intensity={0.8} position={[-10, 3, 4]} rotation-y={Math.PI / 2} scale={[12, 3, 1]} color="#fff1dd" />
       </Environment>
     </>
   );
@@ -159,9 +225,9 @@ export function Effects({ night, dof }: { night: number; dof: boolean }) {
   const mobile = quality === 'mobile';
   return (
     <EffectComposer multisampling={0} enableNormalPass={false}>
-      <N8AO halfRes={mobile} quality={mobile ? 'performance' : 'high'} aoRadius={3} distanceFalloff={1} intensity={2.4} />
+      <N8AO halfRes={mobile} quality={mobile ? 'performance' : 'high'} aoRadius={2.4} distanceFalloff={1} intensity={2.0} />
       {dof ? <DepthOfField focusDistance={0.02} focalLength={0.06} bokehScale={3} /> : <></>}
-      <Bloom mipmapBlur luminanceThreshold={0.92} luminanceSmoothing={0.2} intensity={0.25 + night * 1.15} />
+      <Bloom mipmapBlur luminanceThreshold={1.05} luminanceSmoothing={0.15} intensity={0.2 + night * 0.9} />
       <ToneMapping mode={ToneMappingMode.AGX} />
       <SMAA />
       <Vignette eskil={false} offset={0.28} darkness={0.42} />

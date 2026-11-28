@@ -192,15 +192,24 @@ which ("Neon cloud" / "this browser") and the save state.
    a detailed scene built per project type from the exact engine geometry —
    - *Shared kit*: true-width roads with markings, zebras, kerbs, paver footpaths and painted road names;
      lamps; compound wall and entrance arch; external approach road; named gardens with amenities chosen by
-     size; clubhouse; utilities; buffers drawn as water, green belts and HT towers; instanced trees with sway.
-   - *Plots*: levelled pads, boundary stones, sample homes, "future homes" ghost massing.
+     size; clubhouse; utilities; lakes and nalas from the layout's constraints as rippling water with a
+     stone rim, reeds and a size label (never paved over); green belts and HT towers; instanced trees with
+     sway (mostly neem / rain tree / mango, flowering gulmohar and jacaranda as ~15% accents).
+   - *Plots*: natural pads with a thin status-coloured edge (full status fill is a Layers toggle for the
+     sales desk, or `?fill=1`), boundary stones, sample homes, "future homes" ghost massing.
      *Villas*: contemporary villas from setbacks and floors (flat roof + parapet, stair headroom, tanks,
-     chajjas, framed glazing, balconies, porch, stone cladding, compound wall and gate).
+     chajjas, framed glazing, balconies, porch, stone cladding, compound wall and gate). The design follows
+     plot size (compact / mid / large) with flat roofs carrying solar arrays or terrace gardens, hip, gable
+     or mono-pitch roofs, nine facade palettes that never repeat next door, and landscaped setbacks with
+     front-yard trees, side hedges, rear lawns and parked cars.
      *Farm*: plantation rows, drip lines, fenced plots with gates, cottages, borewell, farm pond.
    - *Viewer*: light presets following the real sun (blue-hour night with lit streets and windows), four
      cameras (Aerial, Arrival drive, Plan, Walk with WASD / joystick), status colours, ground labels, Find a
      plot, Refine filters, plot card with price and share link, Layers / Info / Share / Gallery / Download.
-   - *Rendering*: fitted soft shadows, sky + Lightformer environment, N8AO, bloom, AgX tone mapping, SMAA,
+   - *Labels*: garden and water names always, amenity labels only when zoomed in; labels fade with distance
+     and any label that would overlap a more important one is hidden.
+   - *Rendering*: fitted soft shadows, time-of-day sky baked into the reflection environment, drifting
+     cloud layer, horizon haze and hills, N8AO, bloom (HDR emissives only), AgX tone mapping, SMAA,
      vignette; Mobile / High / Ultra (progressive path tracing when idle; disabled without WebGL 2 /
      float targets). Mobile is picked automatically on phones and low-end GPUs.
    - *Surroundings*: Google Photorealistic 3D Tiles (key from `VITE_GOOGLE_MAPS_KEY`, georeferenced parcels
@@ -208,7 +217,8 @@ which ("Neon cloud" / "this browser") and the save state.
    - *Exports*: PNG 1×/2×/4K, 28 s 1080p WebM film, PDF brochure; stamped "Yield study only — not a
      submission drawing" or the LP number.
    **Public viewer** `/view/:projectId` (`?plot=N` deep link, iframe embed) opens straight into Render mode
-   without editing UI; demos at `/view/demo-plots`, `/view/demo-villas`, `/view/demo-farm`.
+   without editing UI; demos at `/view/demo-plots`, `/view/demo-villas`, `/view/demo-farm`, and with a
+   lake added to the layout at `/view/demo-plots-lake` (also `-villas-lake`, `-farm-lake`).
 3. **Schedule** — virtualised TanStack table with sticky header, sort, filters (size, facing, status),
    group by size or facing with totals, inline price override, XLSX/CSV export.
 4. **Feasibility** — compliance tally, computed checks with cited rules, actual vs required, notes,

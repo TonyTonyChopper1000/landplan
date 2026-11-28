@@ -129,7 +129,7 @@ export default function RenderView(props: RenderProps) {
       day: todayDoy(),
       minutes: PRESET_MINUTES.noon,
       preset: 'noon',
-      layers: { status: true, labels: true, future: false, amenities: true, context: geo && GOOGLE_KEY ? '3d' : 'satellite' },
+      layers: { status: true, statusFill: q.get('fill') === '1', labels: true, future: false, amenities: true, context: geo && GOOGLE_KEY ? '3d' : 'satellite' },
       filter: { status: [], budget: null, size: 'all', custom: [0, 0], facing: [], frontage: 0, cornerOnly: false },
     });
     const qq = q.get('quality');

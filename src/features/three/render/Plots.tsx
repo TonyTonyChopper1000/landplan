@@ -44,6 +44,7 @@ export function Plots({ built }: { built: Built }) {
   const { ctx, type } = built;
   const plots = ctx.layout.plots;
   const statusOn = useRender((s) => s.layers.status);
+  const fill = useRender((s) => s.layers.statusFill);
   const future = useRender((s) => s.layers.future);
   const filter = useRender((s) => s.filter);
   const selected = useRender((s) => s.selected);
@@ -54,14 +55,25 @@ export function Plots({ built }: { built: Built }) {
     const base = type.padColour;
     const dim = new THREE.Color('#5b6068');
     const active = filterActive(filter);
-    const cols = plots.map((p) => {
-      const c = statusOn ? new THREE.Color(STATUS_COLOURS[statusOf(p, ctx.layout.params.inventory)]).lerp(base, ctx.type === 'plots' ? 0.12 : 0.05) : base.clone();
-      if (active && !matches(filter, p, built)) c.lerp(dim, 0.82);
-      return c;
-    });
+    // Default: natural pads with a thin status-coloured edge. "Status fill" paints the whole pad (sales desk view).
+    const white = new THREE.Color('#f2efe6');
+    const cols: THREE.Color[] = [];
+    const edges: THREE.Color[] = [];
+    for (const p of plots) {
+      const st = new THREE.Color(STATUS_COLOURS[statusOf(p, ctx.layout.params.inventory)]);
+      const c = statusOn && fill ? st.clone().lerp(base, ctx.type === 'plots' ? 0.12 : 0.05) : base.clone();
+      const e = statusOn ? st.clone() : white.clone();
+      if (active && !matches(filter, p, built)) {
+        c.lerp(dim, 0.82);
+        e.lerp(dim, 0.85);
+      }
+      cols.push(c);
+      edges.push(e);
+    }
     type.pads.setColors(cols);
+    type.pads.setEdgeColors(edges);
     invalidate();
-  }, [plots, statusOn, filter, built, type, ctx, invalidate]);
+  }, [plots, statusOn, fill, filter, built, type, ctx, invalidate]);
 
   useEffect(() => {
     if (type.ghosts) type.ghosts.visible = future;
@@ -72,7 +84,10 @@ export function Plots({ built }: { built: Built }) {
     e.stopPropagation();
     if (e.delta > 6 || e.faceIndex == null) return;
     const i = type.pads.triPlot[e.faceIndex];
-    if (i >= 0 && plots[i]) set({ selected: plots[i].no });
+    if (i < 0 || !plots[i]) return;
+    // In Aerial, also fly so the plot sits beside the card; other cameras keep their view.
+    const aerial = useRender.getState().camera === 'aerial';
+    set({ selected: plots[i].no, ...(aerial ? { focus: { no: plots[i].no, k: Date.now() } } : {}) });
   };
 
   const sel = plots.find((p) => p.no === selected);
@@ -101,6 +116,7 @@ export function Plots({ built }: { built: Built }) {
 
   return (
     <>
+      <primitive object={type.pads.edge} />
       <primitive object={type.pads.mesh} onClick={onClick} onPointerOver={() => (document.body.style.cursor = 'pointer')} onPointerOut={() => (document.body.style.cursor = '')} />
       {type.ghosts && <primitive object={type.ghosts} />}
       {outline && (

@@ -69,6 +69,18 @@ export function Cameras({ ctx, onFilmEnd }: { ctx: SceneCtx; onFilmEnd?: () => v
     const tt = v(p.centroid.x, p.centroid.y, 0);
     const back = new THREE.Vector3(-ctx.gate.inward.x, 0, ctx.gate.inward.y).normalize();
     const to = tt.clone().addScaledVector(back, 42).add(new THREE.Vector3(0, 46, 0));
+    // Keep the plot clear of the plot card: on desktop the card sits bottom-left, so push the plot
+    // right of centre; on phones the card is a bottom sheet, so push the plot up.
+    const persp = camera as THREE.PerspectiveCamera;
+    if (persp.isPerspectiveCamera) {
+      const dir = tt.clone().sub(to).normalize();
+      const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+      const up = new THREE.Vector3().crossVectors(right, dir).normalize();
+      const ppm = vp.height / (2 * to.distanceTo(tt) * Math.tan(((persp.fov || 38) * Math.PI) / 360));
+      const shift = vp.width > 760 ? right.multiplyScalar(-Math.min(190, vp.width * 0.14) / ppm) : up.multiplyScalar(-Math.min(170, vp.height * 0.2) / ppm);
+      tt.add(shift);
+      to.add(shift);
+    }
     const tf = orbit.current?.target.clone() ?? pose.target.clone();
     if (reducedMotion()) {
       camera.position.copy(to);
