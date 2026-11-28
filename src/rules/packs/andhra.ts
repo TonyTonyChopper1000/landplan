@@ -12,7 +12,7 @@ const RULES_TEXT = 'https://www.legitquest.com/act/andhra-pradesh-land-developme
 const GO178 = 'https://www.teamleaseregtech.com/updates/article/11146/government-of-andhra-pradesh-amends-the-ap-land-development-layout-and/';
 const AP = ['APCRDA', 'AP-UDA', 'AP-DTCP'];
 
-const BR2017 = 'https://crda.ap.gov.in/apcrdacommuni/media/apcrdadocs/developmentpromotion/Andhra%20Pradesh%20G.O.Ms.No.119,Dt.28-03-2017-AP%20Building%20Rules-2017.pdf';
+const BR2017 = 'https://crda.ap.gov.in/apcrdacommuni/media/apcrdadocs/developmentpromotion/Andhra%20Pradesh%20G.O.Ms.No.119,Dt.28-03-2017-AP%20Building%20Rules-2017.pdf'; // read 28 Nov 2026
 
 export const ANDHRA_RULES: Seed[] = [
   {
@@ -23,12 +23,12 @@ export const ANDHRA_RULES: Seed[] = [
     title: 'High-rise setback all round and minimum road, by height',
     category: 'Built form',
     authorities: AP,
-    reference: 'AP Building Rules 2017 (GO Ms 119) Table-18; replaced by GO Ms 4 (2025)',
-    value: { bands: [{ maxH: 21, road: 12, setback: 7 }, { maxH: 24, road: 12, setback: 8 }, { maxH: 27, road: 18, setback: 9 }, { maxH: 30, road: 18, setback: 10 }, { maxH: 35, road: 24, setback: 11 }], confirmedTo: 35 },
-    valueLabel: '≤21 m: 7 m / 12 m road · … · 30–35 m: 11 m / 24 m road',
-    summary: 'Setback on every side and minimum abutting road by height, from the 2017 Table-18 (bands up to 35 m). GO Ms 4 of 2025 replaced the table; verify against it. Taller towers are not checked.',
+    reference: 'AP Building Rules 2017 (GO Ms 119) rule 66(1), Table-18',
+    value: { bands: [{ maxH: 21, road: 12, setback: 7 }, { maxH: 24, road: 12, setback: 8 }, { maxH: 27, road: 18, setback: 9 }, { maxH: 30, road: 18, setback: 10 }, { maxH: 35, road: 24, setback: 11 }, { maxH: 40, road: 24, setback: 12 }, { maxH: 45, road: 24, setback: 13 }, { maxH: 50, road: 30, setback: 14 }, { maxH: 55, road: 30, setback: 16 }], above: { from: 55, per: 5, add: 0.5, road: 30 }, minH: 18 },
+    valueLabel: '≤21 m: 7 m / 12 m road … 50–55 m: 16 m / 30 m road; +0.5 m per 5 m above 55 m',
+    summary: 'From the official 2017 text (high rise = 18 m and above incl. stilt, rule 2). G.O.Ms.No.4 (2025) amended the rules; its text could not be retrieved, so verify Table-18 against it.',
     sourceUrl: BR2017,
-    sourceType: 'secondary',
+    sourceType: 'official',
     status: 'verify',
     usedBy: ['chk-hr-setback', 'chk-hr-road'],
   },
@@ -40,12 +40,12 @@ export const ANDHRA_RULES: Seed[] = [
     title: 'Open space between high-rise blocks equals the setback',
     category: 'Built form',
     authorities: AP,
-    reference: 'AP Building Rules 2017 (GO Ms 119), Table-18 Column (E)',
+    reference: 'AP Building Rules 2017 (GO Ms 119) rule 66(2)',
     value: 'setback',
-    valueLabel: 'gap ≥ setback for the height',
-    summary: 'The open space between two high-rise blocks is to be at least the setback of Column (E) of Table-18 for their height.',
+    valueLabel: 'gap ≥ Table-18 Column (E) for the height',
+    summary: 'The open space between two blocks equals Column (E) of Table-18, and does not count as organised open space (tot lot).',
     sourceUrl: BR2017,
-    sourceType: 'secondary',
+    sourceType: 'official',
     status: 'verify',
     usedBy: ['chk-hr-gap'],
   },

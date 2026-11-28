@@ -25,10 +25,10 @@ describe('road table bands', () => {
 describe('rules seed data', () => {
   it('encodes every seed rule with source and status', () => {
     const tg = RULES.filter((r) => r.state === 'TG');
-    expect(tg.length).toBe(31);
+    expect(tg.length).toBe(32);
     for (const r of RULES) expect(r.sourceUrl).toMatch(/^https:\/\//);
     for (const r of tg) {
-      expect(r.lastVerified).toBe('2026-11-17');
+      expect(['2026-11-17', '2026-11-28']).toContain(r.lastVerified);
       expect(r.role).toBe(r.id);
     }
     // Partial packs: every rule fills a Telangana role and is flagged for verification.

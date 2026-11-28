@@ -4,6 +4,7 @@ import type { Authority, Params, PlotSize, PresetId } from '@/engine/types';
 export type { ProjectType } from '@/engine/types';
 import type { ProjectType } from '@/engine/types';
 import { DEFAULT_TOWERS, apartmentKpis, blocksForTowers, type TowerSpec } from '@/engine/towers';
+import { ruleSpacing } from '@/engine/highrise';
 
 /** Real land boundary chosen in the wizard: local metres centred on `anchor`. */
 export type Boundary = {
@@ -119,7 +120,13 @@ export function defaultDetails(type: ProjectType): ProjectDetails {
     ruleAware: type !== 'farm',
   };
   if (type === 'villas') return { ...base, floors: 1, clubhouse: true };
-  if (type === 'apartments') return { ...base, towers: { ...DEFAULT_TOWERS, mix: DEFAULT_TOWERS.mix.map((m) => ({ ...m })) } };
+  if (type === 'apartments') {
+    // Setback and gap start empty: paramsFor fills them from the authority's high-rise table.
+    const { setback: _s, gap: _g, ...rest } = DEFAULT_TOWERS;
+    void _s;
+    void _g;
+    return { ...base, approachExisting: 30, approachMP: 30, towers: { ...rest, mix: DEFAULT_TOWERS.mix.map((m) => ({ ...m })) } };
+  }
   if (type === 'farm') return { ...base, plantation: 'Mango / red sanders' };
   return base;
 }
@@ -173,7 +180,10 @@ export function paramsFor(type: ProjectType, name: string, d: ProjectDetails): P
     };
   }
   if (type === 'apartments') {
-    const spec: TowerSpec = { ...DEFAULT_TOWERS, ...d.towers, mix: (d.towers?.mix ?? DEFAULT_TOWERS.mix).map((m) => ({ ...m })) };
+    const merged = { ...DEFAULT_TOWERS, ...d.towers };
+    // Unless the user set them, setback and gap follow the authority's high-rise table for this height.
+    const rule = ruleSpacing(d.authority, merged.floors, merged.floorHeight);
+    const spec: TowerSpec = { ...merged, setback: d.towers?.setback ?? rule?.setback ?? DEFAULT_TOWERS.setback, gap: d.towers?.gap ?? rule?.gap ?? DEFAULT_TOWERS.gap, mix: (d.towers?.mix ?? DEFAULT_TOWERS.mix).map((m) => ({ ...m })) };
     // Blocks sized for a row of two towers with setbacks all round: depth = tower + 2 × setback.
     p = {
       ...p,
