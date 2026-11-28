@@ -1,5 +1,7 @@
 import type { Poly, Pt, Rect, Region } from './geometry';
 
+/** What is being built. Carried in params so every scenario, share link and API call knows it. */
+export type ProjectType = 'plots' | 'villas' | 'farm';
 export type PresetId = 'rect' | 'tri' | 'trap' | 'L' | 'irr';
 /** Authority profile id from rules/profiles.ts (e.g. 'HMDA', 'APCRDA'); each belongs to a state pack. */
 export type Authority = string;
@@ -30,6 +32,8 @@ export type Params = {
     acres: number;
     northOffset: number;
     authority: Authority;
+    /** Open plots, gated villas or farm plots: drives standards, massing and the 3D scene. */
+    projectType: ProjectType;
     approachExisting: number;
     approachMP: number;
     roadAffected: number;

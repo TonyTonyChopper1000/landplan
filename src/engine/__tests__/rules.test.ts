@@ -187,3 +187,15 @@ describe('state rule packs', () => {
     expect(c.note).toMatch(/capped at 50% of the requirement/);
   });
 });
+
+describe('project types', () => {
+  it('Apply GO 105 keeps what each type needs', () => {
+    const base = defaultParams();
+    const villas: Params = { ...base, site: { ...base.site, projectType: 'villas' }, open: { ...base.open, total: 11, park: 9, util: 1, social: 1 } };
+    expect(applyGo105(villas).open).toMatchObject({ total: 11, park: 9, util: 1, social: 1 });
+    const farm: Params = { ...base, site: { ...base.site, projectType: 'farm' }, plots: { ...base.plots, minPlotM2: 500 } };
+    expect(applyGo105(farm).plots.minPlotM2).toBe(500);
+    expect(applyGo105(base).open).toMatchObject({ total: 10, park: 9, util: 1, social: 0 });
+    expect(applyGo105(base).plots.minPlotM2).toBe(50);
+  });
+});

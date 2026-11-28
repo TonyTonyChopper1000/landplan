@@ -7,7 +7,8 @@ import { GenerateRequestSchema, ExportRequestSchema, ImportRequestSchema, Optimi
 import type { Authority } from '../engine/types';
 import { Problem, json, type Req, type Res } from './http';
 import { authenticate, rateLimit } from './auth';
-import { getStorage, type Job } from './storage';
+import { getStorage, type Job, type Project } from './storage';
+import type { Params } from '../engine/types';
 import { generateHash, generateResult, optimizeResult, paramsFor } from './engine';
 import { resolveParams } from './params';
 import { openApiDocument, swaggerHtml } from './openapi';
@@ -34,6 +35,8 @@ function bearingsCsv(csv: string) {
       return { bearing: b, distance: d };
     });
 }
+
+const withType = (p: Params, type: Project['type']): Params => (p.site.projectType === type ? p : { ...p, site: { ...p.site, projectType: type } });
 
 type Handler = (req: Req, m: string[]) => Promise<Res>;
 const routes: [string, RegExp, Handler][] = [
@@ -185,7 +188,8 @@ const routes: [string, RegExp, Handler][] = [
     const t = now();
     const s = await getStorage();
     // Validate the first scenario before writing anything, so a bad request leaves no orphan project.
-    const scenarioParams = b.scenario ? resolveParams(b.scenario.params) : null;
+    // A scenario always carries its project's type, whatever the client sent.
+    const scenarioParams = b.scenario ? withType(resolveParams(b.scenario.params), b.type) : null;
     const p = await s.createProject({ id: b.id ?? id('prj'), name: b.name, type: b.type, details: b.details, summary: b.summary ?? null, activeScenario: null, createdAt: t, updatedAt: t });
     if (b.scenario && scenarioParams) {
       const sc = await s.upsertScenario({ id: b.scenario.id ?? id('scn'), projectId: p.id, name: b.scenario.name, params: scenarioParams, createdAt: t, updatedAt: t });
@@ -216,7 +220,8 @@ const routes: [string, RegExp, Handler][] = [
     if (!(await s.getProject(m[1]))) throw new Problem(404, 'Project not found');
     const b = (req.body ?? {}) as { name?: unknown; params?: unknown };
     const t = now();
-    return json(201, await s.upsertScenario({ id: id('scn'), projectId: m[1], name: String(b.name ?? 'Scenario').slice(0, 200), params: resolveParams(b.params), createdAt: t, updatedAt: t }));
+    const proj = (await s.getProject(m[1]))!;
+    return json(201, await s.upsertScenario({ id: id('scn'), projectId: m[1], name: String(b.name ?? 'Scenario').slice(0, 200), params: withType(resolveParams(b.params), proj.type), createdAt: t, updatedAt: t }));
   }],
   ['GET', /^\/projects\/([\w-]+)\/scenarios\/([\w-]+)$/, async (_req, m) => {
     const sc = await (await getStorage()).getScenario(m[2]);
@@ -226,12 +231,13 @@ const routes: [string, RegExp, Handler][] = [
   ['PUT', /^\/projects\/([\w-]+)\/scenarios\/([\w-]+)$/, async (req, m) => {
     // Upsert: the web app creates scenario ids client-side.
     const s = await getStorage();
-    if (!(await s.getProject(m[1]))) throw new Problem(404, 'Project not found');
+    const proj = await s.getProject(m[1]);
+    if (!proj) throw new Problem(404, 'Project not found');
     const sc = await s.getScenario(m[2]);
     if (sc && sc.projectId !== m[1]) throw new Problem(409, 'Scenario belongs to another project');
     const b = (req.body ?? {}) as { name?: unknown; params?: unknown };
     const t = now();
-    const params = b.params ? resolveParams(b.params) : sc?.params ?? resolveParams({});
+    const params = withType(b.params ? resolveParams(b.params) : sc?.params ?? resolveParams({}), proj.type);
     const out = await s.upsertScenario({ id: m[2], projectId: m[1], name: b.name ? String(b.name).slice(0, 200) : sc?.name ?? 'Scenario', params, createdAt: sc?.createdAt ?? t, updatedAt: t });
     return json(sc ? 200 : 201, out);
   }],

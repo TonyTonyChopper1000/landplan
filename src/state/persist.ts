@@ -6,7 +6,8 @@ import { useDerived } from './derived';
 import { useWorkspace } from './workspace';
 import { readHash, writeHash, decodeParams, encodeParams } from '@/lib/share';
 import { detectBackend, loadProject, saveProject } from '@/features/projects/repo';
-import type { ProjectSummary } from '@/features/projects/types';
+import type { ProjectMeta, ProjectSummary, ProjectType } from '@/features/projects/types';
+import type { Params } from '@/engine/types';
 
 type Saved = { scenarios: { id: string; name: string; p: string; updatedAt: number }[]; activeId: string; compare: [string, string] };
 const SCRATCH = 'landplan:project:default';
@@ -27,7 +28,8 @@ export async function hydrateProject(id: string): Promise<boolean> {
   const backend = await detectBackend();
   const b = await loadProject(id);
   if (!b || !b.scenarios.length) return false;
-  const scenarios: Scenario[] = b.scenarios;
+  // Scenarios always carry the project's saved type (older projects predate params.site.projectType).
+  const scenarios: Scenario[] = b.scenarios.map((s) => ({ ...s, params: withProjectType(s.params, b.meta.type) }));
   useScenarios.getState().hydrate({ projectId: id, scenarios, activeId: b.activeId || scenarios[0].id, compare: [b.activeId || scenarios[0].id, scenarios[1]?.id ?? scenarios[0].id] });
   useProject.getState().replace(scenarios.find((s) => s.id === (b.activeId || scenarios[0].id))!.params);
   useProject.temporal.getState().clear();
@@ -57,6 +59,24 @@ export async function hydrateScratch(): Promise<void> {
   useProject.temporal.getState().clear();
 }
 
+export function withProjectType(p: Params, type: ProjectType): Params {
+  return p.site.projectType === type ? p : { ...p, site: { ...p.site, projectType: type } };
+}
+
+/**
+ * Keep the saved project details in step with the layout parameters they seeded: floors and the
+ * clubhouse can change in the workspace after the wizard, and the database copy should say so.
+ */
+export function syncDetails(meta: ProjectMeta, p: Params): ProjectMeta['details'] {
+  const d = meta.details;
+  if (meta.type === 'villas') {
+    const clubhouse = p.open.social > 0;
+    if (d.floors === p.built.floors && d.clubhouse === clubhouse) return d;
+    return { ...d, floors: p.built.floors, clubhouse };
+  }
+  return d;
+}
+
 function summary(): ProjectSummary | null {
   const { layout, fin, tally } = useDerived.getState();
   if (!layout || !fin) return null;
@@ -79,7 +99,7 @@ export function startAutosave(): () => void {
         const removed = [...known].filter((x) => !ids.has(x));
         known = ids;
         const p = useProject.getState().params;
-        const meta = { ...ws.meta, name: p.site.projectName || ws.meta.name, summary: summary() ?? ws.meta.summary, updatedAt: new Date().toISOString() };
+        const meta = { ...ws.meta, name: p.site.projectName || ws.meta.name, details: syncDetails(ws.meta, p), summary: summary() ?? ws.meta.summary, updatedAt: new Date().toISOString() };
         await saveProject(meta, s.scenarios, s.activeId, removed);
         useWorkspace.setState({ meta });
       } else {

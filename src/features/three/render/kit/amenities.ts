@@ -39,8 +39,8 @@ export function buildAmenities(ctx: SceneCtx, B: Buckets) {
   const farm = ctx.type === 'farm';
   const villas = ctx.type === 'villas';
   const open = [...layout.open].sort((a, b) => b.area - a.area);
-  const parks = open.filter((o) => o.use === 'park');
-  const clubhouseHost = villas && ctx.details.clubhouse !== false ? (open.find((o) => o.use === 'social') ?? parks[0]) : undefined;
+  // A villa community's clubhouse sits on its social-infrastructure parcel, if the layout reserves one.
+  const clubhouseHost = villas ? open.find((o) => o.use === 'social') : undefined;
   const used = new Map<string, number>();
 
   for (const [oi, o] of open.entries()) {

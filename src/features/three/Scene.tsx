@@ -40,7 +40,11 @@ export function Scene({ layout, sun, fly, onFlyEnd }: { layout: Layout; sun: { e
     return { x: cx / (3 * a), y: cy / (3 * a) };
   }, [layout.parcel]);
 
+  // What stands on the plots depends on the project type: villas are built; open plots show
+  // see-through "future homes" envelopes; farm plots carry plantation, not buildings.
+  const type = p.site.projectType ?? 'plots';
   const buildings = useMemo(() => {
+    if (type === 'farm') return [];
     const h = (p.built.floors + 1) * p.built.floorHeight;
     return layout.plots
       .filter((q) => !q.irregular)
@@ -53,7 +57,7 @@ export function Scene({ layout, sun, fly, onFlyEnd }: { layout: Layout; sun: { e
         const c = rotate({ x: (r.x0 + r.x1) / 2, y: (y0 + y1) / 2 }, theta, origin);
         return { no: q.no, x: c.x, z: -c.y, w: Math.max(0.5, r.x1 - r.x0 - 2 * side), d: Math.max(0.5, y1 - y0), h, color: BAND(q.sizeSqYd, false) };
       });
-  }, [layout.plots, p.built, theta, origin]);
+  }, [layout.plots, p.built, theta, origin, type]);
 
   const bRef = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
@@ -76,6 +80,18 @@ export function Scene({ layout, sun, fly, onFlyEnd }: { layout: Layout; sun: { e
   const trees = useMemo(() => {
     const out: { x: number; z: number; s: number }[] = [];
     let k = 0;
+    // Farm plots: plantation rows inside every plot (spacing widens on big farms to stay light).
+    if (type === 'farm') {
+      const total = layout.plots.reduce((s, q) => s + q.area, 0);
+      const sp = Math.max(8, Math.sqrt(total / 6000));
+      for (const q of layout.plots) {
+        const xs = q.region.flat().map((v) => v.x);
+        const ys = q.region.flat().map((v) => v.y);
+        for (let x = Math.min(...xs) + sp / 2; x < Math.max(...xs); x += sp)
+          for (let y = Math.min(...ys) + sp / 2; y < Math.max(...ys); y += sp)
+            if (pointInRegion({ x, y }, q.region)) out.push({ x, z: -y, s: 0.55 + ((k++ * 37) % 10) / 40 });
+      }
+    }
     for (const o of layout.open.filter((x) => x.use === 'park')) {
       const xs = o.region.flat().map((q) => q.x);
       const ys = o.region.flat().map((q) => q.y);
@@ -84,7 +100,7 @@ export function Scene({ layout, sun, fly, onFlyEnd }: { layout: Layout; sun: { e
           if (pointInRegion({ x, y }, o.region)) out.push({ x, z: -y, s: 0.8 + ((k++ * 37) % 10) / 25 });
     }
     return out;
-  }, [layout.open]);
+  }, [layout.open, layout.plots, type]);
   const tRef = useRef<THREE.InstancedMesh>(null);
   useEffect(() => {
     const m = tRef.current;
@@ -150,7 +166,7 @@ export function Scene({ layout, sun, fly, onFlyEnd }: { layout: Layout; sun: { e
       )}
       {plotGeo && (
         <mesh geometry={plotGeo} receiveShadow>
-          <meshStandardMaterial color="#C9C2AE" roughness={1} />
+          <meshStandardMaterial color={type === 'farm' ? '#8a6f4a' : type === 'villas' ? '#9db07a' : '#C9C2AE'} roughness={1} />
         </mesh>
       )}
       {parkGeo && (
@@ -168,9 +184,9 @@ export function Scene({ layout, sun, fly, onFlyEnd }: { layout: Layout; sun: { e
           <meshStandardMaterial color="#3FC1D9" transparent opacity={0.25} />
         </mesh>
       )}
-      <instancedMesh key={`b${buildings.length}`} ref={bRef} args={[undefined, undefined, buildings.length]} castShadow receiveShadow>
+      <instancedMesh key={`b${buildings.length}${type}`} ref={bRef} args={[undefined, undefined, buildings.length]} castShadow={type === 'villas'} receiveShadow>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial roughness={0.7} />
+        {type === 'villas' ? <meshStandardMaterial roughness={0.7} /> : <meshStandardMaterial roughness={0.7} transparent opacity={0.28} depthWrite={false} />}
       </instancedMesh>
       <instancedMesh key={`t${trees.length}`} ref={tRef} args={[undefined, undefined, trees.length]} castShadow>
         <coneGeometry args={[2.2, 6.4, 7]} />

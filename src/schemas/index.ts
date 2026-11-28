@@ -13,6 +13,7 @@ export const ParamsSchema = z.object({
     preset: z.enum(['rect', 'tri', 'trap', 'L', 'irr']),
     acres: num.positive().max(2000),
     northOffset: num.min(-360).max(360),
+    projectType: z.enum(['plots', 'villas', 'farm']).optional(),
     authority: z.string().refine((a) => a in PROFILES, { message: `Unknown authority. Use one of ${AUTHORITY_IDS.join(', ')}.` }),
     approachExisting: num.min(0),
     approachMP: num.min(0),

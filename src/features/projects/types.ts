@@ -1,7 +1,8 @@
 import { applyGo105, defaultParams } from '@/engine/defaults';
 import type { Authority, Params, PlotSize, PresetId } from '@/engine/types';
 
-export type ProjectType = 'plots' | 'villas' | 'farm';
+export type { ProjectType } from '@/engine/types';
+import type { ProjectType } from '@/engine/types';
 
 /** Real land boundary chosen in the wizard: local metres centred on `anchor`. */
 export type Boundary = {
@@ -133,6 +134,7 @@ export function paramsFor(type: ProjectType, name: string, d: ProjectDetails): P
     site: {
       ...p.site,
       projectName: name,
+      projectType: type,
       surveyNos: d.surveyNos,
       authority: d.authority,
       acres: Math.max(0.5, acres),

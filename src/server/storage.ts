@@ -2,7 +2,8 @@
 import type { Params } from '../engine/types';
 import { AUTO_MIGRATIONS } from './schema';
 
-export type ProjectType = 'plots' | 'villas' | 'farm';
+export type { ProjectType } from '../engine/types';
+import type { ProjectType } from '../engine/types';
 export type Project = {
   id: string;
   name: string;

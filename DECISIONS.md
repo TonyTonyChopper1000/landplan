@@ -87,3 +87,20 @@ The v1 HTML file was not available in the repository, so the engine was ported f
 - **Adding a state**: add `src/rules/packs/<state>.ts` with `Seed[]` (each with `state`, `role`,
   `lastVerified`), register its id in `STATES` and spread it into `RULES` in `regulations.ts`, add its
   authorities to `PROFILES` in `profiles.ts`, and extend the "state rule packs" tests.
+
+## Project types end to end
+- **Save first, then generate**: the wizard's Generate button writes the project (type + every wizard
+  detail) to Neon or this browser first, rebuilds the parameters from that saved record, runs the grid
+  search, then saves the layout and summary back onto the same project. A failed search leaves a saved
+  project that can be opened; Retry updates it instead of creating a duplicate.
+- **Type in params**: `params.site.projectType` ('plots' | 'villas' | 'farm') travels with every
+  scenario, share link and API call. The API forces every scenario of a project to the project's type;
+  projects saved before this field are tagged from their stored type when opened.
+- **One source of truth**: floors and the clubhouse come from the layout parameters everywhere (engine,
+  massing, render, Overview). Autosave writes them back into the saved details so the database agrees.
+  The clubhouse is drawn on the layout's social-infrastructure parcel, so turning that parcel off
+  removes it.
+- **Type-aware standards**: Apply GO 105 keeps a villa community's clubhouse parcel (10% + its SI share)
+  and a farm project's larger minimum plot.
+- **Massing by type**: villas are solid; open plots show see-through "future homes"; farm plots show
+  plantation and no buildings. The sun path uses the site's real location when it has one.

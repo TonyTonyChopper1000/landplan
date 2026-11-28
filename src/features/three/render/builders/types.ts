@@ -56,7 +56,8 @@ export function buildPlots(ctx: SceneCtx, B: Buckets, mats: Mats): TypeBuild {
 export function buildVillas(ctx: SceneCtx, B: Buckets, mats: Mats): TypeBuild {
   const L = ctx.layout;
   const p = L.params;
-  const floors = Math.max(1, ctx.details.floors ?? p.built.floors);
+  // The layout's own floors (kept in sync with the saved details), not the wizard's first answer.
+  const floors = Math.max(1, p.built.floors);
   verges(ctx, B, 'lawn');
   const pads = buildPads(L.plots, mats.pad, 0.05, 0.12, 0.05);
   const rng = mulberry32(23);
