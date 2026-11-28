@@ -106,15 +106,18 @@ The v1 HTML file was not available in the repository, so the engine was ported f
   plantation and no buildings. The sun path uses the site's real location when it has one.
 
 ## High-rise setbacks (gated apartments)
-- **Rule**: role `HR-SETBACK` per state: setback all round and minimum abutting road by tower height.
-  Telangana: GO Ms 168 (2012) Table IV, bands entered to 30 m (≤21: 7 m / 12 m road, ≤24: 8 / 12,
-  ≤27: 9 / 18, ≤30: 10 / 18). Andhra Pradesh: GO Ms 119 (2017) Table-18, same bands plus 30–35 m:
-  11 m / 24 m road; AP also has `HR-GAP` (open space between blocks = the setback for the height).
-- **Sources**: secondary extracts that agree with each other; the official PDFs could not be fetched
-  from the build environment. All rules are `verify`. AP's Table-18 was replaced by GO Ms 4 (2025),
-  whose values were not legible, so the 2017 bands may be out of date.
-- **No guessing**: bands above the last verified row are not entered. A taller tower (e.g. 40 floors ≈
-  123 m) gets "not checked" with a note, never an interpolated number. Telangana's inter-block distance
-  is not checked for the same reason.
-- **Height** for the table = (floors + 1) × floor height (a ground / stilt storey under the flats).
-- Fixes for setback and gap also re-size the blocks so the towers keep fitting.
+- **Source**: read from the official GO texts (28 Nov 2026): GO Ms 168 (2012) rule 7(1)(a)(x)–(xii),
+  Table IV (AP CRDA copy of the undivided-AP GO that Telangana applies), and AP Building Rules 2017
+  (GO Ms 119) rule 66(1)–(2), Table-18 (CRDA and AMRUT copies). The two tables are identical:
+  ≤21 m: 7 m / 12 m road · 21–24: 8 / 12 · 24–27: 9 / 18 · 27–30: 10 / 18 · 30–35: 11 / 24 ·
+  35–40: 12 / 24 · 40–45: 13 / 24 · 45–50: 14 / 30 · 50–55: 16 / 30 · above 55 m: 0.5 m more for every
+  5 m of height. The open space between two blocks equals the all-round setback (TG (xii), AP 66(2)).
+  High rise = 18 m and above (TG rule 2(f); AP incl. stilt floor).
+- **Interpretation**: "for every 5m" is applied per 5 m or part (rounded up, the cautious reading). The
+  table gives no road width above 55 m, so 30 m continues. Tower height = (floors + 1) × floor height.
+- **Status**: Telangana in force (official). AP stays *verify*: G.O.Ms.No.4 (2025) amended the AP rules
+  and its text could not be fetched (host error), so Table-18 may have changed.
+- **Defaults**: new apartment projects take setback and gap from the table for their height (40 floors →
+  23 m) and a 30 m approach road; user values override; the Towers panel offers "Use the rule".
+- Not modelled yet: the 10% organised open space (tot lot) over and above setbacks, the 2 m green strip,
+  setback transfer up to 30 m, tower-and-podium and stepped forms.

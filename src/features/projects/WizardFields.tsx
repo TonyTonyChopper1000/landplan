@@ -5,7 +5,7 @@ import type { Authority, Params, PresetId } from '@/engine/types';
 import { NumberInput, Select, Toggle, cx } from '@/components/ui/controls';
 import type { ProjectDetails, ProjectType } from './types';
 import { DEFAULT_TOWERS, floorPlate, type TowerSpec } from '@/engine/towers';
-import { highRiseHint } from '@/engine/highrise';
+import { highRiseHint, ruleSpacing } from '@/engine/highrise';
 
 const BoundaryMap = lazy(() => import('./BoundaryMap'));
 
@@ -335,8 +335,11 @@ export function PlanStep({
 
 /** Gated apartments: towers, floors and the flat mix on every floor. */
 function TowerFields({ d, set }: { d: ProjectDetails; set: (p: Partial<ProjectDetails>) => void }) {
-  const t = { ...DEFAULT_TOWERS, ...d.towers, mix: d.towers?.mix ?? DEFAULT_TOWERS.mix };
-  const put = (patch: Partial<TowerSpec>) => set({ towers: { ...t, ...patch } });
+  const base = { ...DEFAULT_TOWERS, ...d.towers };
+  const rule = ruleSpacing(d.authority, base.floors, base.floorHeight);
+  // Setback and gap follow the rule until the user types their own.
+  const t = { ...base, setback: d.towers?.setback ?? rule?.setback ?? base.setback, gap: d.towers?.gap ?? rule?.gap ?? base.gap, mix: d.towers?.mix ?? DEFAULT_TOWERS.mix };
+  const put = (patch: Partial<TowerSpec>) => set({ towers: { ...d.towers, mix: t.mix, ...patch } });
   const mix = t.mix;
   const perFloor = mix.reduce((s, m) => s + m.perFloor, 0);
   const plate = floorPlate(t);

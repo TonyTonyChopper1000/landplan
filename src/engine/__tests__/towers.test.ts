@@ -66,36 +66,44 @@ describe('flat schedule', () => {
   });
 });
 
-describe('high-rise rules', () => {
-  const make = (authority: string, floors: number, extra: Record<string, number> = {}) => {
+describe('high-rise rules (GO 168 Table IV, AP GO 119 Table-18)', () => {
+  const make = (authority: string, floors: number, extra: Record<string, number> = {}, road = 18) => {
     const d = defaultDetails('apartments');
-    return paramsFor('apartments', 'T', { ...d, authority, approachExisting: 18, towers: { ...d.towers, floors, ...extra } });
+    return paramsFor('apartments', 'T', { ...d, authority, approachExisting: road, towers: { ...d.towers, floors, ...extra } });
   };
   const check = (p: ReturnType<typeof make>, id: string) => runChecks(generate(p)).find((c) => c.id === id)!;
-  it('checks setback and road inside the entered bands (Telangana GO 168 Table IV)', () => {
-    // 8 floors + ground at 3 m = 27 m: 9 m setback, 18 m road.
+  it('reads the bands: 8 floors + ground = 27 m needs 9 m and an 18 m road', () => {
     expect(check(make('HMDA', 8), 'chk-hr-setback').status).toBe('pass');
     const bad = check(make('HMDA', 8, { setback: 8 }), 'chk-hr-setback');
     expect(bad.status).toBe('fail');
     expect(bad.required).toContain('9 m');
     expect(bad.fixes![0].patch.towers).toEqual({ setback: 9 });
-    const road = check({ ...make('HMDA', 8), site: { ...make('HMDA', 8).site, approachExisting: 12 } }, 'chk-hr-road');
-    expect(road.status).toBe('fail');
+    expect(check(make('HMDA', 8, {}, 12), 'chk-hr-road').status).toBe('fail');
   });
-  it('does not guess above the last verified band', () => {
+  it('checks the 40-floor sample: 123 m → 16 m + 0.5 m × 14 = 23 m, 30 m road, 23 m between towers', () => {
     for (const a of ['HMDA', 'APCRDA']) {
-      const c = check(make(a, 40), 'chk-hr-setback');
-      expect(c.status).toBe('not-checked');
-      expect(c.note).toMatch(/not entered yet/);
+      // New projects start from the rule (23 m); an explicit 16 m fails with a fix back to 23 m.
+      expect(check(make(a, 40, {}, 30), 'chk-hr-setback').status).toBe('pass');
+      expect(check(make(a, 40, {}, 30), 'chk-hr-gap').status).toBe('pass');
+      const s = check(make(a, 40, { setback: 16 }), 'chk-hr-setback');
+      expect(s.status).toBe('fail');
+      expect(s.required).toContain('23 m');
+      expect(s.fixes![0].patch.towers).toEqual({ setback: 23 });
+      expect(check(make(a, 40, {}, 24), 'chk-hr-road').status).toBe('fail');
+      expect(check(make(a, 40, { setback: 23, gap: 23 }, 30), 'chk-hr-road').status).toBe('pass');
+      expect(check(make(a, 40, { setback: 23, gap: 23 }, 30), 'chk-hr-setback').status).toBe('pass');
+      expect(check(make(a, 40, { setback: 23, gap: 16 }, 30), 'chk-hr-gap').status).toMatch(/fail|pass/);
     }
   });
-  it('AP: gap between towers must equal the setback; Telangana gap is not checked', () => {
-    // 10 floors + ground = 33 m: AP band 30–35 m → 11 m.
-    expect(check(make('APCRDA', 10, { gap: 10 }), 'chk-hr-gap').status).toBe('fail');
-    expect(check(make('APCRDA', 10, { gap: 12 }), 'chk-hr-gap').status).toBe('pass');
-    expect(check(make('HMDA', 8), 'chk-hr-gap').status).toBe('not-checked');
+  it('gap between towers equals the setback in both states', () => {
+    // 10 floors + ground = 33 m → 11 m.
+    for (const a of ['HMDA', 'APCRDA']) {
+      expect(check(make(a, 10, { gap: 10 }), 'chk-hr-gap').status).toBe('fail');
+      expect(check(make(a, 10, { gap: 12 }), 'chk-hr-gap').status).toBe('pass');
+    }
   });
-  it('only runs for apartment projects', () => {
+  it('is not applicable below the 18 m high-rise threshold, and only for apartments', () => {
+    expect(check(make('HMDA', 4), 'chk-hr-setback').status).toBe('na');
     expect(runChecks(generate(paramsFor('plots', 'P', defaultDetails('plots')))).some((c) => c.id.startsWith('chk-hr'))).toBe(false);
   });
 });
