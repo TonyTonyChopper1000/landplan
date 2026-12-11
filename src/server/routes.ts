@@ -14,6 +14,7 @@ import { resolveParams } from './params';
 import { openApiDocument, swaggerHtml } from './openapi';
 import { exportFile } from './exports';
 import { runBenchmarks } from './benchmarks';
+import { handleRpcPayload, type ApiCall } from './mcp';
 
 const id = (p: string) => `${p}_${Date.now().toString(36)}${Math.floor(Math.random() * 1e9).toString(36)}`;
 const now = () => new Date().toISOString();
@@ -257,13 +258,31 @@ const routes: [string, RegExp, Handler][] = [
     return exportFile(body.format, layout);
   }],
   ['POST', /^\/benchmarks\/run$/, async () => json(200, await runBenchmarks())],
+  // MCP (Streamable HTTP, stateless): JSON-RPC in, JSON out. No server-to-client stream, so GET is 405.
+  ['POST', /^\/mcp$/, async (req) => {
+    const out = await handleRpcPayload(inProcess(req), req.body);
+    return out ? json(200, out) : { status: 202, text: '', contentType: 'text/plain' };
+  }],
 ];
+
+/** Calls the /v1 routes in-process with the MCP caller's credentials. */
+export function inProcess(from: Pick<Req, 'headers' | 'ip'>): ApiCall {
+  return async (method, path, body, query) => {
+    const r = await handle({ method, path, query: new URLSearchParams(query ?? {}), headers: from.headers, body, ip: from.ip, internal: true });
+    if ('json' in r) return { status: r.status, json: r.json, contentType: 'application/json' };
+    if ('text' in r) return { status: r.status, text: r.text, contentType: r.contentType };
+    return { status: 500, json: { title: 'Streaming responses are not available over MCP' } };
+  };
+}
 
 export async function handle(req: Req): Promise<Res> {
   try {
     if (req.method === 'OPTIONS') return { status: 204, text: '', contentType: 'text/plain' };
     const open = req.path === '/health' || req.path === '/docs' || req.path === '/docs/' || req.path === '/openapi.json';
-    if (!open) rateLimit(authenticate(req));
+    if (!open) {
+      const who = authenticate(req);
+      if (!req.internal) rateLimit(who);
+    }
     let pathMatched = false;
     for (const [method, re, h] of routes) {
       const m = re.exec(req.path);

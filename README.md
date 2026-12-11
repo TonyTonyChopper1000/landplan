@@ -10,6 +10,7 @@ against cited regulations, and produces the plot schedule, area statement and fi
 
 - **Feature guide:** [docs/FEATURES.md](docs/FEATURES.md)
 - **API reference:** [docs/API.md](docs/API.md) (live Swagger UI at `/v1/docs` once deployed)
+- **MCP server for AI agents:** [docs/MCP.md](docs/MCP.md) (`/v1/mcp`, or `npm run mcp` over stdio)
 - **Design decisions and assumptions:** [DECISIONS.md](DECISIONS.md)
 - **Original build prompts:** [docs/PROMPT_UI.md](docs/PROMPT_UI.md), [docs/PROMPT_BACKEND.md](docs/PROMPT_BACKEND.md)
 
