@@ -1,5 +1,14 @@
 # Changelog
 
+## MCP server for AI agents
+- New **Model Context Protocol** server so an AI agent can drive the engine: 12 tools (import parcel, generate
+  and optimize layouts, list rules, plot schedule, exports, projects and scenarios) and 2 resources (params
+  schema, rule library). See [docs/MCP.md](docs/MCP.md).
+- Served at `POST /v1/mcp` (Streamable HTTP, stateless) on the existing API function, and over stdio with
+  `npm run mcp` (in-process engine, or forwarding to a deployment with `LANDPLAN_API_URL`).
+- Tools call the same `/v1` routes in-process, so agent results match the web app and REST API exactly; each
+  result carries provenance (engine and rules versions, input hash, seed). API keys apply; no new dependencies.
+
 ## Real land boundary and satellite plan
 - New-project wizard: **Land boundary** — keep a standard shape, or trace the corners on satellite imagery,
   jump to pasted coordinates, or import KML / GeoJSON / DXF. The layout is generated on the exact boundary.

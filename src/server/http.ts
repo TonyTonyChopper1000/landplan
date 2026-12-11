@@ -5,6 +5,8 @@ export type Req = {
   headers: Record<string, string | undefined>;
   body: unknown;
   ip: string;
+  /** Set for calls the MCP endpoint makes on a client's behalf: authenticated again, not rate-limited twice. */
+  internal?: boolean;
 };
 
 export type Writer = (chunk: string) => void;
