@@ -192,8 +192,8 @@ export function SampleStage() {
         : `/studio/house/sample_${no}?sample=1&view=${stage}`;
 
   return (
-    <div ref={box} className="min-w-0">
-      <div className="relative h-[min(64svh,620px)] min-h-[340px] overflow-hidden rounded-lg bg-sunken max-lg:h-[min(56svh,460px)]">
+    <div ref={box} className="min-w-0 lg:absolute lg:inset-0">
+      <div className="relative h-[min(58svh,520px)] min-h-[340px] overflow-hidden lg:absolute lg:top-[17%] lg:right-0 lg:bottom-[7%] lg:left-[20%] lg:h-auto">
         {gl ? (
           <Guard fallback={flat}>
             <img
@@ -202,14 +202,14 @@ export function SampleStage() {
               width={1400}
               height={1000}
               className={cx(
-                'absolute inset-0 h-full w-full object-cover transition-opacity duration-300',
+                'hero-stage absolute inset-0 h-full w-full object-contain transition-opacity duration-300',
                 ready && (house || error) ? 'opacity-0' : 'opacity-100',
               )}
             />
             <Suspense fallback={null}>
               <div
                 className={cx(
-                  'absolute inset-0 transition-opacity duration-300',
+                  'hero-stage absolute inset-0 transition-opacity duration-300',
                   ready && (house || error) ? 'opacity-100' : 'opacity-0',
                 )}
               >
@@ -243,19 +243,8 @@ export function SampleStage() {
             {error ?? `Fitting a house on plot ${no}…`}
           </p>
         )}
-        {stage === 'plan' && house?.plan && (
-          <div className="absolute top-3 left-3">
-            <Segmented
-              label="Floor"
-              size="sm"
-              value={String(floor)}
-              onChange={(v) => setFloor(Number(v))}
-              options={house.plan.floors.map((f) => ({ value: String(f.level), label: f.name }))}
-            />
-          </div>
-        )}
         {gl && (
-          <div className="absolute top-3 right-3 flex flex-col gap-1 rounded bg-surface p-1 max-sm:top-auto max-sm:bottom-3 max-sm:flex-row max-sm:gap-0">
+          <div className="absolute right-4 bottom-3 flex rounded-full bg-surface p-1 lg:top-1/2 lg:right-6 lg:bottom-auto lg:-translate-y-1/2 lg:flex-col">
             <IconButton icon="zoomin" label="Zoom in" onClick={() => rig.current?.zoom(1.3)} />
             <IconButton icon="zoomout" label="Zoom out" onClick={() => rig.current?.zoom(1 / 1.3)} />
             <IconButton
@@ -267,35 +256,47 @@ export function SampleStage() {
           </div>
         )}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Segmented label="View" value={stage} onChange={jump} options={STAGES} className="max-sm:w-full" />
-        {gl && !reduced && (
-          <Button onClick={playing ? stop : done ? replay : () => setPlaying(true)}>
-            <Icon size={16} name={playing ? 'pause' : done ? 'replay' : 'play'} />
-            {playing ? 'Pause' : done ? 'Replay' : 'Continue'}
-          </Button>
-        )}
-        <div className="flex-1" />
-        <label className="flex items-center gap-2 text-[14px] text-muted">
-          Plot
-          <select
-            aria-label="Choose a plot"
-            value={no}
-            onChange={(e) => pick(Number(e.target.value))}
-            className="ctl num h-9 rounded border border-line-strong bg-surface px-2 text-ink"
-          >
-            {layout.plots.map((p) => (
-              <option key={p.no} value={p.no}>
-                {p.no}
-              </option>
-            ))}
-          </select>
-        </label>
-        <LinkButton to={open}>Open in Studio</LinkButton>
+      <div className="relative z-10 mx-4 mt-3 mb-8 rounded-[20px] bg-surface p-3 md:mx-6 lg:absolute lg:right-6 lg:bottom-6 lg:m-0 lg:max-w-[calc(100%-26rem)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented label="View" value={stage} onChange={jump} options={STAGES} className="max-sm:w-full" />
+          {stage === 'plan' && house?.plan && (
+            <Segmented
+              label="Floor"
+              size="sm"
+              value={String(floor)}
+              onChange={(v) => setFloor(Number(v))}
+              options={house.plan.floors.map((f) => ({ value: String(f.level), label: f.name }))}
+            />
+          )}
+
+          {gl && !reduced && (
+            <Button onClick={playing ? stop : done ? replay : () => setPlaying(true)}>
+              <Icon size={16} name={playing ? 'pause' : done ? 'replay' : 'play'} />
+              {playing ? 'Pause' : done ? 'Replay' : 'Continue'}
+            </Button>
+          )}
+          <div className="flex-1 lg:w-6" />
+          <label className="flex items-center gap-2 text-[14px] text-muted">
+            Plot
+            <select
+              aria-label="Choose a plot"
+              value={no}
+              onChange={(e) => pick(Number(e.target.value))}
+              className="ctl num h-9 rounded border border-line-strong bg-surface px-2 text-ink"
+            >
+              {layout.plots.map((p) => (
+                <option key={p.no} value={p.no}>
+                  {p.no}
+                </option>
+              ))}
+            </select>
+          </label>
+          <LinkButton to={open}>Open in Studio</LinkButton>
+        </div>
+        <p className="num mt-2 px-1 text-[14px] text-muted">
+          Sample layout, for illustration: {caption.join(' · ')}.
+        </p>
       </div>
-      <p className="num mt-3 text-[14px] text-muted">
-        Sample layout, for illustration: {caption.join(' · ')}.
-      </p>
       <p className="sr-only" aria-live="polite">
         {say}
       </p>

@@ -1,210 +1,236 @@
 [
-  {
-    "pair": "ink on ground",
-    "need": 4.5,
-    "pine": 14.31,
-    "ink": 13.96,
-    "teal": 13.24,
-    "dark": 15.87
-  },
-  {
-    "pair": "ink on surface",
-    "need": 4.5,
-    "pine": 15.38,
-    "ink": 14.87,
-    "teal": 14.05,
-    "dark": 14.38
-  },
-  {
-    "pair": "muted on ground",
-    "need": 4.5,
-    "pine": 6.16,
-    "ink": 6.02,
-    "teal": 5.93,
-    "dark": 8.51
-  },
-  {
-    "pair": "muted on sunken",
-    "need": 4.5,
-    "pine": 5.71,
-    "ink": 5.5,
-    "teal": 5.38,
-    "dark": 6.67
-  },
-  {
-    "pair": "on-action on action",
-    "need": 4.5,
-    "pine": 7.11,
-    "ink": 7.14,
-    "teal": 6.76,
-    "dark": 7.88
-  },
-  {
-    "pair": "on-action on action-hover",
-    "need": 4.5,
-    "pine": 9.81,
-    "ink": 9.54,
-    "teal": 9.39,
-    "dark": 9.5
-  },
-  {
-    "pair": "action-ink on ground",
-    "need": 4.5,
-    "pine": 6.62,
-    "ink": 6.7,
-    "teal": 6.37,
-    "dark": 10.4
-  },
-  {
-    "pair": "action-ink on tint",
-    "need": 4.5,
-    "pine": 6.08,
-    "ink": 5.88,
-    "teal": 5.71,
-    "dark": 7.06
-  },
-  {
-    "pair": "ink on tint",
-    "need": 4.5,
-    "pine": 13.15,
-    "ink": 12.26,
-    "teal": 11.86,
-    "dark": 10.77
-  },
-  {
-    "pair": "pass-ink on surface",
-    "need": 4.5,
-    "pine": 7.3,
-    "ink": 7.3,
-    "teal": 7.3,
-    "dark": 9.17
-  },
-  {
-    "pair": "fail-ink on surface",
-    "need": 4.5,
-    "pine": 7.83,
-    "ink": 7.83,
-    "teal": 7.83,
-    "dark": 7.72
-  },
-  {
-    "pair": "warn-ink on surface",
-    "need": 4.5,
-    "pine": 6.92,
-    "ink": 6.92,
-    "teal": 6.92,
-    "dark": 9.83
-  },
-  {
-    "pair": "warn-ink on ground",
-    "need": 4.5,
-    "pine": 6.44,
-    "ink": 6.5,
-    "teal": 6.52,
-    "dark": 10.85
-  },
-  {
-    "pair": "conflict on surface",
-    "need": 3,
-    "pine": 7.16,
-    "ink": 7.16,
-    "teal": 7.16,
-    "dark": 7.25
-  },
-  {
-    "pair": "info on surface",
-    "need": 3,
-    "pine": 6.64,
-    "ink": 6.64,
-    "teal": 6.64,
-    "dark": 8.14
-  },
-  {
-    "pair": "line-strong on surface",
-    "need": 3,
-    "pine": 3.5,
-    "ink": 3.49,
-    "teal": 3.59,
-    "dark": 4.27
-  },
-  {
-    "pair": "line-strong on ground",
-    "need": 3,
-    "pine": 3.26,
-    "ink": 3.28,
-    "teal": 3.38,
-    "dark": 4.71
-  },
-  {
-    "pair": "focus on ground",
-    "need": 3,
-    "pine": 6.62,
-    "ink": 6.7,
-    "teal": 6.37,
-    "dark": 10.4
-  },
-  {
-    "pair": "select on paper",
-    "need": 3,
-    "pine": 15.1,
-    "ink": 14.6,
-    "teal": 13.79,
-    "dark": 17.7
-  },
-  {
-    "pair": "accent on surface",
-    "need": 3,
-    "pine": 5.58,
-    "ink": 6.04,
-    "teal": 6.7,
-    "dark": 7.05
-  },
-  {
-    "pair": "chart-1 on surface",
-    "need": 3,
-    "pine": 7.11,
-    "ink": 7.14,
-    "teal": 6.76,
-    "dark": 7.81
-  },
-  {
-    "pair": "chart-2 on surface",
-    "need": 3,
-    "pine": 4.21,
-    "ink": 4.21,
-    "teal": 4.21,
-    "dark": 6.95
-  },
-  {
-    "pair": "chart-3 on surface",
-    "need": 3,
-    "pine": 4.62,
-    "ink": 4.62,
-    "teal": 4.62,
-    "dark": 7.26
-  },
-  {
-    "pair": "chart-4 on surface",
-    "need": 3,
-    "pine": 4.4,
-    "ink": 4.4,
-    "teal": 4.4,
-    "dark": 6.87
-  },
-  {
-    "pair": "chart-5 on surface",
-    "need": 3,
-    "pine": 3.44,
-    "ink": 3.44,
-    "teal": 3.44,
-    "dark": 8.54
-  },
-  {
-    "pair": "chart-axis on surface",
-    "need": 4.5,
-    "pine": 5.1,
-    "ink": 5.1,
-    "teal": 5.1,
-    "dark": 7.45
-  }
+ {
+  "pair": "ink on ground",
+  "need": 4.5,
+  "sky": 15.81,
+  "pine": 14.31,
+  "ink": 13.96,
+  "teal": 13.24,
+  "dark": 16.71
+ },
+ {
+  "pair": "ink on surface",
+  "need": 4.5,
+  "sky": 15.81,
+  "pine": 15.38,
+  "ink": 14.87,
+  "teal": 14.05,
+  "dark": 14.96
+ },
+ {
+  "pair": "muted on ground",
+  "need": 4.5,
+  "sky": 6.39,
+  "pine": 6.16,
+  "ink": 6.02,
+  "teal": 5.93,
+  "dark": 9.7
+ },
+ {
+  "pair": "muted on sunken",
+  "need": 4.5,
+  "sky": 5.88,
+  "pine": 5.71,
+  "ink": 5.5,
+  "teal": 5.38,
+  "dark": 7.17
+ },
+ {
+  "pair": "on-action on action",
+  "need": 4.5,
+  "sky": 4.74,
+  "pine": 7.11,
+  "ink": 7.14,
+  "teal": 6.76,
+  "dark": 8.72
+ },
+ {
+  "pair": "on-action on action-hover",
+  "need": 4.5,
+  "sky": 6.51,
+  "pine": 9.81,
+  "ink": 9.54,
+  "teal": 9.39,
+  "dark": 10.34
+ },
+ {
+  "pair": "action-ink on ground",
+  "need": 4.5,
+  "sky": 5.78,
+  "pine": 6.62,
+  "ink": 6.7,
+  "teal": 6.37,
+  "dark": 11.19
+ },
+ {
+  "pair": "action-ink on tint",
+  "need": 4.5,
+  "sky": 4.97,
+  "pine": 6.08,
+  "ink": 5.88,
+  "teal": 5.71,
+  "dark": 7.11
+ },
+ {
+  "pair": "ink on tint",
+  "need": 4.5,
+  "sky": 13.6,
+  "pine": 13.15,
+  "ink": 12.26,
+  "teal": 11.86,
+  "dark": 10.63
+ },
+ {
+  "pair": "pass-ink on surface",
+  "need": 4.5,
+  "sky": 6.8,
+  "pine": 7.3,
+  "ink": 7.3,
+  "teal": 7.3,
+  "dark": 9.36
+ },
+ {
+  "pair": "fail-ink on surface",
+  "need": 4.5,
+  "sky": 7.83,
+  "pine": 7.83,
+  "ink": 7.83,
+  "teal": 7.83,
+  "dark": 8.39
+ },
+ {
+  "pair": "warn-ink on surface",
+  "need": 4.5,
+  "sky": 8.33,
+  "pine": 6.92,
+  "ink": 6.92,
+  "teal": 6.92,
+  "dark": 10.31
+ },
+ {
+  "pair": "warn-ink on ground",
+  "need": 4.5,
+  "sky": 8.33,
+  "pine": 6.44,
+  "ink": 6.5,
+  "teal": 6.52,
+  "dark": 11.51
+ },
+ {
+  "pair": "conflict on surface",
+  "need": 3,
+  "sky": 6.25,
+  "pine": 7.16,
+  "ink": 7.16,
+  "teal": 7.16,
+  "dark": 7.93
+ },
+ {
+  "pair": "info on surface",
+  "need": 3,
+  "sky": 4.74,
+  "pine": 6.64,
+  "ink": 6.64,
+  "teal": 6.64,
+  "dark": 10.02
+ },
+ {
+  "pair": "line-strong on surface",
+  "need": 3,
+  "sky": 3.59,
+  "pine": 3.5,
+  "ink": 3.49,
+  "teal": 3.59,
+  "dark": 4.81
+ },
+ {
+  "pair": "line-strong on ground",
+  "need": 3,
+  "sky": 3.59,
+  "pine": 3.26,
+  "ink": 3.28,
+  "teal": 3.38,
+  "dark": 5.37
+ },
+ {
+  "pair": "focus on ground",
+  "need": 3,
+  "sky": 4.74,
+  "pine": 6.62,
+  "ink": 6.7,
+  "teal": 6.37,
+  "dark": 11.19
+ },
+ {
+  "pair": "select on paper",
+  "need": 3,
+  "sky": 15.81,
+  "pine": 15.1,
+  "ink": 14.6,
+  "teal": 13.79,
+  "dark": 17.32
+ },
+ {
+  "pair": "accent on surface",
+  "need": 3,
+  "sky": 3.91,
+  "pine": 5.58,
+  "ink": 6.04,
+  "teal": 6.7,
+  "dark": 7.75
+ },
+ {
+  "pair": "chart-1 on surface",
+  "need": 3,
+  "sky": 4.74,
+  "pine": 7.11,
+  "ink": 7.14,
+  "teal": 6.76,
+  "dark": 8.45
+ },
+ {
+  "pair": "chart-2 on surface",
+  "need": 3,
+  "sky": 15.81,
+  "pine": 4.21,
+  "ink": 4.21,
+  "teal": 4.21,
+  "dark": 14.96
+ },
+ {
+  "pair": "chart-3 on surface",
+  "need": 3,
+  "sky": 3.37,
+  "pine": 4.62,
+  "ink": 4.62,
+  "teal": 4.62,
+  "dark": 4.59
+ },
+ {
+  "pair": "chart-4 on surface",
+  "need": 3,
+  "sky": 4.59,
+  "pine": 4.4,
+  "ink": 4.4,
+  "teal": 4.4,
+  "dark": 6.77
+ },
+ {
+  "pair": "chart-5 on surface",
+  "need": 3,
+  "sky": 3.87,
+  "pine": 3.44,
+  "ink": 3.44,
+  "teal": 3.44,
+  "dark": 7.55
+ },
+ {
+  "pair": "chart-axis on surface",
+  "need": 4.5,
+  "sky": 4.74,
+  "pine": 5.1,
+  "ink": 5.1,
+  "teal": 5.1,
+  "dark": 8.68
+ }
 ]

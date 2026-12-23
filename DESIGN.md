@@ -1,59 +1,63 @@
 # Design
 
-LandPlan Studio should read like a surveyor's drawing on good paper: the land and the house are the subject, and the interface stays quiet around them.
+LandPlan Studio is white and sky blue. The land is a white architectural model, the sky is around it, and the interface stays quiet.
 
 ## Colour decision
 
-Three palettes were rendered on the same five views: homepage model, selected plot, floor plan, feasibility warning and cash-flow chart.
+**Chosen: white and sky blue** (background `#FFFFFF`, text `#08243C`, action `#0878BD`, selection tint `#DCF1FE`, sky `#6FC6F7`).
 
-![The same five views in pine, ink blue and teal](docs/design/palettes.webp)
+![White and sky blue on the homepage, plan, floor plan, checks and chart](docs/design/sky.webp)
 
-**Chosen: warm paper and pine** (background `#F7F7F2`, text `#172824`, action `#086451`, selection tint `#E1F1E9`, accent `#AE482C`).
+Three palettes were rendered first on the same five views, and warm paper and pine was picked. On review the cream and light orange felt ordinary, so all three were turned down for a white and sky blue world with no cream, orange or terracotta.
 
-- The main risk was pine being mistaken for parks. Parks use a pale sage fill, and pine is only used on controls. Plot selection is a dark outline with a light halo, so it does not depend on green at all.
-- The rust accent marks the site boundary. It stands out from every plot tint and from roads.
+![The first round: pine, ink blue and teal](docs/design/palettes.webp)
 
-Rejected:
+- **Warm paper and pine**: clear on the plan, but the cream ground and rust accent were the look to avoid.
+- **Porcelain and ink blue**: right family, too heavy. The rust accent stayed.
+- **Limestone and deep teal**: cream ground, and teal reads as water next to a lake.
 
-- **Porcelain and ink blue.** The blue action sits close to the blue plot band and to water. On the plan it was harder to tell a control from land.
-- **Limestone and deep teal.** Close to pine in use, but the teal reads as water next to a lake or a bathroom fill, and the plum accent looks like one of the plot tints.
+How blue stays readable when almost everything is blue:
 
-Rebuild the comparison with `node scripts/palettes.mjs` while `npm run dev` is running.
+- Plot sizes run from pale to deep blue, so a darker plot is a larger plot. Every plot also has its number.
+- The selected plot has a dark navy outline with a white halo. Mortgaged plots are hatched.
+- Lakes are a stronger blue than any plot and sit inside a hatched violet buffer. Parks stay a cool green, because a blue park would read as water.
+- Failures stay red. Warnings are slate blue. Every state has an icon and a word.
+- Bright sky blue is a background only. Buttons use a deeper blue so white text passes.
 
 ### Contrast
 
-Text needs 4.5. Large text, controls and graphics need 3. The three light columns are the candidates; Pine and Dark ship.
+Text needs 4.5. Large text, controls and graphics need 3.
 
-| Pair                      | Needs | Pine  | Ink blue | Teal  | Dark  |
-| ------------------------- | ----- | ----- | -------- | ----- | ----- |
-| ink on ground             | 4.5   | 14.31 | 13.96    | 13.24 | 15.87 |
-| ink on surface            | 4.5   | 15.38 | 14.87    | 14.05 | 14.38 |
-| muted on ground           | 4.5   | 6.16  | 6.02     | 5.93  | 8.51  |
-| muted on sunken           | 4.5   | 5.71  | 5.5      | 5.38  | 6.67  |
-| on-action on action       | 4.5   | 7.11  | 7.14     | 6.76  | 7.88  |
-| on-action on action-hover | 4.5   | 9.81  | 9.54     | 9.39  | 9.5   |
-| action-ink on ground      | 4.5   | 6.62  | 6.7      | 6.37  | 10.4  |
-| action-ink on tint        | 4.5   | 6.08  | 5.88     | 5.71  | 7.06  |
-| ink on tint               | 4.5   | 13.15 | 12.26    | 11.86 | 10.77 |
-| pass-ink on surface       | 4.5   | 7.3   | 7.3      | 7.3   | 9.17  |
-| fail-ink on surface       | 4.5   | 7.83  | 7.83     | 7.83  | 7.72  |
-| warn-ink on surface       | 4.5   | 6.92  | 6.92     | 6.92  | 9.83  |
-| warn-ink on ground        | 4.5   | 6.44  | 6.5      | 6.52  | 10.85 |
-| conflict on surface       | 3     | 7.16  | 7.16     | 7.16  | 7.25  |
-| info on surface           | 3     | 6.64  | 6.64     | 6.64  | 8.14  |
-| line-strong on surface    | 3     | 3.5   | 3.49     | 3.59  | 4.27  |
-| line-strong on ground     | 3     | 3.26  | 3.28     | 3.38  | 4.71  |
-| focus on ground           | 3     | 6.62  | 6.7      | 6.37  | 10.4  |
-| select on paper           | 3     | 15.1  | 14.6     | 13.79 | 17.7  |
-| accent on surface         | 3     | 5.58  | 6.04     | 6.7   | 7.05  |
-| chart-1 on surface        | 3     | 7.11  | 7.14     | 6.76  | 7.81  |
-| chart-2 on surface        | 3     | 4.21  | 4.21     | 4.21  | 6.95  |
-| chart-3 on surface        | 3     | 4.62  | 4.62     | 4.62  | 7.26  |
-| chart-4 on surface        | 3     | 4.4   | 4.4      | 4.4   | 6.87  |
-| chart-5 on surface        | 3     | 3.44  | 3.44     | 3.44  | 8.54  |
-| chart-axis on surface     | 4.5   | 5.1   | 5.1      | 5.1   | 7.45  |
+| Pair                      | Needs | Light | Dark  |
+| ------------------------- | ----- | ----- | ----- |
+| ink on ground             | 4.5   | 15.81 | 16.71 |
+| ink on surface            | 4.5   | 15.81 | 14.96 |
+| muted on ground           | 4.5   | 6.39  | 9.7   |
+| muted on sunken           | 4.5   | 5.88  | 7.17  |
+| on-action on action       | 4.5   | 4.74  | 8.72  |
+| on-action on action-hover | 4.5   | 6.51  | 10.34 |
+| action-ink on ground      | 4.5   | 5.78  | 11.19 |
+| action-ink on tint        | 4.5   | 4.97  | 7.11  |
+| ink on tint               | 4.5   | 13.6  | 10.63 |
+| pass-ink on surface       | 4.5   | 6.8   | 9.36  |
+| fail-ink on surface       | 4.5   | 7.83  | 8.39  |
+| warn-ink on surface       | 4.5   | 8.33  | 10.31 |
+| warn-ink on ground        | 4.5   | 8.33  | 11.51 |
+| conflict on surface       | 3     | 6.25  | 7.93  |
+| info on surface           | 3     | 4.74  | 10.02 |
+| line-strong on surface    | 3     | 3.59  | 4.81  |
+| line-strong on ground     | 3     | 3.59  | 5.37  |
+| focus on ground           | 3     | 4.74  | 11.19 |
+| select on paper           | 3     | 15.81 | 17.32 |
+| accent on surface         | 3     | 3.91  | 7.75  |
+| chart-1 on surface        | 3     | 4.74  | 8.45  |
+| chart-2 on surface        | 3     | 15.81 | 14.96 |
+| chart-3 on surface        | 3     | 3.37  | 4.59  |
+| chart-4 on surface        | 3     | 4.59  | 6.77  |
+| chart-5 on surface        | 3     | 3.87  | 7.55  |
+| chart-axis on surface     | 4.5   | 4.74  | 8.68  |
 
-Checked in greyscale and with simulated deuteranopia, protanopia and tritanopia. The selected plot, mortgaged plots and check states stay readable because each also has an outline, a hatch, an icon or a word.
+Checked in greyscale and with simulated deuteranopia, protanopia and tritanopia.
 
 ![Plan and feasibility in greyscale and three colour-vision simulations](docs/design/colour-vision.webp)
 
@@ -65,109 +69,131 @@ Light is the first-visit default. A saved choice is applied before the first pai
 
 ### Roles
 
-| Role         | Light                    | Dark                 |
-| ------------ | ------------------------ | -------------------- |
-| fail         | `#b3261e`                | `#e5736a`            |
-| fail-ink     | `#9f1f18`                | `#f39a92`            |
-| warn         | `#c98a12`                | `#dba63f`            |
-| warn-ink     | `#7a5200`                | `#ecc274`            |
-| conflict     | `#5b4aa0`                | `#b1a2ec`            |
-| info         | `#2b5f93`                | `#8dbbe6`            |
-| unknown      | `#68706b`                | `#96a39d`            |
-| paper        | `#fdfdfb`                | `#121a18`            |
-| grid         | `#e7e9e2`                | `#1e2926`            |
-| label        | `#ffffff`                | `#1a2421`            |
-| scrim        | `rgba(23, 40, 36, 0.38)` | `rgba(3, 8, 7, 0.6)` |
-| band-1       | `#d9b548`                | `#c9a63f`            |
-| band-2       | `#83b3cf`                | `#6fa3c0`            |
-| band-3       | `#a58cc4`                | `#9a82ba`            |
-| band-4       | `#d8835c`                | `#cc7a55`            |
-| band-irr     | `#a7aea9`                | `#7f8a85`            |
-| road         | `#e9eae5`                | `#26312e`            |
-| road-edge    | `#b3b8b0`                | `#55635e`            |
-| park         | `#cfdfbf`                | `#2f4a35`            |
-| park-edge    | `#7f9c63`                | `#6f9a6d`            |
-| water        | `#b7d6e6`                | `#23475a`            |
-| util         | `#e2d8bd`                | `#4a4230`            |
-| social       | `#ddd3e6`                | `#40384e`            |
-| buffer       | `#5b4aa0`                | `#b1a2ec`            |
-| mortgage     | `#59443a`                | `#e0c0b0`            |
-| chart-2      | `#b26a2c`                | `#dd9a5e`            |
-| chart-3      | `#4a78a8`                | `#86b0dc`            |
-| chart-4      | `#8a6bab`                | `#b89cd6`            |
-| chart-5      | `#8b8f43`                | `#bcc06c`            |
-| chart-axis   | `#68706b`                | `#a3b2aa`            |
-| st-available | `#5f9e74`                | `#74b88a`            |
-| st-held      | `#d9a93a`                | `#dcb24c`            |
-| st-booked    | `#5a8fc0`                | `#7cabd8`            |
-| st-sold      | `#7b8480`                | `#8c9691`            |
-| st-mortgaged | `#a56f55`                | `#c48d72`            |
-| ground       | `#f7f7f2`                | `#101715`            |
-| surface      | `#ffffff`                | `#18211e`            |
-| sunken       | `#edefe8`                | `#222d29`            |
-| line         | `#d8dbd1`                | `#32403b`            |
-| line-strong  | `#838b85`                | `#73867e`            |
-| ink          | `#172824`                | `#ecf1ea`            |
-| muted        | `#51605a`                | `#a6b5ad`            |
-| action       | `#086451`                | `#62c4a5`            |
-| action-hover | `#064d3f`                | `#7fd4b8`            |
-| on-action    | `#ffffff`                | `#06231b`            |
-| action-ink   | `#086451`                | `#7fd4b8`            |
-| tint         | `#e1f1e9`                | `#1d3a31`            |
-| accent       | `#ae482c`                | `#ee9273`            |
-| focus        | `#086451`                | `#7fd4b8`            |
-| select       | `#172824`                | `#ffffff`            |
-| halo         | `#ffffff`                | `#0a100e`            |
-| pass         | `#2f7d46`                | `#6fbf83`            |
-| pass-ink     | `#246237`                | `#8bd19c`            |
-| chart-1      | `#086451`                | `#62c4a5`            |
+| Role         | Light                   | Dark                   |
+| ------------ | ----------------------- | ---------------------- |
+| fail         | `#b3261e`               | `#ee7f86`              |
+| fail-ink     | `#9f1f18`               | `#f7a4a9`              |
+| warn         | `#3f6391`               | `#9db9e0`              |
+| warn-ink     | `#2f4f7a`               | `#b9d0ee`              |
+| conflict     | `#5a55b0`               | `#b3aef2`              |
+| info         | `#0878bd`               | `#8dd4fb`              |
+| unknown      | `#5f7688`               | `#8fa8bb`              |
+| paper        | `#ffffff`               | `#081c2c`              |
+| grid         | `#e6f1f9`               | `#12304a`              |
+| label        | `#ffffff`               | `#0f2a3f`              |
+| scrim        | `rgba(8, 36, 60, 0.38)` | `rgba(2, 9, 16, 0.62)` |
+| band-1       | `#b5def6`               | `#2d6e98`              |
+| band-2       | `#7cc0ea`               | `#3f8fc4`              |
+| band-3       | `#4a97d1`               | `#66b3e6`              |
+| band-4       | `#7d8ed8`               | `#8a97e2`              |
+| band-irr     | `#aebcc8`               | `#5e7588`              |
+| road         | `#eef3f7`               | `#16324a`              |
+| road-edge    | `#a5bacb`               | `#48698a`              |
+| park         | `#cdeedd`               | `#1c4a42`              |
+| park-edge    | `#4fa283`               | `#5fb596`              |
+| water        | `#58b4e6`               | `#1c6fa3`              |
+| util         | `#dde6ee`               | `#25394b`              |
+| social       | `#dedff6`               | `#2f3360`              |
+| buffer       | `#5a55b0`               | `#b3aef2`              |
+| mortgage     | `#24435f`               | `#d5e8f6`              |
+| chart-2      | `#08243c`               | `#edf7fe`              |
+| chart-3      | `#3c93cc`               | `#3f8fc4`              |
+| chart-4      | `#6d6cc2`               | `#a29ff0`              |
+| chart-5      | `#25917c`               | `#63c2a0`              |
+| chart-axis   | `#5f7688`               | `#a6c1d6`              |
+| st-available | `#4aa384`               | `#63c2a0`              |
+| st-held      | `#8b86d8`               | `#aaa5f0`              |
+| st-booked    | `#3c93cc`               | `#67b7ea`              |
+| st-sold      | `#8393a1`               | `#8ba0b1`              |
+| st-mortgaged | `#3f5b76`               | `#8fb0cb`              |
+| sky-top      | `#6fc6f7`               | `#0b3d63`              |
+| sky-mid      | `#b9e4fc`               | `#0a2a44`              |
+| sky-low      | `#ffffff`               | `#061725`              |
+| ground       | `#ffffff`               | `#061725`              |
+| surface      | `#ffffff`               | `#0c2233`              |
+| sunken       | `#edf7fe`               | `#143149`              |
+| line         | `#d2e6f4`               | `#274a65`              |
+| line-strong  | `#6b8ba4`               | `#6b90ad`              |
+| ink          | `#08243c`               | `#edf7fe`              |
+| muted        | `#46627a`               | `#a6c1d6`              |
+| action       | `#0878bd`               | `#67c5f8`              |
+| action-hover | `#06629b`               | `#8dd4fb`              |
+| on-action    | `#ffffff`               | `#03202f`              |
+| action-ink   | `#076aa8`               | `#8dd4fb`              |
+| tint         | `#dcf1fe`               | `#123c5a`              |
+| accent       | `#0b86d3`               | `#58bdf5`              |
+| focus        | `#0878bd`               | `#8dd4fb`              |
+| select       | `#08243c`               | `#ffffff`              |
+| halo         | `#ffffff`               | `#04111c`              |
+| pass         | `#23805f`               | `#63c2a0`              |
+| pass-ink     | `#1a674c`               | `#85d4b7`              |
+| chart-1      | `#0878bd`               | `#67c5f8`              |
+
+| Room      | Light     | Dark      |
+| --------- | --------- | --------- |
+| living    | `#d6ecfb` | `#173c57` |
+| dining    | `#e4f3fd` | `#1a3a50` |
+| kitchen   | `#c8e4f5` | `#1c4660` |
+| utility   | `#e5edf4` | `#20323f` |
+| bedroom   | `#dde5fb` | `#25335a` |
+| bath      | `#caedf0` | `#14444c` |
+| hall      | `#f5f9fc` | `#132a3b` |
+| stairs    | `#e2eaf1` | `#1c3242` |
+| lift      | `#d5dfe8` | `#263d4e` |
+| puja      | `#e6dffa` | `#352f5a` |
+| study     | `#e2e3f9` | `#2d3058` |
+| store     | `#e8eef3` | `#22323f` |
+| courtyard | `#d2efe0` | `#1a4539` |
+| balcony   | `#e0f4ea` | `#1d4238` |
+| parking   | `#e5ebf0` | `#213442` |
+| terrace   | `#edf4f9` | `#182c3b` |
 
 | 3D material | Light     | Dark      |
 | ----------- | --------- | --------- |
-| sky         | `#eef1ec` | `#121a18` |
-| soil        | `#e6e7dd` | `#1b2421` |
-| site        | `#f1f1ea` | `#26302c` |
-| road        | `#cfd2cc` | `#3a4541` |
-| kerb        | `#b9bdb5` | `#4b5752` |
-| park        | `#bcd3a4` | `#3a5a3d` |
-| tree        | `#7da05f` | `#54794f` |
-| trunk       | `#8a7358` | `#6b5843` |
-| water       | `#a5cde0` | `#2b566b` |
-| plot        | `#f4f2e8` | `#36413c` |
-| plotEdge    | `#a9ada3` | `#5d6b65` |
-| wall        | `#fbfaf5` | `#d9d8d0` |
-| wallCut     | `#172824` | `#0a100e` |
-| slab        | `#e3e2d9` | `#8d918a` |
-| floor       | `#efe8d8` | `#a89f8b` |
-| roof        | `#dcd9cd` | `#7d8079` |
-| glass       | `#b9d4dc` | `#7fa3ae` |
-| frame       | `#5d6a64` | `#39443f` |
-| door        | `#a9744c` | `#8a5f3e` |
-| stair       | `#d5cdbc` | `#948c7c` |
-| furniture   | `#d9c7a8` | `#a08d6e` |
-| soft        | `#b7c7bd` | `#7c9084` |
-| fixture     | `#ffffff` | `#d6dbd8` |
-| car         | `#8a9b9f` | `#6a7a7e` |
-| pane        | `#7f9aa3` | `#e3c98d` |
-| tile        | `#c98a68` | `#a06a50` |
-| future      | `#dfe2da` | `#4a5650` |
-| select      | `#172824` | `#ffffff` |
-| sun         | `#fff4e0` | `#cfd9e6` |
+| sky         | `#e3f3fe` | `#061725` |
+| soil        | `#e9f4fc` | `#0b2133` |
+| site        | `#f3f9fd` | `#12304a` |
+| road        | `#cbdce9` | `#24465f` |
+| kerb        | `#b3c7d6` | `#35597a` |
+| park        | `#bde5d0` | `#1f5a4b` |
+| tree        | `#6fbb98` | `#4f9c80` |
+| trunk       | `#8ba2b4` | `#55708a` |
+| water       | `#6dbfec` | `#1c6fa3` |
+| plot        | `#ffffff` | `#1f4563` |
+| plotEdge    | `#9ab8ce` | `#4d7596` |
+| wall        | `#ffffff` | `#dbe9f4` |
+| wallCut     | `#08243c` | `#04111c` |
+| slab        | `#dde9f2` | `#87a2b8` |
+| floor       | `#e6f3fc` | `#7fa3bf` |
+| roof        | `#dfebf4` | `#6d8ba3` |
+| glass       | `#a4d7f4` | `#7fc3ea` |
+| frame       | `#48677f` | `#2b4760` |
+| door        | `#3c93cc` | `#3f8fc4` |
+| stair       | `#d0dfea` | `#7893a9` |
+| furniture   | `#c3dcee` | `#7ea3bf` |
+| soft        | `#a3cae6` | `#6a96b7` |
+| fixture     | `#ffffff` | `#dbe8f2` |
+| car         | `#7698b5` | `#5d7f9c` |
+| pane        | `#7cb7dc` | `#c9ebff` |
+| tile        | `#58b4ee` | `#2f86bd` |
+| future      | `#eff7fd` | `#35566f` |
+| select      | `#08243c` | `#ffffff` |
+| sun         | `#ffffff` | `#cfe6f8` |
 
 ## Type
 
 - **Manrope** 600 to 700 for headings. **Instrument Sans** 400 to 600 for everything else. A monospace only for coordinates, ids and code. All are served from the app.
 - Figures are tabular. ₹, m², yd² and ° come from the same fonts; prime marks and arrows use a small symbols subset.
-- Homepage headline 56 to 76 px, or 36 to 44 on phones. Page titles 28 to 36, sections 18 to 22, body 16 to 18, controls 14 to 16, notes 12 to 13.
+- Homepage headline 88 to 216 px, or 38 to 92 on phones and tablets. Homepage section titles up to 124 px. App page titles 28 to 36, sections 18 to 22, body 16 to 18, controls 14 to 16, notes 12 to 13.
 - Sentence case. No small labels above headings.
 
 ## Shape and spacing
 
-4 px base with steps of 8, 12, 16, 24, 32 and 48. Corners 8 to 12 px. Shadows only on things that float. No glass, glow, gradient text or grid behind content.
+4 px base with steps of 8, 12, 16, 24, 32 and 48. Corners 8 to 12 px in the app. On the homepage, models sit straight on the page or in 28 px panels, and main buttons are round. Shadows only on things that float. No glass, glow, or gradient text. The homepage sky is the one gradient.
 
 ## Motion
 
-120 to 160 ms for press and selection, 180 to 240 ms for panels, 350 to 550 ms for the camera, eased with `cubic-bezier(0.22, 1, 0.36, 1)`. The homepage build takes about seven seconds, plays once, and can be interrupted, replayed or skipped. Models below it build when first seen and turn with the page scroll. With reduced motion every change is immediate. Scenes stop drawing when off screen.
+120 to 160 ms for press and selection, 180 to 240 ms for panels, 350 to 550 ms for the camera, eased with `cubic-bezier(0.22, 1, 0.36, 1)`. The homepage build takes about seven seconds, plays once, and can be interrupted, replayed or skipped. Below it, the site draws itself as you scroll: edge, roads, plots, checks. Section titles rise into place with the scroll. Models build when first seen and turn with the page scroll. With reduced motion every change is immediate. Scenes stop drawing when off screen.
 
 ## What the design tools changed
 
@@ -175,15 +201,15 @@ Taste (`design-taste-frontend`) and Impeccable are installed for this project th
 
 ![Before on the left, after on the right: homepage and feasibility](docs/design/before-after.webp)
 
-| Screen                           | Before                                                                                      | After                                                                                                  | From              |
-| -------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------- |
-| Homepage                         | Headline with gradient text over a tilted grid, a “New” pill and four floating figure cards | One headline beside one real 3D model you can turn, with the sample's figures in a caption             | Taste             |
-| Homepage                         | A glowing orange button and mono captions such as “scene 1/4”                               | Two plain actions and a quiet sample link                                                              | Taste             |
-| Homepage, below the first screen | Repeated feature cards                                                                      | Live models built by the real engine, each with one control that changes it                            | Taste             |
-| Feasibility                      | A ring chart and four coloured counts, boxed rows, and the figures bar repeated below       | Failures first, then conflicts, with measured against required in one line; passing checks folded away | Impeccable        |
-| Studio                           | Equal weight for about a dozen top-bar controls                                             | Three visible actions, the rest in one labelled menu                                                   | Impeccable        |
-| Studio on a phone                | Tabs cut off at the edge and an orange button covering the content                          | A view picker and a bottom bar with labelled tools                                                     | Impeccable        |
-| Plan and 3D                      | No main heading for screen readers                                                          | A heading on every screen                                                                              | Impeccable audit  |
-| House, after undo                | The selected room was lost                                                                  | The room stays selected                                                                                | Impeccable polish |
+| Screen                           | Before                                                                                      | After                                                                                                               | From              |
+| -------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| Homepage                         | Headline with gradient text over a tilted grid, a “New” pill and four floating figure cards | A headline up to 216 px in one sky, with a real 3D model you can turn standing under it                             | Taste             |
+| Homepage                         | A glowing orange button and mono captions such as “scene 1/4”                               | Two plain actions and a quiet sample link                                                                           | Taste             |
+| Homepage, below the first screen | Repeated feature cards                                                                      | A scroll story where the model follows the text, then a full-width price skyline and live models with real controls | Taste             |
+| Feasibility                      | A ring chart and four coloured counts, boxed rows, and the figures bar repeated below       | Failures first, then conflicts, with measured against required in one line; passing checks folded away              | Impeccable        |
+| Studio                           | Equal weight for about a dozen top-bar controls                                             | Three visible actions, the rest in one labelled menu                                                                | Impeccable        |
+| Studio on a phone                | Tabs cut off at the edge and an orange button covering the content                          | A view picker and a bottom bar with labelled tools                                                                  | Impeccable        |
+| Plan and 3D                      | No main heading for screen readers                                                          | A heading on every screen                                                                                           | Impeccable audit  |
+| House, after undo                | The selected room was lost                                                                  | The room stays selected                                                                                             | Impeccable polish |
 
 The last Impeccable scan reports two notes, both about font choice: Instrument Sans, which the brief asks for, and the existing code font.

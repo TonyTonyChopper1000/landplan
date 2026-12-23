@@ -123,6 +123,7 @@ export function House3D({ layout }: { layout?: Layout | null }) {
   return (
     <div className="relative h-full bg-sunken">
       <Canvas
+        flat
         shadows
         frameloop="demand"
         dpr={[1, 1.75]}
@@ -388,6 +389,7 @@ export function WalkView({ layout }: { layout?: Layout | null }) {
   return (
     <div ref={wrap} tabIndex={-1} className="relative h-full bg-sunken outline-none">
       <Canvas
+        flat
         shadows
         frameloop="demand"
         dpr={[1, 1.75]}

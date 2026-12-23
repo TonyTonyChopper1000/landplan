@@ -65,7 +65,7 @@ export function Plots({ built }: { built: Built }) {
     const dim = new THREE.Color('#5b6068');
     const active = filterActive(filter);
     // Default: natural pads with a thin status-coloured edge. "Status fill" paints the whole pad (sales desk view).
-    const white = new THREE.Color('#f2efe6');
+    const white = new THREE.Color('#f4f9fd');
     const cols: THREE.Color[] = [];
     const edges: THREE.Color[] = [];
     for (const p of plots) {

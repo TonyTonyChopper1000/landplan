@@ -25,7 +25,7 @@ async function shoot(id, extra = {}) {
         const res = await r.fetch();
         await r.fulfill({
           response: res,
-          body: (await res.text()).replace('PALETTES.pine.light', `PALETTES.${id}.light`),
+          body: (await res.text()).replace('PALETTES.sky.light', `PALETTES.${id}.light`),
         });
       });
       await p.addInitScript((seed) => {
@@ -59,8 +59,8 @@ async function shoot(id, extra = {}) {
 }
 if (process.argv[2] === 'vision')
   for (const vision of ['achromatopsia', 'deuteranopia', 'protanopia', 'tritanopia'])
-    await shoot('pine', { vision, only: ['plot', 'warning'] });
-else for (const id of ['pine', 'ink', 'teal']) await shoot(id);
+    await shoot('sky', { vision, only: ['plot', 'warning'] });
+else for (const id of ['sky', 'pine', 'ink', 'teal']) await shoot(id);
 
 const p = await b.newPage();
 await p.goto(BASE);
@@ -104,7 +104,13 @@ const report = await p.evaluate(async () => {
     ['chart-5', 'surface', 3],
     ['chart-axis', 'surface', 4.5],
   ];
-  const sets = { pine: PALETTES.pine.light, ink: PALETTES.ink.light, teal: PALETTES.teal.light, dark };
+  const sets = {
+    sky: PALETTES.sky.light,
+    pine: PALETTES.pine.light,
+    ink: PALETTES.ink.light,
+    teal: PALETTES.teal.light,
+    dark,
+  };
   return pairs.map(([a, c, need]) => ({
     pair: `${a} on ${c}`,
     need,
@@ -115,7 +121,7 @@ writeFileSync(`${OUT}/contrast.json`, JSON.stringify(report, null, 1));
 console.table(report);
 console.log(
   report
-    .filter((r) => ['pine', 'dark'].some((k) => r[k] < r.need))
+    .filter((r) => ['sky', 'dark'].some((k) => r[k] < r.need))
     .map((r) => `BELOW ${r.pair}`)
     .join('\n') || 'All shipped pairs meet their minimum',
 );

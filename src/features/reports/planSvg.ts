@@ -44,7 +44,7 @@ export function planGroup(layout: Layout, numbers = true): string {
       `<line x1="${r.a.x.toFixed(2)}" y1="${(-r.a.y).toFixed(2)}" x2="${r.b.x.toFixed(2)}" y2="${(-r.b.y).toFixed(2)}" stroke="${PRINT.roadEdge}" stroke-width="0.25" stroke-dasharray="3 2"/>`,
     );
   if (layout.splays.length)
-    parts.push(`<path d="${regionToPath(layout.splays)}" fill="#D9611C" fill-opacity="0.35"/>`);
+    parts.push(`<path d="${regionToPath(layout.splays)}" fill="#0b86d3" fill-opacity="0.35"/>`);
   for (const p of layout.plots) {
     const d = regionToPath(p.region);
     parts.push(`<path d="${d}" fill="${BAND(p)}" fill-opacity="0.4" stroke="${INK}" stroke-width="0.18"/>`);

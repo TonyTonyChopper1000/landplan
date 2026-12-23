@@ -536,16 +536,16 @@ export function Light({
     <>
       <hemisphereLight
         args={[
-          theme === 'light' ? '#ffffff' : '#a9bdb6',
-          theme === 'light' ? '#d9d6c8' : '#1a2320',
-          night ? 0.6 : theme === 'light' ? 1.9 : 1.7,
+          theme === 'light' ? '#dcefff' : '#a6c1d6',
+          theme === 'light' ? '#d3e4f0' : '#0c2233',
+          night ? 0.6 : theme === 'light' ? 2.2 : 1.6,
         ]}
       />
       <directionalLight
         key={Math.round(size)}
         ref={ref}
         color={m.sun}
-        intensity={night ? 0 : theme === 'light' ? 2 : 2.4}
+        intensity={night ? 0 : theme === 'light' ? 1.9 : 2}
         position={[
           centre[0] + dir[0] * size * 1.5,
           centre[1] + Math.max(0.05, dir[1]) * size * 1.5,

@@ -15,11 +15,14 @@ export function Model3D({
   label,
   fallback,
   className,
+  bare = false,
 }: {
   scene: ModelScene;
   label: string;
   fallback: ReactNode;
   className?: string;
+  /** No panel behind the model: it stands straight on the page. */
+  bare?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const rig = useRef<RigHandle>(null);
@@ -48,7 +51,7 @@ export function Model3D({
       ref={box}
       role="group"
       aria-label={label}
-      className={cx('relative overflow-hidden rounded-lg bg-sunken', className)}
+      className={cx('relative overflow-hidden', !bare && 'rounded-[28px] bg-sunken', className)}
     >
       {!gl && flat}
       {gl && near && (
@@ -71,7 +74,7 @@ export function Model3D({
               />
             </div>
           </Suspense>
-          <div className="absolute right-3 bottom-3 flex rounded bg-surface p-1">
+          <div className="absolute right-4 bottom-4 flex rounded-full bg-surface p-1">
             <IconButton
               icon="rotate"
               label="Turn the model"

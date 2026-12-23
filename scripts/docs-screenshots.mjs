@@ -145,7 +145,7 @@ const house = async () => {
 const hero = async (theme) => {
   const p = await open(theme);
   await p.addInitScript(() =>
-    sessionStorage.setItem('landplan:hero', JSON.stringify({ plot: 11, stage: '3d', played: true })),
+    sessionStorage.setItem('landplan:hero', JSON.stringify({ plot: 11, stage: 'site', played: true })),
   );
   await p.goto(BASE);
   await p.waitForTimeout(6000);
@@ -155,7 +155,9 @@ const hero = async (theme) => {
     .first()
     .screenshot({
       path: `${OUT}/hero-${theme}.png`,
-      style: 'body *{visibility:hidden!important} canvas{visibility:visible!important}',
+      omitBackground: true,
+      style:
+        'html,body{background:transparent!important} body *{visibility:hidden!important} canvas{visibility:visible!important}',
     });
 };
 const JOBS = { wizard, studio, three, house, light: () => hero('light'), dark: () => hero('dark') };

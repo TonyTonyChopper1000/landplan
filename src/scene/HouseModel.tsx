@@ -88,7 +88,7 @@ function Boxes({
       else if (b.kind === 'car') c.set(b.tone ? mat.glass : mat.car);
       else c.set(mat[b.kind]);
       if (selected && b.room === selected && b.kind === 'floor')
-        c.lerp(new THREE.Color(theme === 'light' ? '#2f9f83' : '#7fd4b8'), 0.55);
+        c.lerp(new THREE.Color(theme === 'light' ? '#58b4ee' : '#8dd4fb'), 0.55);
       m.setColorAt(i, c);
     });
     if (m.instanceColor) m.instanceColor.needsUpdate = true;

@@ -73,14 +73,33 @@ const goTo = (to: string) => {
   };
 };
 
-export function SiteHeader({ action = true }: { action?: boolean }) {
+/** `over` lets the page's own sky show through until the reader scrolls. */
+export function SiteHeader({ action = true, over = false }: { action?: boolean; over?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [top, setTop] = useState(true);
+  useEffect(() => {
+    if (!over) return;
+    const f = () => setTop(window.scrollY < 24);
+    f();
+    window.addEventListener('scroll', f, { passive: true });
+    return () => window.removeEventListener('scroll', f);
+  }, [over]);
   const route = useRoute();
   const here = (to: string) =>
     (route.name === 'docs' && to === '/docs') || (route.name === 'projects' && to === '/projects');
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-ground">
-      <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-2 px-4 md:px-6">
+    <header
+      className={cx(
+        'sticky top-0 z-40 border-b transition-colors duration-200',
+        over && top ? 'border-transparent bg-transparent' : 'border-line bg-ground',
+      )}
+    >
+      <div
+        className={cx(
+          'mx-auto flex h-16 items-center gap-2 px-4',
+          over ? 'max-w-[1560px] md:px-8' : 'max-w-[1320px] md:px-6',
+        )}
+      >
         <Wordmark />
         <nav aria-label="Main" className="ml-6 hidden items-center gap-1 lg:flex">
           {NAV.map((n) => (
@@ -88,7 +107,7 @@ export function SiteHeader({ action = true }: { action?: boolean }) {
               key={n.to}
               {...goTo(n.to)}
               aria-current={here(n.to) ? 'page' : undefined}
-              className="ctl flex h-9 items-center rounded px-3 text-[15px] text-ink hover:bg-sunken aria-[current]:font-semibold aria-[current]:text-action-ink"
+              className="ctl flex h-9 items-center rounded px-3 text-[15px] text-ink hover:bg-surface/50 aria-[current]:font-semibold aria-[current]:text-action-ink"
             >
               {n.label}
             </a>

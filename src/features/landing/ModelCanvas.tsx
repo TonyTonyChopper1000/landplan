@@ -223,6 +223,7 @@ export default function ModelCanvas({
   if (lost) throw new Error('webgl-lost');
   return (
     <Canvas
+      flat
       shadows
       frameloop={active ? 'demand' : 'never'}
       dpr={[1, 1.5]}

@@ -166,6 +166,7 @@ function Massing({ sun }: { sun: { elevation: number; azimuth: number } }) {
   return (
     <div className="absolute inset-0" style={{ background: materials[theme].sky }}>
       <Canvas
+        flat
         shadows
         frameloop="demand"
         dpr={[1, 1.75]}

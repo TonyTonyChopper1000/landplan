@@ -197,8 +197,15 @@ export default function SampleCanvas({
         azimuth: rot + 0.35,
         polar: 0.7,
       };
-    if (stage === 'plan') return { target: [f.x, 0, -f.y], size: span * 1.16, azimuth: rot, polar: 0 };
-    return { target: [f.x, 3.6, -f.y], size: span * 1.34, azimuth: rot + 0.62, polar: 0.98 };
+    if (stage === 'plan')
+      return { target: [f.x, 0, -f.y], size: span * 1.7, tall: span * 1.16, azimuth: rot, polar: 0 };
+    return {
+      target: [f.x, 5.4, -f.y],
+      size: span * 1.72,
+      tall: span * 1.4,
+      azimuth: rot + 0.62,
+      polar: 0.98,
+    };
   }, [layout, site, plan, stage]);
   const house = stage !== 'site';
   const size = house ? 42 : pose.size * 1.25;
@@ -212,6 +219,7 @@ export default function SampleCanvas({
   if (lost) throw new Error('webgl-lost');
   return (
     <Canvas
+      flat
       shadows
       frameloop={active ? 'demand' : 'never'}
       dpr={[1, 1.75]}

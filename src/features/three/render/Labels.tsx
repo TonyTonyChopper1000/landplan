@@ -243,7 +243,7 @@ export function AmenityLabels({ ctx }: { ctx: SceneCtx }) {
           fontSize={gate.size}
           position={[gate.p.x, gate.h, -gate.p.y]}
           rotation={[0, out + Math.PI, 0]}
-          color="#ffd9a0"
+          color="#dff2ff"
           anchorX="center"
           anchorY="middle"
           maxWidth={ctx.gate.width}
@@ -263,7 +263,7 @@ export function AmenityLabels({ ctx }: { ctx: SceneCtx }) {
               ref={(t: unknown) => void (refs.current[i] = t as TroikaText | null)}
               font={FONT_BOLD}
               fontSize={l.size}
-              color={l.kind === 'entry' ? '#ffe3a3' : l.kind === 'water' ? '#d8f1ff' : '#ffffff'}
+              color={l.kind === 'entry' ? '#dff2ff' : l.kind === 'water' ? '#d8f1ff' : '#ffffff'}
               outlineWidth="6%"
               outlineColor="#1a1f25"
               anchorX="center"
