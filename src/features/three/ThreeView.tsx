@@ -1,115 +1,256 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
+import { useReducedMotion } from 'motion/react';
+import { Button, IconButton, Notice, Segmented } from '@/components/ui/controls';
+import { Icon } from '@/components/ui/Icon';
+import { Popover } from '@/components/ui/overlays';
+import { centroid } from '@/engine/geometry';
+import { coverageFor } from '@/engine/massing';
+import type { ProjectType } from '@/features/projects/types';
+import { openHouse } from '@/features/studio/houses';
+import { plotKey } from '@/house/link';
+import { siteIsGeoreferenced } from '@/lib/geo';
+import { Rig, type Pose, type RigHandle } from '@/scene/Rig';
+import { Light } from '@/scene/SiteModel';
 import { useDerived } from '@/state/derived';
 import { useProject } from '@/state/project';
-import { coverageFor } from '@/engine/massing';
-import { Button, Caps, Field } from '@/components/ui/controls';
-import { Icon } from '@/components/ui/Icon';
-import { sunPosition, istDate } from './sun';
-import { Scene } from './Scene';
+import { useHouses } from '@/state/scenarios';
+import { useUi } from '@/state/ui';
 import { useWorkspace } from '@/state/workspace';
-import { siteIsGeoreferenced } from '@/lib/geo';
+import { materials } from '@/theme/tokens';
+import { hasWebGL } from '@/lib/webgl';
+import { clock, dateWords, Daylight } from './Daylight';
+import { MassingScene } from './Scene';
+import { istDate, sunPosition } from './sun';
 
 const RenderView = lazy(() => import('./render/RenderView'));
 const ProjectMap = lazy(() => import('@/features/map/ProjectMap'));
 type Mode = 'massing' | 'render' | 'map';
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'massing', label: 'Massing' },
+  { value: 'render', label: 'Render' },
+  { value: 'map', label: 'Map' },
+];
 
-function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
+export default function ThreeView() {
+  const layout = useDerived((s) => s.layout);
+  const site = useProject((s) => s.params.site);
+  const meta = useWorkspace((s) => s.meta);
+  const houses = useHouses();
+  const [mode, setMode] = useState<Mode>('massing');
+  const [day, setDay] = useState(172);
+  const [minutes, setMinutes] = useState(15 * 60 + 30);
+  const located = siteIsGeoreferenced(site);
+  const place = located ? `${site.anchor.lat.toFixed(3)}°N, ${site.anchor.lon.toFixed(3)}°E` : 'Hyderabad';
+  const lat = located ? site.anchor.lat : 17.385;
+  const lon = located ? site.anchor.lon : 78.4867;
+  const sun = useMemo(() => sunPosition(istDate(day, minutes), lat, lon), [day, minutes, lat, lon]);
+  if (!layout) return null;
+  const type = (site.projectType ?? 'plots') as ProjectType;
+  const wait = <div className="skeleton h-full" role="status" aria-label="Loading" />;
   return (
-    <div className="absolute top-3 right-3 z-10 flex rounded-full border border-line bg-asphalt-2/90 p-0.5 text-[12px] backdrop-blur" role="group" aria-label="3D mode">
-      {(['massing', 'render', 'map'] as const).map((m) => (
-        <button key={m} onClick={() => onChange(m)} aria-pressed={mode === m} className={`rounded-full px-3 py-1 ${mode === m ? 'bg-lane text-asphalt' : 'text-lane-dim hover:text-lane'}`}>
-          {m === 'massing' ? 'Massing' : m === 'render' ? 'Render' : 'Map'}
-        </button>
-      ))}
+    <div className="flex h-full flex-col">
+      <div className="flex min-h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-1.5">
+        <Segmented size="sm" label="3D view" value={mode} options={MODES} onChange={setMode} />
+        {mode === 'massing' && (
+          <Popover
+            label="Date and time"
+            align="start"
+            trigger={
+              <Button variant="ghost" size="sm" title="Change the date and time">
+                <Icon name="sun" />
+                <span className="max-sm:hidden">{dateWords(day)},</span> {clock(minutes)}
+              </Button>
+            }
+          >
+            <Daylight
+              day={day}
+              minutes={minutes}
+              sun={sun}
+              place={place}
+              assumed={!located}
+              onChange={(p) => (p.day && setDay(p.day), p.minutes !== undefined && setMinutes(p.minutes))}
+            />
+          </Popover>
+        )}
+        {mode === 'massing' && !located && (
+          <span className="ml-auto hidden text-[13px] text-muted md:block">
+            Sun shown for Hyderabad. This site has no map location yet.
+          </span>
+        )}
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <Suspense fallback={wait}>
+          {mode === 'massing' ? (
+            <Massing sun={sun} />
+          ) : mode === 'map' ? (
+            <ProjectMap layout={layout} />
+          ) : (
+            <RenderView
+              layout={layout}
+              type={type}
+              name={meta?.name || site.projectName || 'Untitled layout'}
+              details={meta?.details ?? {}}
+              projectId={meta?.id}
+              houses={houses}
+              onOpenHouse={(h) => openHouse(h.id)}
+            />
+          )}
+        </Suspense>
+      </div>
     </div>
   );
 }
 
-const fmtTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
-const fmtDay = (d: number) => istDate(d, 720).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
-
-export default function ThreeView() {
-  const layout = useDerived((s) => s.layout);
-  const built = useProject((s) => s.params.built);
-  const [day, setDay] = useState(172);
-  const [minutes, setMinutes] = useState(15 * 60 + 30);
+function Massing({ sun }: { sun: { elevation: number; azimuth: number } }) {
+  const layout = useDerived((s) => s.layout)!;
+  const theme = useUi((s) => s.theme);
+  const selected = useUi((s) => s.selected);
+  const reduced = !!useReducedMotion();
+  const all = useHouses();
+  const rig = useRef<RigHandle>(null);
   const [fly, setFly] = useState(false);
-  const [mode, setMode] = useState<Mode>('massing');
-  const meta = useWorkspace((s) => s.meta);
-  const projectName = useProject((s) => s.params.site.projectName);
-  // Sun path at the project's own location (Andhra Pradesh projects aren't in Hyderabad).
-  const site = useProject((s) => s.params.site);
-  const geo = siteIsGeoreferenced(site);
-  const lat = geo ? site.anchor.lat : 17.385;
-  const lon = geo ? site.anchor.lon : 78.4867;
-  const sun = useMemo(() => sunPosition(istDate(day, minutes), lat, lon), [day, minutes, lat, lon]);
-  if (!layout) return null;
+  const [lost, setLost] = useState(false);
+  const [top, setTop] = useState(false);
+  const { built, towers } = layout.params;
   const type = layout.params.site.projectType ?? 'plots';
-  const size = Math.max(layout.bounds.x1 - layout.bounds.x0, layout.bounds.y1 - layout.bounds.y0);
-  // Tall towers need the camera further out to fit in view.
-  const reach = type === 'apartments' ? Math.max(size, layout.params.towers.floors * layout.params.towers.floorHeight * 2.2) : size;
-  const cov = coverageFor(layout);
-  if (mode === 'map')
+  const houses = useMemo(() => {
+    const keys = new Set(layout.plots.map(plotKey));
+    return all.filter((h) => h.plan && h.link && !h.review && keys.has(h.link.plotKey));
+  }, [all, layout.plots]);
+  const pose = useMemo<Pose>(() => {
+    const c = centroid(layout.parcel);
+    const span = Math.hypot(layout.bounds.x1 - layout.bounds.x0, layout.bounds.y1 - layout.bounds.y0);
+    const tall = type === 'apartments' ? towers.floors * towers.floorHeight : 0;
+    return {
+      target: [c.x, tall * 0.3, -c.y],
+      size: Math.max(span * 0.78, tall * 2.2),
+      azimuth: top ? 0 : 0.42,
+      polar: top ? 0 : tall ? 1.05 : 0.9,
+    };
+  }, [layout, type, towers, top]);
+  const el = (Math.max(0, sun.elevation) * Math.PI) / 180;
+  const az = (sun.azimuth * Math.PI) / 180;
+  const dir: [number, number, number] =
+    sun.elevation <= 0
+      ? [0, 0, 0]
+      : [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)];
+  const endFly = useCallback(() => setFly(false), []);
+  const pick = useCallback(
+    (no: number) =>
+      useUi.setState((s) => ({ selected: s.selected.length === 1 && s.selected[0] === no ? [] : [no] })),
+    [],
+  );
+  const one = selected.length === 1 ? selected[0] : null;
+  const house = houses.find((h) => h.link!.plotNo === one);
+  if (!hasWebGL() || lost)
     return (
-      <div className="relative h-full">
-        <Suspense fallback={<div className="h-full bg-asphalt" />}>
-          <ProjectMap layout={layout} />
-        </Suspense>
-        <div className="absolute top-3 left-1/2 z-20 -translate-x-1/2 max-md:top-auto max-md:bottom-[140px]">
-          <ModeToggle mode={mode} onChange={setMode} />
-        </div>
+      <div className="p-6">
+        <Notice
+          tone="warn"
+          action={
+            lost ? (
+              <Button variant="outline" onClick={() => setLost(false)}>
+                Try again
+              </Button>
+            ) : undefined
+          }
+        >
+          {lost
+            ? 'The graphics card stopped drawing this view. Your layout is safe.'
+            : 'This browser cannot draw 3D. The Plan tab shows the same layout, and exports still work.'}
+        </Notice>
       </div>
     );
-  if (mode === 'render')
-    return (
-      <div className="relative h-full">
-        <Suspense fallback={<div className="h-full bg-asphalt" />}>
-          <RenderView layout={layout} type={meta?.type ?? type} name={meta?.name || projectName || 'Untitled layout'} details={meta?.details ?? {}} projectId={meta?.id} />
-        </Suspense>
-        <div className="absolute top-3 left-1/2 z-10 -translate-x-1/2 max-md:top-auto max-md:bottom-[140px]">
-          <ModeToggle mode={mode} onChange={setMode} />
-        </div>
-      </div>
-    );
+  const height = (built.floors + 1) * built.floorHeight;
   return (
-    <div className="relative h-full">
-      <ModeToggle mode={mode} onChange={setMode} />
-      <Canvas shadows frameloop={fly ? 'always' : 'demand'} camera={{ position: [reach * 0.75, reach * 0.7, reach * 0.95], fov: 40, near: 1, far: reach * 10 }} dpr={[1, 2]} aria-label="3D massing view">
-        <Scene layout={layout} sun={sun} fly={fly} onFlyEnd={() => setFly(false)} />
+    <div className="absolute inset-0" style={{ background: materials[theme].sky }}>
+      <Canvas
+        shadows
+        frameloop="demand"
+        dpr={[1, 1.75]}
+        camera={{ fov: 28, near: 2, far: 9000 }}
+        gl={{ antialias: true, alpha: true }}
+        onCreated={({ gl }) =>
+          gl.domElement.addEventListener('webglcontextlost', (e) => (e.preventDefault(), setLost(true)))
+        }
+        role="img"
+        aria-label={`3D model of the layout with ${layout.plots.length} plots. Use the camera buttons to turn and zoom.`}
+      >
+        <Light theme={theme} centre={[pose.target[0], 0, pose.target[2]]} size={pose.size * 1.35} sun={dir} />
+        <Rig pose={pose} reduced={reduced} wheel handle={rig} />
+        <MassingScene
+          layout={layout}
+          theme={theme}
+          houses={houses}
+          selected={one}
+          onPick={pick}
+          fly={fly}
+          onFlyEnd={endFly}
+        />
       </Canvas>
-      <div className="absolute top-3 left-3 w-[min(300px,calc(100%-24px))] rounded-[4px] border border-line bg-asphalt-2/90 p-3 backdrop-blur">
-        <Caps>Sun path · {geo ? `${lat.toFixed(3)}°N, ${lon.toFixed(3)}°E` : 'Hyderabad 17.385°N (no location set)'}</Caps>
-        <Field label="Date" hint={fmtDay(day)} value={day} min={1} max={365} step={1} onChange={setDay} />
-        <Field label="Time (IST)" hint={fmtTime(minutes)} value={minutes} min={300} max={1200} step={5} onChange={setMinutes} />
-        <div className="num mt-1 flex justify-between text-[11px] text-lane-dim">
-          <span>elev {sun.elevation.toFixed(1)}°</span>
-          <span>az {sun.azimuth.toFixed(1)}°</span>
-        </div>
-        <div className="mt-2 flex gap-1.5">
-          <Button size="sm" variant={fly ? 'blue' : 'outline'} onClick={() => setFly((f) => !f)}>
-            <Icon name="play" size={12} /> {fly ? 'Stop fly-through' : 'Fly-through'}
-          </Button>
-        </div>
+      <div
+        className="absolute top-3 right-3 flex flex-col rounded border border-line bg-surface p-0.5"
+        role="group"
+        aria-label="Camera"
+      >
+        <IconButton icon="zoomin" label="Zoom in" onClick={() => rig.current?.zoom(1.35)} />
+        <IconButton icon="zoomout" label="Zoom out" onClick={() => rig.current?.zoom(1 / 1.35)} />
+        <IconButton icon="undo" label="Turn left" onClick={() => rig.current?.orbit(-0.4, 0)} />
+        <IconButton icon="redo" label="Turn right" onClick={() => rig.current?.orbit(0.4, 0)} />
+        <IconButton
+          icon="cube"
+          label={top ? 'Look from an angle' : 'Look straight down'}
+          pressed={top}
+          onClick={() => setTop(!top)}
+        />
+        <IconButton
+          icon="fit"
+          label="Reset the camera"
+          onClick={() => (setFly(false), rig.current?.reset())}
+        />
+        <IconButton
+          icon={fly ? 'pause' : 'play'}
+          label={fly ? 'Stop the fly-through' : 'Play a fly-through'}
+          pressed={fly}
+          reason={reduced ? 'Your device asks for less motion' : undefined}
+          onClick={() => setFly(!fly)}
+        />
       </div>
-      <div className="num absolute right-3 bottom-3 rounded-[4px] max-md:bottom-[84px] max-md:left-3 border border-line bg-asphalt-2/90 px-3 py-2 text-[11px] backdrop-blur">
-        {type === 'apartments' ? (
+      <div className="absolute bottom-3 left-3 max-w-[min(420px,calc(100%-24px))] rounded border border-line bg-surface px-3.5 py-2.5 text-[14px]">
+        {house ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span>
+              <strong className="font-semibold">{house.name}</strong>
+              <span className="block text-[13px] text-muted">Your design, shown at full detail</span>
+            </span>
+            <Button variant="outline" size="sm" onClick={() => openHouse(house.id)}>
+              Open house
+            </Button>
+          </div>
+        ) : type === 'apartments' ? (
           <>
-            <div>Towers · {layout.params.towers.floors} floors · {layout.params.towers.floorHeight} m floor to floor · {(layout.params.towers.floors * layout.params.towers.floorHeight).toFixed(0)} m high</div>
-            <div className="text-lane-dim">{layout.params.towers.mix.map((m) => `${m.perFloor} × ${m.name}`).join(' + ')} on every floor</div>
+            {towers.floors} floors, {(towers.floors * towers.floorHeight).toFixed(0)} m tall
+            <span className="block text-[13px] text-muted">
+              Every floor: {towers.mix.map((m) => `${m.perFloor} × ${m.name}`).join(', ')}
+            </span>
           </>
         ) : type === 'farm' ? (
           <>
-            <div>Farm plots · plantation shown, no buildings</div>
-            <div className="text-lane-dim">{layout.plots.length} plots · park blocks as green cover</div>
+            {layout.plots.length} farm plots with planting
+            <span className="block text-[13px] text-muted">No buildings are assumed on farm plots</span>
           </>
         ) : (
           <>
-            <div>
-              {type === 'plots' ? 'Open plots · future homes shown see-through · ' : 'Villas · '}G+{built.floors} · {built.floorHeight} m floors · {((built.floors + 1) * built.floorHeight).toFixed(1)} m high
-            </div>
-            <div className="text-lane-dim">Ground coverage {(cov * 100).toFixed(1)}% (derived from setbacks{built.setbacks ? '' : ' — off'})</div>
-            <div className="text-lane-dim">Irregular plots shown as pads only</div>
+            {type === 'plots' ? 'Possible future homes' : 'Villas'}: ground plus {built.floors},{' '}
+            {height.toFixed(1)} m tall
+            <span className="block text-[13px] text-muted">
+              Simple volumes inside the setbacks, covering {(coverageFor(layout) * 100).toFixed(0)}% of plot
+              area{built.setbacks ? '' : ' (setbacks are off)'}.{' '}
+              {houses.length
+                ? `${houses.length} designed ${houses.length === 1 ? 'house is' : 'houses are'} shown in detail.`
+                : 'Irregular plots stay empty.'}
+            </span>
           </>
         )}
       </div>

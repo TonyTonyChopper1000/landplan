@@ -1,113 +1,249 @@
 import { useMemo, useRef, useState } from 'react';
-import { useScenarios } from '@/state/scenarios';
-import { useProject } from '@/state/project';
-import { computeCached } from '@/state/derived';
-import { bbox } from '@/engine/geometry';
+import { Button, Empty, Segmented, Select } from '@/components/ui/controls';
+import { Icon } from '@/components/ui/Icon';
+import { Page, Section } from '@/components/ui/page';
 import { roadsTotal } from '@/engine/areas';
-import { Button, Caps, Select } from '@/components/ui/controls';
+import { bbox, type Rect } from '@/engine/geometry';
+import { apartmentKpis } from '@/engine/towers';
 import { fmtInt } from '@/lib/format';
-import { t } from '@/i18n';
+import { computeCached } from '@/state/derived';
+import { useProject } from '@/state/project';
+import { useScenarios } from '@/state/scenarios';
 import { StaticPlan } from './StaticPlan';
 
-type K = { label: string; get: (d: ReturnType<typeof computeCached>) => number; fmt: (n: number) => string; better: 'up' | 'down' };
-const KPIS: K[] = [
-  { label: 'Plots', get: (d) => d.layout?.plots.length ?? 0, fmt: (n) => fmtInt(n), better: 'up' },
-  { label: 'Plotted m²', get: (d) => d.layout?.plotted ?? 0, fmt: (n) => fmtInt(n), better: 'up' },
-  { label: 'Saleable %', get: (d) => (d.layout ? (d.layout.plotted / d.layout.gross) * 100 : 0), fmt: (n) => n.toFixed(2), better: 'up' },
-  { label: 'Roads %', get: (d) => (d.layout ? (roadsTotal(d.layout) / d.layout.gross) * 100 : 0), fmt: (n) => n.toFixed(2), better: 'down' },
-  { label: 'Open %', get: (d) => (d.layout ? (d.layout.openArea / d.layout.gross) * 100 : 0), fmt: (n) => n.toFixed(2), better: 'up' },
-  { label: 'Revenue', get: (d) => d.fin?.revenue ?? 0, fmt: (n) => `${(n / 1e7).toFixed(2)} Cr`, better: 'up' },
-  { label: 'Margin %', get: (d) => d.fin?.marginPct ?? 0, fmt: (n) => n.toFixed(1), better: 'up' },
-  { label: 'NPV', get: (d) => d.fin?.npv ?? 0, fmt: (n) => `${(n / 1e7).toFixed(2)} Cr`, better: 'up' },
-  { label: 'Failing checks', get: (d) => d.tally.failing, fmt: (n) => String(n), better: 'down' },
+type D = ReturnType<typeof computeCached>;
+type K = { label: string; get: (d: D) => number; fmt: (n: number) => string; better: 'up' | 'down' };
+const share = (d: D, n: number) => (d.layout ? (n / d.layout.gross) * 100 : 0);
+const pc = (n: number) => `${n.toFixed(1)}%`;
+const cr = (n: number) => `₹${(n / 1e7).toFixed(2)} Cr`;
+const LAND: K[] = [
+  { label: 'Plots', get: (d) => d.layout?.plots.length ?? 0, fmt: fmtInt, better: 'up' },
+  { label: 'Plotted area, m²', get: (d) => d.layout?.plotted ?? 0, fmt: fmtInt, better: 'up' },
+  { label: 'Saleable land', get: (d) => share(d, d.layout?.plotted ?? 0), fmt: pc, better: 'up' },
+];
+const TOWERS: K[] = [
+  {
+    label: 'Flats',
+    get: (d) => (d.layout && apartmentKpis(d.layout)?.units) || 0,
+    fmt: fmtInt,
+    better: 'up',
+  },
+  {
+    label: 'FSI',
+    get: (d) => (d.layout && apartmentKpis(d.layout)?.fsi) || 0,
+    fmt: (n) => n.toFixed(2),
+    better: 'up',
+  },
+];
+const REST: K[] = [
+  { label: 'Roads', get: (d) => share(d, d.layout ? roadsTotal(d.layout) : 0), fmt: pc, better: 'down' },
+  { label: 'Open space', get: (d) => share(d, d.layout?.openArea ?? 0), fmt: pc, better: 'up' },
+  { label: 'Projected revenue', get: (d) => d.fin?.revenue ?? 0, fmt: cr, better: 'up' },
+  { label: 'Margin', get: (d) => d.fin?.marginPct ?? 0, fmt: pc, better: 'up' },
+  { label: 'Net present value', get: (d) => d.fin?.npv ?? 0, fmt: cr, better: 'up' },
+  { label: 'Checks failing', get: (d) => d.tally.failing, fmt: String, better: 'down' },
+  { label: 'Rule conflicts', get: (d) => d.tally.conflict, fmt: String, better: 'down' },
+  { label: 'Not checked', get: (d) => d.tally.notChecked, fmt: String, better: 'down' },
 ];
 
-export function CompareView() {
-  const { scenarios, activeId, compare, setCompare, duplicate } = useScenarios();
-  const live = useProject((s) => s.params);
-  const paramsOf = (id: string) => (id === activeId ? live : scenarios.find((s) => s.id === id)?.params ?? live);
-  const a = computeCached(paramsOf(compare[0]));
-  const b = computeCached(paramsOf(compare[1]));
+function Swipe({ a, b, view, names }: { a: D; b: D; view: Rect; names: [string, string] }) {
   const [split, setSplit] = useState(50);
   const box = useRef<HTMLDivElement>(null);
-  const view = useMemo(() => (a.layout && b.layout ? bbox([...a.layout.parcel, ...b.layout.parcel]) : null), [a.layout, b.layout]);
-  const opts = scenarios.map((s) => ({ value: s.id, label: s.name }));
   const drag = (e: React.PointerEvent) => {
     const r = box.current!.getBoundingClientRect();
     setSplit(Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100)));
   };
   return (
-    <div className="flex h-full flex-col lg:flex-row">
-      <div className="relative min-h-[320px] flex-1">
-        <div className="absolute top-2 right-2 left-2 z-10 flex flex-wrap items-center gap-2">
-          <div className="w-44"><Select label={t('compare.pickA')} value={compare[0]} options={opts} onChange={(v) => setCompare(v, compare[1])} /></div>
-          <span className="caps text-[10px] text-lane-dim">vs</span>
-          <div className="w-44"><Select label={t('compare.pickB')} value={compare[1]} options={opts} onChange={(v) => setCompare(compare[0], v)} /></div>
-          {scenarios.length < 2 && (
-            <Button size="sm" variant="blue" onClick={() => duplicate()}>
-              Duplicate current to compare
-            </Button>
-          )}
-        </div>
-        <div ref={box} className="drafting-grid absolute inset-0 top-12 select-none" onPointerMove={(e) => e.buttons === 1 && drag(e)} onPointerDown={drag}>
-          {a.layout && b.layout && view && (
-            <>
-              <div className="absolute inset-0">
-                <StaticPlan layout={b.layout} view={view} label="Scenario B plan" />
-              </div>
-              <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}>
-                <div className="absolute inset-0 bg-asphalt" />
-                <div className="drafting-grid absolute inset-0">
-                  <StaticPlan layout={a.layout} view={view} label="Scenario A plan" />
-                </div>
-              </div>
-              <div
-                role="slider"
-                aria-label="Swipe divider"
-                aria-valuenow={Math.round(split)}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowLeft') setSplit((s) => Math.max(0, s - 5));
-                  if (e.key === 'ArrowRight') setSplit((s) => Math.min(100, s + 5));
-                }}
-                className="absolute top-0 bottom-0 w-[2px] cursor-ew-resize bg-signal shadow-[var(--glow-signal)]"
-                style={{ left: `${split}%` }}
-              >
-                <span className="absolute top-1/2 left-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-signal bg-asphalt-2 text-[10px] text-signal">⇆</span>
-              </div>
-              <span className="caps absolute bottom-2 left-3 text-[10px] text-lane-dim">A · {scenarios.find((s) => s.id === compare[0])?.name}</span>
-              <span className="caps absolute right-3 bottom-2 text-[10px] text-lane-dim">B · {scenarios.find((s) => s.id === compare[1])?.name}</span>
-            </>
-          )}
-        </div>
+    <div
+      ref={box}
+      className="drawing-ground relative aspect-[4/3] max-h-[62vh] w-full touch-pan-y overflow-hidden rounded-lg border border-line select-none md:aspect-[16/9]"
+      onPointerMove={(e) => e.buttons === 1 && drag(e)}
+      onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), drag(e))}
+    >
+      <div className="absolute inset-0">
+        <StaticPlan layout={b.layout!} view={view} label={`${names[1]} plan`} />
       </div>
-      <aside className="w-full shrink-0 border-t border-line bg-asphalt-2 p-3 lg:w-[400px] lg:border-t-0 lg:border-l">
-        <Caps className="pb-2">KPI deltas (B − A)</Caps>
-        <table className="num w-full text-[11.5px] [&_td]:whitespace-nowrap [&_td]:pl-2">
-          <thead className="text-lane-dim">
-            <tr><th className="text-left font-normal" /><th className="text-right font-normal">A</th><th className="text-right font-normal">B</th><th className="text-right font-normal">Δ</th></tr>
-          </thead>
-          <tbody>
-            {KPIS.map((k) => {
-              const va = k.get(a);
-              const vb = k.get(b);
-              const d = vb - va;
-              const good = Math.abs(d) < 1e-9 ? 'text-lane-dim' : (d > 0) === (k.better === 'up') ? 'text-green-ink' : 'text-brake-ink';
-              return (
-                <tr key={k.label} className="border-t border-line/60">
-                  <td className="py-1">{k.label}</td>
-                  <td className="text-right">{k.fmt(va)}</td>
-                  <td className="text-right">{k.fmt(vb)}</td>
-                  <td className={`text-right ${good}`}>{d > 0 ? '+' : ''}{k.fmt(d)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <p className="mt-3 text-[11px] text-lane-dim">Drag the orange divider (or use ←/→) to swipe between the two plans.</p>
-      </aside>
+      <div className="drawing-ground absolute inset-0" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}>
+        <StaticPlan layout={a.layout!} view={view} label={`${names[0]} plan`} />
+      </div>
+      <div
+        role="slider"
+        aria-label={`Divider: ${names[0]} on the left, ${names[1]} on the right`}
+        aria-valuenow={Math.round(split)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          const d = e.key === 'ArrowLeft' ? -5 : e.key === 'ArrowRight' ? 5 : 0;
+          if (!d) return;
+          e.preventDefault();
+          setSplit((s) => Math.min(100, Math.max(0, s + d)));
+        }}
+        className="absolute inset-y-0 w-0.5 -translate-x-1/2 cursor-ew-resize bg-ink"
+        style={{ left: `${split}%` }}
+      >
+        <span className="absolute top-1/2 left-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-ink text-ground">
+          <Icon name="chevron" size={16} className="-mr-1 rotate-180" />
+          <Icon name="chevron" size={16} className="-ml-1" />
+        </span>
+      </div>
+      <span className="absolute bottom-3 left-3 max-w-[40%] truncate rounded bg-label px-2.5 py-1 text-[14px] font-medium">
+        {names[0]}
+      </span>
+      <span className="absolute right-3 bottom-3 max-w-[40%] truncate rounded bg-label px-2.5 py-1 text-[14px] font-medium">
+        {names[1]}
+      </span>
     </div>
+  );
+}
+
+export function CompareView() {
+  const { scenarios, activeId, compare, setCompare, duplicate } = useScenarios();
+  const live = useProject((s) => s.params);
+  const [mode, setMode] = useState<'swipe' | 'side'>('swipe');
+  const paramsOf = (id: string) =>
+    id === activeId ? live : (scenarios.find((s) => s.id === id)?.params ?? live);
+  const a = computeCached(paramsOf(compare[0]));
+  const b = computeCached(paramsOf(compare[1]));
+  const view = useMemo(
+    () => (a.layout && b.layout ? bbox([...a.layout.parcel, ...b.layout.parcel]) : null),
+    [a.layout, b.layout],
+  );
+  if (scenarios.length < 2)
+    return (
+      <Page title="Compare">
+        <Empty
+          icon="compare"
+          title="There is one scenario so far"
+          action={
+            <Button variant="primary" onClick={() => duplicate()}>
+              Create comparison
+            </Button>
+          }
+        >
+          This makes a copy of {scenarios[0]?.name ?? 'the current scenario'}. Change the copy, then come back
+          to see both plans and their figures together. The original stays as it is.
+        </Empty>
+      </Page>
+    );
+  const nameOf = (id: string) => scenarios.find((s) => s.id === id)?.name ?? '';
+  const names: [string, string] = [nameOf(compare[0]), nameOf(compare[1])];
+  const opts = scenarios.map((s) => ({ value: s.id, label: s.name }));
+  const apt = [a, b].some((d) => d.layout?.params.site.projectType === 'apartments');
+  const rows = [...(apt ? TOWERS : LAND), ...REST];
+  const same = rows.every((k) => Math.abs(k.get(a) - k.get(b)) < 1e-9);
+  return (
+    <Page
+      wide
+      title="Compare"
+      actions={
+        <Button variant="outline" onClick={() => duplicate()}>
+          <Icon name="plus" /> New copy of this scenario
+        </Button>
+      }
+    >
+      <div>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <Select
+            label="First scenario"
+            className="w-52 max-sm:w-full"
+            value={compare[0]}
+            options={opts}
+            onChange={(v) => setCompare(v, compare[1])}
+          />
+          <span className="text-[14px] text-muted">with</span>
+          <Select
+            label="Second scenario"
+            className="w-52 max-sm:w-full"
+            value={compare[1]}
+            options={opts}
+            onChange={(v) => setCompare(compare[0], v)}
+          />
+          <Segmented
+            size="sm"
+            className="ml-auto max-md:hidden"
+            label="How to compare"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'swipe', label: 'Swipe' },
+              { value: 'side', label: 'Side by side' },
+            ]}
+          />
+        </div>
+        {a.layout && b.layout && view ? (
+          mode === 'swipe' ? (
+            <Swipe a={a} b={b} view={view} names={names} />
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {[a, b].map((d, i) => (
+                <figure key={i}>
+                  <div className="drawing-ground aspect-[4/3] overflow-hidden rounded-lg border border-line">
+                    <StaticPlan layout={d.layout!} view={view} label={`${names[i]} plan`} />
+                  </div>
+                  <figcaption className="mt-2 text-[14px] font-medium">{names[i]}</figcaption>
+                </figure>
+              ))}
+            </div>
+          )
+        ) : (
+          <Empty icon="alert" title="One of these scenarios has no layout">
+            Open it on the plan and correct its site first.
+          </Empty>
+        )}
+      </div>
+      <Section
+        title="Figures"
+        note={
+          same
+            ? 'Both scenarios give the same figures. Change one of them on the plan to see a difference.'
+            : undefined
+        }
+      >
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Figures for both scenarios">
+          <table className="num w-full min-w-[460px] text-[15px]">
+            <thead>
+              <tr className="border-b border-line-strong text-[14px]">
+                <th scope="col" className="py-2 text-left font-medium text-muted">
+                  Figure
+                </th>
+                <th scope="col" className="py-2 pl-4 text-right font-medium">
+                  {names[0]}
+                </th>
+                <th scope="col" className="py-2 pl-4 text-right font-medium">
+                  {names[1]}
+                </th>
+                <th scope="col" className="py-2 pl-4 text-right font-medium text-muted">
+                  Difference
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((k) => {
+                const d = k.get(b) - k.get(a);
+                const none = Math.abs(d) < 1e-9;
+                const good = d > 0 === (k.better === 'up');
+                return (
+                  <tr key={k.label} className="border-b border-line">
+                    <th scope="row" className="py-2 text-left font-normal">
+                      {k.label}
+                    </th>
+                    <td className="py-2 pl-4 text-right">{k.fmt(k.get(a))}</td>
+                    <td className="py-2 pl-4 text-right">{k.fmt(k.get(b))}</td>
+                    <td
+                      className={`py-2 pl-4 text-right ${none ? 'text-muted' : good ? 'text-pass-ink' : 'text-fail-ink'}`}
+                    >
+                      {none
+                        ? 'Same'
+                        : `${d > 0 ? '+' : '−'}${k.fmt(Math.abs(d))}, ${good ? 'better' : 'worse'}`}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+    </Page>
   );
 }

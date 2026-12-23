@@ -6,6 +6,38 @@ adapted for Vercel).
 
 > Every screen, export and report carries the notice **"Yield study only — not a submission drawing."**
 
+
+## House planner
+
+Open it from **Design a house** on the homepage, from **One house** in a new project, or from **Design house on this plot** in the plan.
+Regular residential and villa plots are supported; other plots give the reason.
+
+- Brief: site, setbacks, floors (G to G+2), bedrooms, bathrooms, parking and optional rooms. Impossible briefs name the limit and a change that works.
+- Up to three plans, ranked and compared at one scale. The same inputs always give the same plans.
+- Edit by dragging or typing. Lock rooms, rearrange the rest, undo each step.
+- 3D cutaway, floors apart, from above, in the site, and a walkthrough.
+- PDF, SVG and DXF drawings with scale, revision, floor names and areas. Every sheet says it is a concept study.
+- If the site changes and the plot no longer exists, the house is kept and marked for review. It is never moved to another plot by number.
+- Interiors are private. Buyer links include a house only after you switch it on.
+
+Code: `src/house` (engine), `src/features/house` (screens).
+
+## Vastu
+
+Custom, not law. Reported under **Feasibility → Vastu** and never counted with the rule checks.
+
+- Parks start at the north-east. The south-west ninth of the site, and strips below the smallest legal park, are used last.
+- Utilities take the park end furthest from the north-east. A clubhouse goes north-west or west.
+- Also reported: the land's own north-east corner, lakes in the south-west, the centre point, plots with a cut north-east, and plots facing a road end from the south or west (veedhi potu).
+- Houses prefer a south-east kitchen, north-east puja, south-west main bedroom, and no bathroom or stairs in the north-east.
+- On for new projects. Older projects keep their layout until **Place parks by Vastu** is chosen, which can be undone.
+
+The pages cited were read through search results and not opened in full. Consultants differ on some points.
+
+## Where the HMDA and DTCP rules come from
+
+The app lists every source under **Regulations → Where the rules come from** and at `/docs/sources`. The data is in `src/rules/regulations.ts` and `src/rules/packs/andhra.ts`, with the kind of source and the date each was last looked at.
+
 ---
 
 ## 1. Layout engine

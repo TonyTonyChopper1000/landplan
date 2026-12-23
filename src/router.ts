@@ -1,13 +1,22 @@
 import { useSyncExternalStore } from 'react';
 
 /** Tiny history router: '/', '/projects', '/projects/new', '/projects/:id'. The hash stays free for share links. */
-export type Route = { name: 'landing' } | { name: 'projects' } | { name: 'new' } | { name: 'workspace'; id: string } | { name: 'scratch' } | { name: 'docs'; section?: string } | { name: 'view'; id: string };
+export type Route =
+  | { name: 'landing' }
+  | { name: 'projects' }
+  | { name: 'new' }
+  | { name: 'workspace'; id: string; house?: string }
+  | { name: 'scratch'; house?: string }
+  | { name: 'docs'; section?: string }
+  | { name: 'view'; id: string };
 
 export function parse(path: string): Route {
   const p = path.replace(/\/+$/, '') || '/';
   if (p === '/') return { name: 'landing' };
   if (p === '/projects') return { name: 'projects' };
   if (p === '/projects/new') return { name: 'new' };
+  const h = /^\/(?:studio|projects\/([\w-]+))\/house\/([\w-]+)$/.exec(p);
+  if (h) return h[1] ? { name: 'workspace', id: h[1], house: h[2] } : { name: 'scratch', house: h[2] };
   if (p === '/studio') return { name: 'scratch' };
   if (p === '/docs') return { name: 'docs' };
   const d = /^\/docs\/([\w-]+)$/.exec(p);
@@ -20,7 +29,8 @@ export function parse(path: string): Route {
 }
 
 const listeners = new Set<() => void>();
-window.addEventListener('popstate', () => listeners.forEach((l) => l()));
+// Report code is also run outside a browser, by the tests and the API.
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => listeners.forEach((l) => l()));
 
 export function navigate(to: string, opts: { replace?: boolean; keepHash?: boolean } = {}): void {
   const url = to + (opts.keepHash ? window.location.hash : '');

@@ -11,7 +11,9 @@ import { profileOf } from '@/rules/profiles';
 export type StampInfo = { name: string; lpNumber?: string; authority?: string; attribution: string };
 
 export function stampLine(s: StampInfo): string {
-  return s.lpNumber ? `${profileOf(s.authority ?? 'HMDA').lpPrefix} ${s.lpNumber}` : 'Yield study only — not a submission drawing';
+  return s.lpNumber
+    ? `${profileOf(s.authority ?? 'HMDA').lpPrefix} ${s.lpNumber}`
+    : 'Yield study only — not a submission drawing';
 }
 
 const frames = (n: number) =>
@@ -35,11 +37,11 @@ function drawStamp(g: CanvasRenderingContext2D, w: number, h: number, s: StampIn
   g.fillStyle = grad;
   g.fillRect(0, h - band * 2, w, band * 2);
   g.fillStyle = '#ffffff';
-  g.font = `600 ${15 * k}px ui-serif, Georgia, serif`;
+  g.font = `600 ${15 * k}px 'Manrope', system-ui, sans-serif`;
   g.textBaseline = 'bottom';
   g.fillText(`${s.name}  ·  ${stampLine(s)}`, pad, h - pad);
   if (s.attribution) {
-    g.font = `500 ${11 * k}px system-ui, sans-serif`;
+    g.font = `500 ${11 * k}px 'Instrument Sans', system-ui, sans-serif`;
     g.textAlign = 'right';
     g.fillStyle = 'rgba(255,255,255,0.9)';
     g.fillText(s.attribution, w - pad, h - pad);
@@ -47,7 +49,10 @@ function drawStamp(g: CanvasRenderingContext2D, w: number, h: number, s: StampIn
   g.restore();
 }
 
-export async function captureStill(scale: 1 | 2 | '4k', stamp: StampInfo): Promise<{ url: string; blob: Blob; name: string }> {
+export async function captureStill(
+  scale: 1 | 2 | '4k',
+  stamp: StampInfo,
+): Promise<{ url: string; blob: Blob; name: string }> {
   const gl = registry.gl;
   if (!gl) throw new Error('Renderer not ready');
   const canvas = gl.domElement;
@@ -65,14 +70,20 @@ export async function captureStill(scale: 1 | 2 | '4k', stamp: StampInfo): Promi
   drawStamp(g, out.width, out.height, stamp);
   registry.setDpr?.(prev);
   registry.invalidate();
-  const blob = await new Promise<Blob>((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error('Export failed'))), 'image/png'));
+  const blob = await new Promise<Blob>((res, rej) =>
+    out.toBlob((b) => (b ? res(b) : rej(new Error('Export failed'))), 'image/png'),
+  );
   const name = `${slug(stamp.name)}-${scale === '4k' ? '4k' : `${scale}x`}-${Date.now().toString(36)}.png`;
   const url = URL.createObjectURL(blob);
   useRender.setState((s) => ({ gallery: [{ url, name }, ...s.gallery].slice(0, 24) }));
   return { url, blob, name };
 }
 
-export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'landplan';
+export const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'landplan';
 
 export function download(url: string, name: string) {
   const a = document.createElement('a');
@@ -84,9 +95,13 @@ export function download(url: string, name: string) {
 }
 
 /** Plays Arrival + Aerial at 1080p and records a WebM with the stamp burnt in. */
-export async function recordFilm(stamp: StampInfo, onTick?: (s: number) => void): Promise<{ url: string; name: string } | null> {
+export async function recordFilm(
+  stamp: StampInfo,
+  onTick?: (s: number) => void,
+): Promise<{ url: string; name: string } | null> {
   const gl = registry.gl;
-  if (!gl || typeof MediaRecorder === 'undefined') throw new Error('Recording is not supported in this browser');
+  if (!gl || typeof MediaRecorder === 'undefined')
+    throw new Error('Recording is not supported in this browser');
   const canvas = gl.domElement;
   const prev = gl.getPixelRatio();
   registry.setDpr?.(Math.max(1, 1080 / canvas.clientHeight));
@@ -96,7 +111,10 @@ export async function recordFilm(stamp: StampInfo, onTick?: (s: number) => void)
   out.height = 1080;
   const g = out.getContext('2d')!;
   const stream = out.captureStream(30);
-  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m)) ?? 'video/webm';
+  const mime =
+    ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) =>
+      MediaRecorder.isTypeSupported(m),
+    ) ?? 'video/webm';
   const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 12_000_000 });
   const chunks: Blob[] = [];
   rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
@@ -152,18 +170,24 @@ export async function brochure(built: Built, stamp: StampInfo, subtitle: string)
   const ar = img.width / img.height;
   const ih = Math.min(150, (W - 20) / ar);
   doc.addImage(img, 'PNG', 10, 10, ih * ar, ih);
-  doc.setFont('times', 'bold');
+  doc.setFont('helvetica', 'bold');
   doc.setFontSize(22);
   doc.text(stamp.name, 10, 10 + ih + 12);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
-  doc.text(subtitle, 10, 10 + ih + 19);
+  doc.text(subtitle.replace(/₹\s?/g, 'Rs '), 10, 10 + ih + 19);
   const plots = built.ctx.layout.plots;
   const params = built.ctx.layout.params;
   const avail = plots.filter((p) => statusOf(p, params.inventory) === 'Available');
   const prices = avail.map((p) => plotPrice(p, params));
-  const facts = [`${plots.length} plots`, `${avail.length} available`, prices.length ? `${money(Math.min(...prices))} – ${money(Math.max(...prices))}` : ''].filter(Boolean).join('   ·   ');
-  doc.text(facts, 10, 10 + ih + 25);
+  const facts = [
+    `${plots.length} plots`,
+    `${avail.length} available`,
+    prices.length ? `${money(Math.min(...prices))} – ${money(Math.max(...prices))}` : '',
+  ]
+    .filter(Boolean)
+    .join('   ·   ');
+  doc.text(facts.replace(/₹\s?/g, 'Rs '), 10, 10 + ih + 25);
   doc.setFontSize(8);
   doc.setTextColor(110);
   doc.text(stampLine(stamp) + (stamp.attribution ? `   ·   ${stamp.attribution}` : ''), 10, H - 6);
@@ -174,9 +198,9 @@ export async function brochure(built: Built, stamp: StampInfo, subtitle: string)
   const header = () => {
     doc.addPage();
     doc.setTextColor(20);
-    doc.setFont('times', 'bold');
+    doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
-    doc.text(`${stamp.name} — plot schedule`, 10, 14);
+    doc.text(`${stamp.name} plot schedule`, 10, 14);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     cols.forEach((c, i) => doc.text(c, xs[i], 24));
@@ -186,7 +210,16 @@ export async function brochure(built: Built, stamp: StampInfo, subtitle: string)
   header();
   for (const p of plots) {
     if (y > H - 12) header();
-    const row = [String(p.no), String(Math.round(p.area / SQYD)), String(Math.round(p.area)), `${p.width.toFixed(1)} × ${p.depth.toFixed(1)} m`, p.facing, p.corner ? 'Yes' : '', statusOf(p, params.inventory), money(plotPrice(p, params))];
+    const row = [
+      String(p.no),
+      String(Math.round(p.area / SQYD)),
+      String(Math.round(p.area)),
+      `${p.width.toFixed(1)} × ${p.depth.toFixed(1)} m`,
+      p.facing,
+      p.corner ? 'Yes' : '',
+      statusOf(p, params.inventory),
+      money(plotPrice(p, params)).replace(/₹\s?/g, 'Rs '),
+    ];
     row.forEach((c, i) => doc.text(c, xs[i], y));
     y += 5;
   }
