@@ -1,6 +1,6 @@
 # LandPlan Studio
 
-Automated plotted-layout and feasibility studio for residential plotted developments in Telangana
+Layout, feasibility and house-planning studio for residential developments in Telangana
 (HMDA, DTCP and municipalities under GO Ms 105). Describe a parcel and planning parameters; the app
 generates roads, blocks, plots, open space, utilities and social infrastructure, checks the layout
 against cited regulations, and produces the plot schedule, area statement and financials.
@@ -9,6 +9,7 @@ against cited regulations, and produces the plot schedule, area statement and fi
 > current text before relying on it.
 
 - **Feature guide:** [docs/FEATURES.md](docs/FEATURES.md)
+- **Design:** [DESIGN.md](DESIGN.md), [PRODUCT.md](PRODUCT.md)
 - **API reference:** [docs/API.md](docs/API.md) (live Swagger UI at `/v1/docs` once deployed)
 - **Design decisions and assumptions:** [DECISIONS.md](DECISIONS.md)
 - **Original build prompts:** [docs/PROMPT_UI.md](docs/PROMPT_UI.md), [docs/PROMPT_BACKEND.md](docs/PROMPT_BACKEND.md)
@@ -30,7 +31,9 @@ npm run dev
 ```
 
 Open http://localhost:5173 for the landing page, `/projects` for your projects, `/projects/new` to create
-one, or `/studio` for a scratch studio. The Vite dev server proxies `/v1/*` to the API on port 8787. The app also
+one, or `/studio` for a scratch studio.
+To try the house planner, open `/projects/new?type=house`: it starts with a 30 × 40 ft site on an east road.
+ The Vite dev server proxies `/v1/*` to the API on port 8787. The app also
 works without the API: everything except server-side optimization of large sites runs in the browser.
 
 ## Scripts
@@ -39,8 +42,12 @@ works without the API: everything except server-side optimization of large sites
 | --- | --- |
 | `npm run dev` | Vite dev server for the web app |
 | `npm run dev:api` | Local API server on :8787 (`/v1/docs` for Swagger UI) |
-| `npm test` | Vitest: engine parity, rules, site intake, packing, property tests, search, API (52 tests) |
-| `npm run e2e` | Playwright acceptance run against `vite preview` (start `npx vite preview --port 4173` first) |
+| `npm test` | Vitest: engine parity, rules, site intake, packing, property tests, search, API, houses, Vastu |
+| `npm run e2e` | Browser checks of the Studio and its downloads, against `npx vite preview --port 4173` |
+| `npm run e2e:projects` | Browser checks of the homepage, the wizard for every type and the projects list |
+| `npm run e2e:house` | Browser checks of the house planner, on its own and from a villa plot |
+| `npm run e2e:responsive` | Main screens at eight sizes, reduced motion and no 3D |
+| `npm run theme` | Writes `src/styles/theme.css` from the colour source |
 | `npm run screenshots` | Screenshots of every tab at 1440 px and 390 px |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript project build (app, server, tooling) |
@@ -89,7 +96,10 @@ Notes: the function's `maxDuration` is 60 s. Large optimizations should use
 src/
   engine/     pure TypeScript layout engine (browser worker + server): geometry, v1 port, rule-aware
               stages, site intake, DP packing, checks, finance, v2 search, LayoutResult contract
-  rules/      regulation seed data (30 rules) and authority profiles
+  house/      house planner engine: brief, generator, editing, drawings, links to plots
+  theme/      the one source of colours, 3D materials and motion
+  scene/      shared 3D models of a site and a house
+  rules/      regulation data, authority profiles and Vastu preferences
   schemas/    zod schemas for API inputs/outputs (exported to OpenAPI)
   server/     framework-free API handler, Node/Vercel adapters, storage (memory/Postgres), jobs, exports
   state/      Zustand stores (project + undo, scenarios, UI, derived, optimizer, persistence)

@@ -68,12 +68,16 @@ export function scoreLayout(layout: Layout, w: Weights): number {
   const on = p.plots.sizes.filter((s) => s.on && s.weight > 0);
   const tw = on.reduce((s, x) => s + x.weight, 0) || 1;
   const n = layout.plots.length || 1;
-  const dev = on.reduce((s, x) => s + Math.abs(layout.plots.filter((pl) => pl.sizeSqYd === x.sqyd).length / n - x.weight / tw), 0);
+  const dev = on.reduce(
+    (s, x) => s + Math.abs(layout.plots.filter((pl) => pl.sizeSqYd === x.sqyd).length / n - x.weight / tw),
+    0,
+  );
   const openValue = layout.openArea * rate * 0.01;
   return value - roadCost - w.alpha * irregular * rate - w.beta * dev * value - w.gamma * openValue;
 }
 
-const signatureOf = (l: Layout) => new Set(l.plots.map((p) => `${Math.round(p.centroid.x)},${Math.round(p.centroid.y)}`));
+const signatureOf = (l: Layout) =>
+  new Set(l.plots.map((p) => `${Math.round(p.centroid.x)},${Math.round(p.centroid.y)}`));
 function difference(a: Set<string>, b: Set<string>): number {
   let inter = 0;
   for (const k of a) if (b.has(k)) inter++;
@@ -88,7 +92,12 @@ export async function search(params: Params, opts: SearchOptions = {}): Promise<
   const budget = opts.budgetMs ?? 8000;
   const cap = opts.maxCandidates ?? 1500;
   const t0 = Date.now();
-  const placements: Params['open']['placement'][] = params.mode === 'rules' ? ['central', 'distributed', ...(params.constraints.length ? (['buffer'] as const) : [])] : ['central'];
+  const placements: Params['open']['placement'][] =
+    params.open.placement === 'vastu'
+      ? ['vastu']
+      : params.mode === 'rules'
+        ? ['central', 'distributed', ...(params.constraints.length ? (['buffer'] as const) : [])]
+        : ['central'];
   const preps = new Map<string, { prep: Prepared; params: Params }>();
   const prepFor = (pl: Params['open']['placement']) => {
     let v = preps.get(pl);
@@ -124,19 +133,36 @@ export async function search(params: Params, opts: SearchOptions = {}): Promise<
     const checks = runChecks(layout);
     const { rejected, warnings } = classify(checks);
     const score = scoreLayout(layout, w);
-    const e: Evaluated = { grid: { ...grid, blFactor }, placement: pl, score, plotted: layout.plotted, plots: layout.plots.length, marginPct: finance(layout).marginPct, warnings, rejected, signature: signatureOf(layout) };
+    const e: Evaluated = {
+      grid: { ...grid, blFactor },
+      placement: pl,
+      score,
+      plotted: layout.plotted,
+      plots: layout.plots.length,
+      marginPct: finance(layout).marginPct,
+      warnings,
+      rejected,
+      signature: signatureOf(layout),
+    };
     all.push(e);
     if (opts.onProgress && evaluated % 10 === 0) {
       const best = Math.max(...all.filter((a) => !a.rejected.length).map((a) => a.score), -Infinity);
       const rate = (Date.now() - t0) / evaluated;
-      opts.onProgress({ evaluated, bestScore: best, etaMs: Math.max(0, Math.min(budget - (Date.now() - t0), (cap - evaluated) * rate)) });
+      opts.onProgress({
+        evaluated,
+        bestScore: best,
+        etaMs: Math.max(0, Math.min(budget - (Date.now() - t0), (cap - evaluated) * rate)),
+      });
     }
     return rejected.length ? -score + Math.abs(score) + 1e12 : -score;
   };
 
   // Nelder–Mead in 4-D
   const nelderMead = async (x0: number[], pl: Params['open']['placement'], scale: number[]) => {
-    let simplex = [x0, ...x0.map((_, i) => x0.map((v, j) => (i === j ? v + scale[j] : v)))].map((x) => ({ x, f: evaluate(x, pl) }));
+    let simplex = [x0, ...x0.map((_, i) => x0.map((v, j) => (i === j ? v + scale[j] : v)))].map((x) => ({
+      x,
+      f: evaluate(x, pl),
+    }));
     for (let it = 0; it < 40 && !stop(); it++) {
       simplex.sort((a, b) => a.f - b.f);
       const n = x0.length;
@@ -154,7 +180,12 @@ export async function search(params: Params, opts: SearchOptions = {}): Promise<
         const k = { x: at(0.5), f: 0 };
         k.f = evaluate(k.x, pl);
         if (k.f < worst.f) simplex[n] = k;
-        else simplex = simplex.map((p, i) => (i === 0 ? p : { x: p.x.map((v, j) => simplex[0].x[j] + 0.5 * (v - simplex[0].x[j])), f: 0 })).map((p, i) => (i === 0 ? p : { ...p, f: evaluate(p.x, pl) }));
+        else
+          simplex = simplex
+            .map((p, i) =>
+              i === 0 ? p : { x: p.x.map((v, j) => simplex[0].x[j] + 0.5 * (v - simplex[0].x[j])), f: 0 },
+            )
+            .map((p, i) => (i === 0 ? p : { ...p, f: evaluate(p.x, pl) }));
       }
       if (evaluated % 20 === 0) await new Promise((res) => setTimeout(res, 0));
       const spread = Math.abs(simplex[n].f - simplex[0].f);
@@ -179,7 +210,8 @@ export async function search(params: Params, opts: SearchOptions = {}): Promise<
     const seeds: number[][] = [];
     for (const c of coarse) {
       if (seeds.length >= Math.ceil(starts / 2)) break;
-      if (seeds.every((s0) => Math.abs(s0[0] - c.x[0]) >= 10 || Math.abs(s0[3] - c.x[3]) > 0.01)) seeds.push(c.x);
+      if (seeds.every((s0) => Math.abs(s0[0] - c.x[0]) >= 10 || Math.abs(s0[3] - c.x[3]) > 0.01))
+        seeds.push(c.x);
     }
     while (seeds.length < starts) seeds.push([rand() * 90, rand(), rand(), 0.75 + rand() * 0.5]);
     for (const s of seeds) {
@@ -197,7 +229,17 @@ export async function search(params: Params, opts: SearchOptions = {}): Promise<
   }
   // Pareto on (plotted ↑, margin ↑, warnings ↓)
   const pool = valid.length ? valid : all;
-  const pareto = pool.filter((a) => !pool.some((b) => b !== a && b.plotted >= a.plotted && b.marginPct >= a.marginPct && b.warnings <= a.warnings && (b.plotted > a.plotted || b.marginPct > a.marginPct || b.warnings < a.warnings)));
+  const pareto = pool.filter(
+    (a) =>
+      !pool.some(
+        (b) =>
+          b !== a &&
+          b.plotted >= a.plotted &&
+          b.marginPct >= a.marginPct &&
+          b.warnings <= a.warnings &&
+          (b.plotted > a.plotted || b.marginPct > a.marginPct || b.warnings < a.warnings),
+      ),
+  );
   const strip = ({ signature: _s, ...rest }: Evaluated) => {
     void _s;
     return rest;
@@ -210,7 +252,10 @@ export async function search(params: Params, opts: SearchOptions = {}): Promise<
     // Layouts are deterministic, so only the picked ones are regenerated (keeps memory flat).
     top: picked.map((e) => {
       const { prep, params: pp } = prepFor(e.placement);
-      const out = { ...pp, grid: { theta: e.grid.theta, blockLenFactor: e.grid.blFactor, offX: e.grid.offX, offY: e.grid.offY } };
+      const out = {
+        ...pp,
+        grid: { theta: e.grid.theta, blockLenFactor: e.grid.blFactor, offX: e.grid.offX, offY: e.grid.offY },
+      };
       return { params: out, layout: generate(pp, e.grid, prep), evaluation: strip(e) };
     }),
     pareto: pareto.slice(0, 60).map(strip),

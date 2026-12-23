@@ -1,27 +1,43 @@
 import { memo } from 'react';
-import { useReducedMotion } from 'motion/react';
 import { regionToPath, polyToPath, rotate, type Poly, type Pt, type Region } from '@/engine/geometry';
 import type { Constraint, Layout, Plot } from '@/engine/types';
 import { apartmentKpis } from '@/engine/towers';
+import { toWorld } from '@/house/geom';
+import type { HouseRecord } from '@/house/types';
 import { bandColor, OPEN_FILL, OPEN_LABEL } from './style';
 
-export function Defs() {
-  const reduce = useReducedMotion();
+/** `s` is pixels per metre; hatching keeps the same weight on screen at every zoom. */
+export function Defs({ s = 2 }: { s?: number }) {
   return (
     <defs>
-      <pattern id="hatch-mort" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <line x1="0" y1="0" x2="0" y2="6" stroke="var(--signal)" strokeWidth="1.4" strokeOpacity="0.75" />
-        {!reduce && <animateTransform attributeName="patternTransform" type="translate" from="0 0" to="6 0" dur="1.6s" repeatCount="indefinite" additive="sum" />}
+      <pattern
+        id="hatch-mort"
+        width="6"
+        height="6"
+        patternUnits="userSpaceOnUse"
+        patternTransform={`rotate(45) scale(${1.2 / s})`}
+      >
+        <line x1="0" y1="0" x2="0" y2="6" stroke="var(--mortgage)" strokeOpacity="0.8" strokeWidth="1" />
       </pattern>
-      <pattern id="hatch-buffer" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)">
-        <rect width="7" height="7" fill="var(--conflict)" fillOpacity="0.06" />
-        <line x1="0" y1="0" x2="0" y2="7" stroke="var(--conflict)" strokeWidth="1" strokeOpacity="0.45" />
+      <pattern
+        id="hatch-buffer"
+        width="7"
+        height="7"
+        patternUnits="userSpaceOnUse"
+        patternTransform={`rotate(-35) scale(${1.2 / s})`}
+      >
+        <line x1="0" y1="0" x2="0" y2="7" stroke="var(--buffer)" strokeWidth="1.1" />
       </pattern>
-      <filter id="soft-glow" x="-20%" y="-20%" width="140%" height="140%">
-        <feGaussianBlur stdDeviation="6" />
-      </filter>
-      <marker id="dim-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-        <path d="M0 2 10 5 0 8z" fill="var(--signal)" />
+      <marker
+        id="dim-arrow"
+        viewBox="0 0 10 10"
+        refX="5"
+        refY="5"
+        markerWidth="7"
+        markerHeight="7"
+        orient="auto-start-reverse"
+      >
+        <path d="M0 2 10 5 0 8z" fill="var(--action)" />
       </marker>
     </defs>
   );
@@ -40,34 +56,77 @@ const shrink = (ring: Poly, c: Pt, by: number): Poly => {
 export const ParcelLayer = memo(function ParcelLayer({ layout }: { layout: Layout }) {
   return (
     <g>
-      <path d={polyToPath(layout.parcel)} fill="var(--road)" stroke="var(--blueprint)" strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
+      <path
+        d={polyToPath(layout.parcel)}
+        fill="var(--road)"
+        stroke="var(--ink)"
+        strokeWidth={2}
+        vectorEffect="non-scaling-stroke"
+      />
       {layout.params.roads.boundary > 0 && (
-        <path d={regionToPath(layout.inset)} fill="none" stroke="var(--road-edge)" strokeDasharray="6 4" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        <path
+          d={regionToPath(layout.inset)}
+          fill="none"
+          stroke="var(--road-edge)"
+          strokeDasharray="6 4"
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+        />
       )}
     </g>
   );
 });
 
-export const ConstraintLayer = memo(function ConstraintLayer({ layout, constraints }: { layout: Layout; constraints: Constraint[] }) {
+export const ConstraintLayer = memo(function ConstraintLayer({
+  layout,
+  constraints,
+}: {
+  layout: Layout;
+  constraints: Constraint[];
+}) {
   return (
     <g>
       {layout.buffers.map((b) => (
         <g key={b.id}>
-          <path d={regionToPath(b.region)} fill="var(--conflict)" opacity={0.18} filter="url(#soft-glow)" />
-          <path d={regionToPath(b.region)} fill="url(#hatch-buffer)" stroke="var(--conflict)" strokeOpacity={0.6} strokeWidth={1} strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+          <path
+            d={regionToPath(b.region)}
+            fill="url(#hatch-buffer)"
+            stroke="var(--buffer)"
+            strokeWidth={1.2}
+            strokeDasharray="3 3"
+            vectorEffect="non-scaling-stroke"
+          />
         </g>
       ))}
       {constraints.map((c) => {
         if (c.kind === 'lake' && c.pts.length >= 3)
-          return <path key={c.id} d={polyToPath(c.pts)} fill="var(--blueprint)" fillOpacity={0.28} stroke="var(--blueprint)" strokeWidth={1.4} vectorEffect="non-scaling-stroke" />;
+          return (
+            <path
+              key={c.id}
+              d={polyToPath(c.pts)}
+              fill="var(--water)"
+              stroke="var(--info)"
+              strokeWidth={1.4}
+              vectorEffect="non-scaling-stroke"
+            />
+          );
         if (c.kind === 'heritage' && c.pts[0])
           return (
             <g key={c.id}>
-              <circle cx={c.pts[0].x} cy={-c.pts[0].y} r={200} fill="none" stroke="var(--band-3)" strokeDasharray="8 6" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+              <circle
+                cx={c.pts[0].x}
+                cy={-c.pts[0].y}
+                r={200}
+                fill="none"
+                stroke="var(--band-3)"
+                strokeDasharray="8 6"
+                strokeWidth={1}
+                vectorEffect="non-scaling-stroke"
+              />
               <circle cx={c.pts[0].x} cy={-c.pts[0].y} r={4} fill="var(--band-3)" />
             </g>
           );
-        const color = c.kind === 'ht' ? 'var(--band-1)' : c.kind === 'rail' ? 'var(--lane-dim)' : 'var(--blueprint)';
+        const color = c.kind === 'ht' ? 'var(--band-1)' : c.kind === 'rail' ? 'var(--muted)' : 'var(--info)';
         return (
           <polyline
             key={c.id}
@@ -89,11 +148,32 @@ export const RoadsLayer = memo(function RoadsLayer({ layout, genKey }: { layout:
     <g key={genKey}>
       {layout.roadRuns.map((r) => (
         <g key={r.id}>
-          <line x1={r.a.x} y1={-r.a.y} x2={r.b.x} y2={-r.b.y} stroke="var(--road-edge)" strokeWidth={1} strokeDasharray="10 8" vectorEffect="non-scaling-stroke" />
-          <line className="road-draw" pathLength={1} x1={r.a.x} y1={-r.a.y} x2={r.b.x} y2={-r.b.y} stroke="var(--blueprint)" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+          <line
+            x1={r.a.x}
+            y1={-r.a.y}
+            x2={r.b.x}
+            y2={-r.b.y}
+            stroke="var(--road-edge)"
+            strokeWidth={1}
+            strokeDasharray="10 8"
+            vectorEffect="non-scaling-stroke"
+          />
+          <line
+            className="road-draw"
+            pathLength={1}
+            x1={r.a.x}
+            y1={-r.a.y}
+            x2={r.b.x}
+            y2={-r.b.y}
+            stroke="var(--road-edge)"
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+          />
         </g>
       ))}
-      {layout.splays.length > 0 && <path d={regionToPath(layout.splays)} fill="var(--signal)" fillOpacity={0.35} />}
+      {layout.splays.length > 0 && (
+        <path d={regionToPath(layout.splays)} fill="var(--road-edge)" fillOpacity={0.45} />
+      )}
     </g>
   );
 });
@@ -102,7 +182,15 @@ export const OpenLayer = memo(function OpenLayer({ layout, genKey }: { layout: L
   return (
     <g key={genKey} className="block-in">
       {layout.open.map((o) => (
-        <path key={o.id} d={regionToPath(o.region)} fill={OPEN_FILL[o.use]} stroke={o.use === 'park' ? 'var(--sign-green)' : 'var(--lane-dim)'} strokeWidth={1} vectorEffect="non-scaling-stroke" fillRule="evenodd" />
+        <path
+          key={o.id}
+          d={regionToPath(o.region)}
+          fill={OPEN_FILL[o.use]}
+          stroke={o.use === 'park' ? 'var(--park-edge)' : 'var(--muted)'}
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+          fillRule="evenodd"
+        />
       ))}
     </g>
   );
@@ -115,9 +203,28 @@ export const OpenLabels = memo(function OpenLabels({ layout, s }: { layout: Layo
       {layout.open.map((o) => {
         const ring = o.region[0];
         if (!ring) return null;
-        const c = ring.reduce((a, q) => ({ x: a.x + q.x / ring.length, y: a.y + q.y / ring.length }), { x: 0, y: 0 });
+        // A label only appears when its own area has room for it.
+        const xs = ring.map((q) => q.x);
+        const ys = ring.map((q) => q.y);
+        if (
+          (Math.max(...xs) - Math.min(...xs)) * s < OPEN_LABEL[o.use].length * 7.2 ||
+          (Math.max(...ys) - Math.min(...ys)) * s < 18
+        )
+          return null;
+        const c = ring.reduce((a, q) => ({ x: a.x + q.x / ring.length, y: a.y + q.y / ring.length }), {
+          x: 0,
+          y: 0,
+        });
         return (
-          <text key={o.id} x={c.x} y={-c.y} textAnchor="middle" dominantBaseline="middle" fontSize={10 / s} className="mono" fill="var(--lane)" fillOpacity={0.75} letterSpacing={1 / s}>
+          <text
+            key={o.id}
+            x={c.x}
+            y={-c.y}
+            textAnchor="middle"
+            dominantBaseline="middle"
+            fontSize={12 / s}
+            fill="var(--ink)"
+          >
             {OPEN_LABEL[o.use]}
           </text>
         );
@@ -138,10 +245,31 @@ export const PlotsLayer = memo(function PlotsLayer({ layout, genKey }: { layout:
         const col = bandColor(p);
         const d = regionToPath(p.region);
         return (
-          <g key={p.no} className="plot-in" style={{ animationDelay: `${plotDelay(p, maxD)}ms` }} data-no={p.no}>
-            <path d={d} fill={`color-mix(in srgb, ${col} 26%, transparent)`} stroke={col} strokeWidth={0.9} vectorEffect="non-scaling-stroke" />
+          <g
+            key={p.no}
+            className="plot-in"
+            style={{ animationDelay: `${plotDelay(p, maxD)}ms` }}
+            data-no={p.no}
+          >
+            <path
+              d={d}
+              fill={`color-mix(in srgb, ${col} 34%, var(--paper))`}
+              stroke={`color-mix(in srgb, ${col} 55%, var(--ink))`}
+              strokeWidth={0.8}
+              vectorEffect="non-scaling-stroke"
+            />
             {p.mortgaged && <path d={d} fill="url(#hatch-mort)" pointerEvents="none" />}
-            {p.corner && p.region[0] && <path d={polyToPath(shrink(p.region[0], p.centroid, 0.9))} fill="none" stroke={col} strokeWidth={0.6} strokeOpacity={0.9} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+            {p.corner && p.region[0] && (
+              <path
+                d={polyToPath(shrink(p.region[0], p.centroid, 0.9))}
+                fill="none"
+                stroke={col}
+                strokeWidth={0.6}
+                strokeOpacity={0.9}
+                vectorEffect="non-scaling-stroke"
+                pointerEvents="none"
+              />
+            )}
           </g>
         );
       })}
@@ -150,20 +278,37 @@ export const PlotsLayer = memo(function PlotsLayer({ layout, genKey }: { layout:
 });
 
 export const NumbersLayer = memo(function NumbersLayer({ layout, s }: { layout: Layout; s: number }) {
-  const op = Math.max(0, Math.min(1, (s - 0.9) / 0.8));
-  if (op <= 0) return null;
+  if (s < 0.5) return null;
   return (
-    <g pointerEvents="none" opacity={op}>
-      {layout.plots.map((p) => (
-        <text key={p.no} x={p.centroid.x} y={-p.centroid.y} textAnchor="middle" dominantBaseline="central" fontSize={Math.min(11, p.width * s * 0.42) / s} className="mono" fill="var(--lane)">
-          {p.no}
-        </text>
-      ))}
+    <g pointerEvents="none">
+      {layout.plots.map((p) => {
+        // Never wider than the plot; below a readable size the number waits for a closer zoom.
+        const px = Math.min(13, (p.width * s * 1.25) / String(p.no).length, p.depth * s * 0.5);
+        if (px < 8.5) return null;
+        return (
+          <text
+            key={p.no}
+            x={p.centroid.x}
+            y={-p.centroid.y}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontSize={px / s}
+            className="num"
+            fontWeight={550}
+            fill="var(--ink)"
+          >
+            {p.no}
+          </text>
+        );
+      })}
     </g>
   );
 });
 
-export function regionsOf(layout: Layout, h: { plots?: number[]; open?: string[]; buffers?: string[] }): Region {
+export function regionsOf(
+  layout: Layout,
+  h: { plots?: number[]; open?: string[]; buffers?: string[] },
+): Region {
   const out: Region = [];
   const ps = new Set(h.plots ?? []);
   for (const p of layout.plots) if (ps.has(p.no)) out.push(...p.region);
@@ -186,19 +331,50 @@ export function Dimensions({ p, theta, origin, s }: { p: Plot; theta: number; or
   const b1 = rotate({ x: xa, y: r.y0 }, th, origin);
   const b2 = rotate({ x: xa, y: r.y1 }, th, origin);
   const mid = (a: Pt, b: Pt) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-  const fs = 10 / s;
+  const fs = 12.5 / s;
   const lbl = (a: Pt, b: Pt, txt: string) => {
     const m = mid(a, b);
     return (
-      <text x={m.x} y={-m.y} fontSize={fs} textAnchor="middle" dominantBaseline="central" className="mono" fill="var(--signal-ink)" stroke="var(--asphalt)" strokeWidth={3 / s} paintOrder="stroke">
+      <text
+        x={m.x}
+        y={-m.y}
+        fontSize={fs}
+        textAnchor="middle"
+        dominantBaseline="central"
+        className="num"
+        fill="var(--action-ink)"
+        stroke="var(--paper)"
+        strokeWidth={4 / s}
+        paintOrder="stroke"
+      >
         {txt}
       </text>
     );
   };
   return (
     <g pointerEvents="none">
-      <line x1={a1.x} y1={-a1.y} x2={a2.x} y2={-a2.y} stroke="var(--signal)" strokeWidth={1} vectorEffect="non-scaling-stroke" markerStart="url(#dim-arrow)" markerEnd="url(#dim-arrow)" />
-      <line x1={b1.x} y1={-b1.y} x2={b2.x} y2={-b2.y} stroke="var(--signal)" strokeWidth={1} vectorEffect="non-scaling-stroke" markerStart="url(#dim-arrow)" markerEnd="url(#dim-arrow)" />
+      <line
+        x1={a1.x}
+        y1={-a1.y}
+        x2={a2.x}
+        y2={-a2.y}
+        stroke="var(--action)"
+        strokeWidth={1}
+        vectorEffect="non-scaling-stroke"
+        markerStart="url(#dim-arrow)"
+        markerEnd="url(#dim-arrow)"
+      />
+      <line
+        x1={b1.x}
+        y1={-b1.y}
+        x2={b2.x}
+        y2={-b2.y}
+        stroke="var(--action)"
+        strokeWidth={1}
+        vectorEffect="non-scaling-stroke"
+        markerStart="url(#dim-arrow)"
+        markerEnd="url(#dim-arrow)"
+      />
       {lbl(a1, a2, `${p.width.toFixed(2)} m`)}
       {lbl(b1, b2, `${p.depth.toFixed(2)} m`)}
     </g>
@@ -215,8 +391,16 @@ export const TowersLayer = memo(function TowersLayer({ layout, s = 1 }: { layout
         const a = (t.theta * Math.PI) / 180;
         const u = { x: Math.cos(a), y: Math.sin(a) };
         const v = { x: -u.y, y: u.x };
-        const P = (x: number, y: number) => ({ x: t.centre.x + u.x * x + v.x * y, y: t.centre.y + u.y * x + v.y * y });
-        const ring: Poly = [P(-t.w / 2, -t.d / 2), P(t.w / 2, -t.d / 2), P(t.w / 2, t.d / 2), P(-t.w / 2, t.d / 2)];
+        const P = (x: number, y: number) => ({
+          x: t.centre.x + u.x * x + v.x * y,
+          y: t.centre.y + u.y * x + v.y * y,
+        });
+        const ring: Poly = [
+          P(-t.w / 2, -t.d / 2),
+          P(t.w / 2, -t.d / 2),
+          P(t.w / 2, t.d / 2),
+          P(-t.w / 2, t.d / 2),
+        ];
         // Flat divisions along the long side.
         let x = -t.w / 2;
         const cuts = t.bays.slice(0, -1).map((b) => {
@@ -226,14 +410,68 @@ export const TowersLayer = memo(function TowersLayer({ layout, s = 1 }: { layout
         const fs = Math.max(2.4, Math.min(t.d * 0.32, 12 / Math.max(0.2, s)));
         return (
           <g key={t.id}>
-            <path d={polyToPath(ring)} fill="color-mix(in srgb, var(--blueprint) 28%, transparent)" stroke="var(--blueprint)" strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
+            <path
+              d={polyToPath(ring)}
+              fill="color-mix(in srgb, var(--info) 28%, transparent)"
+              stroke="var(--info)"
+              strokeWidth={1.6}
+              vectorEffect="non-scaling-stroke"
+            />
             {cuts.map(([p, q], i) => (
-              <line key={i} x1={p.x} y1={-p.y} x2={q.x} y2={-q.y} stroke="var(--blueprint)" strokeWidth={0.8} strokeDasharray="3 2" vectorEffect="non-scaling-stroke" />
+              <line
+                key={i}
+                x1={p.x}
+                y1={-p.y}
+                x2={q.x}
+                y2={-q.y}
+                stroke="var(--info)"
+                strokeWidth={0.8}
+                strokeDasharray="3 2"
+                vectorEffect="non-scaling-stroke"
+              />
             ))}
-            <text x={t.centre.x} y={-t.centre.y} fontSize={fs} textAnchor="middle" dominantBaseline="middle" fill="var(--lane)" style={{ fontWeight: 600 }} transform={`rotate(${-t.theta} ${t.centre.x} ${-t.centre.y})`}>
+            <text
+              x={t.centre.x}
+              y={-t.centre.y}
+              fontSize={fs}
+              textAnchor="middle"
+              dominantBaseline="middle"
+              fill="var(--ink)"
+              style={{ fontWeight: 600 }}
+              transform={`rotate(${-t.theta} ${t.centre.x} ${-t.centre.y})`}
+            >
               {`${t.name.replace('Tower ', '')} · ${t.floors}F`}
             </text>
           </g>
+        );
+      })}
+    </g>
+  );
+});
+
+/** Footprints of the houses designed here, in their real place. */
+export const HousesLayer = memo(function HousesLayer({ houses }: { houses: HouseRecord[] }) {
+  return (
+    <g pointerEvents="none">
+      {houses.map((h) => {
+        if (!h.plan || !h.link || h.review) return null;
+        const f = h.plan.footprint;
+        const ring = [
+          { x: f.x0, y: f.y0 },
+          { x: f.x1, y: f.y0 },
+          { x: f.x1, y: f.y1 },
+          { x: f.x0, y: f.y1 },
+        ].map((q) => toWorld(q, h.site.transform));
+        return (
+          <path
+            key={h.id}
+            d={polyToPath(ring)}
+            fill="var(--paper)"
+            fillOpacity={0.85}
+            stroke="var(--ink)"
+            strokeWidth={2}
+            vectorEffect="non-scaling-stroke"
+          />
         );
       })}
     </g>

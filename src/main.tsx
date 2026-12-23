@@ -4,12 +4,21 @@ import './styles/tokens.css';
 import { useRoute } from './router';
 import { useUi } from './state/ui';
 import { Workspace } from './App';
+import { hydratePrefs } from './state/persist';
+
+void hydratePrefs();
 
 const Landing = lazy(() => import('./features/landing/Landing').then((m) => ({ default: m.Landing })));
-const ProjectsPage = lazy(() => import('./features/projects/ProjectsPage').then((m) => ({ default: m.ProjectsPage })));
+const ProjectsPage = lazy(() =>
+  import('./features/projects/ProjectsPage').then((m) => ({ default: m.ProjectsPage })),
+);
 const DocsPage = lazy(() => import('./features/docs/DocsPage').then((m) => ({ default: m.DocsPage })));
-const ViewerPage = lazy(() => import('./features/three/render/ViewerPage').then((m) => ({ default: m.ViewerPage })));
-const NewProject = lazy(() => import('./features/projects/NewProject').then((m) => ({ default: m.NewProject })));
+const ViewerPage = lazy(() =>
+  import('./features/three/render/ViewerPage').then((m) => ({ default: m.ViewerPage })),
+);
+const NewProject = lazy(() =>
+  import('./features/projects/NewProject').then((m) => ({ default: m.NewProject })),
+);
 
 function Root() {
   const route = useRoute();
@@ -18,10 +27,17 @@ function Root() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
   useEffect(() => {
-    document.title =
-      route.name === 'landing' ? 'LandPlan Studio — plotted layouts in one click' : route.name === 'projects' ? 'Projects · LandPlan Studio' : route.name === 'new' ? 'New project · LandPlan Studio' : route.name === 'docs' ? 'Docs · LandPlan Studio' : 'LandPlan Studio';
+    document.title = {
+      landing: 'LandPlan Studio. Plan the land, design the home',
+      projects: 'Projects, LandPlan Studio',
+      new: 'New project, LandPlan Studio',
+      docs: 'User guide, LandPlan Studio',
+      view: 'Project view, LandPlan Studio',
+      workspace: 'LandPlan Studio',
+      scratch: 'LandPlan Studio',
+    }[route.name];
   }, [route.name]);
-  const fallback = <div className="drafting-grid h-full" />;
+  const fallback = <div className="bg-ground h-full" />;
   return (
     <Suspense fallback={fallback}>
       {route.name === 'landing' && <Landing />}
@@ -36,7 +52,8 @@ function Root() {
 }
 
 // Old share links (/#s=…) open the scratch studio.
-if (window.location.pathname === '/' && /[#&]s=/.test(window.location.hash)) history.replaceState(null, '', `/studio${window.location.hash}`);
+if (window.location.pathname === '/' && /[#&]s=/.test(window.location.hash))
+  history.replaceState(null, '', `/studio${window.location.hash}`);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

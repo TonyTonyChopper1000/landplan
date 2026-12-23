@@ -2,9 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="LandPlan Studio — automated plotted-layout and feasibility studio for Telangana residential layouts. Yield study only." />
-    <meta name="theme-color" content="#0F1114" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Lay out roads and plots, check feasibility, then design a house for a chosen plot and explore it in 3D. Yield and concept study only."
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Same rule as src/state/ui.ts, before the first paint.
+      try {
+        if (localStorage.getItem('landplan:theme') === 'dark')
+          document.documentElement.dataset.theme = 'dark';
+      } catch (e) {}
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>LandPlan Studio</title>
   </head>

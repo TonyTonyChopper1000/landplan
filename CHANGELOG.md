@@ -1,5 +1,14 @@
 # Changelog
 
+## Redesign, house planner and Vastu
+- New look across the homepage, projects, Studio, reports, viewer and guide, from one colour and type source (`DESIGN.md`). Light by default, dark kept.
+- White and sky blue throughout: website, Studio, 3D, charts and printed sheets.
+- Homepage: a full-screen sky with a real-time 3D sample you can turn, zoom and pick plots in, with live 3D models further down.
+- **House planner**: up to three plans for a site or a chosen plot, editable walls and openings, 3D cutaway and walkthrough, PDF, SVG and DXF drawings. Houses are stored beside the land settings, and buyers see one only when you include it.
+- **Vastu**: new projects place parks from the north-east and keep them out of the south-west. Feasibility reports nine Vastu points apart from the rule checks. House plans prefer the usual room directions. Saved projects are unchanged until you choose it.
+- Every source the rules cite is listed under Regulations and in the guide.
+- Fixed: apartments above ten floors could not be saved online.
+
 ## Real land boundary and satellite plan
 - New-project wizard: **Land boundary** — keep a standard shape, or trace the corners on satellite imagery,
   jump to pasted coordinates, or import KML / GeoJSON / DXF. The layout is generated on the exact boundary.

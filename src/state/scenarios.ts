@@ -1,9 +1,19 @@
 import { create } from 'zustand';
 import { defaultParams } from '@/engine/defaults';
 import type { Params } from '@/engine/types';
+import { houseId } from '@/house/link';
+import type { HouseRecord } from '@/house/types';
 import { useProject } from './project';
 
-export type Scenario = { id: string; name: string; params: Params; updatedAt: number };
+/** `houses` sit beside the land parameters, never inside them, so the engine, undo and share links do not see interiors. */
+export type Scenario = {
+  id: string;
+  name: string;
+  params: Params;
+  updatedAt: number;
+  houses?: HouseRecord[];
+  unreadable?: unknown[];
+};
 
 type ScenarioState = {
   projectId: string;
@@ -16,6 +26,9 @@ type ScenarioState = {
   rename: (id: string, name: string) => void;
   remove: (id: string) => void;
   setCompare: (a: string, b: string) => void;
+  putHouse: (h: HouseRecord) => void;
+  removeHouse: (id: string) => void;
+  setHouses: (list: HouseRecord[]) => void;
   hydrate: (s: Pick<ScenarioState, 'projectId' | 'scenarios' | 'activeId' | 'compare'>) => void;
 };
 
@@ -47,11 +60,25 @@ export const useScenarios = create<ScenarioState>()((set, get) => ({
     get().saveActive();
     const src = get().scenarios.find((x) => x.id === (id ?? get().activeId));
     if (!src) return '';
-    const copy: Scenario = { id: newId(), name: `${src.name} (copy)`, params: src.params, updatedAt: Date.now() };
+    const id2 = newId();
+    // Copied houses get their own ids, so editing one scenario never touches the other.
+    const houses = src.houses?.map((h) => ({
+      ...h,
+      id: houseId(),
+      link: h.link && { ...h.link, scenarioId: id2 },
+    }));
+    const copy: Scenario = {
+      id: id2,
+      name: `${src.name} (copy)`,
+      params: src.params,
+      updatedAt: Date.now(),
+      ...(houses ? { houses } : {}),
+    };
     set((s) => ({ scenarios: [...s.scenarios, copy], compare: [s.activeId, copy.id] }));
     return copy.id;
   },
-  rename: (id, name) => set((s) => ({ scenarios: s.scenarios.map((x) => (x.id === id ? { ...x, name } : x)) })),
+  rename: (id, name) =>
+    set((s) => ({ scenarios: s.scenarios.map((x) => (x.id === id ? { ...x, name } : x)) })),
   remove: (id) => {
     const s = get();
     if (s.scenarios.length <= 1) return;
@@ -63,5 +90,21 @@ export const useScenarios = create<ScenarioState>()((set, get) => ({
     set((st) => ({ compare: st.compare.map((c) => (c === id ? st.activeId : c)) as [string, string] }));
   },
   setCompare: (a, b) => set({ compare: [a, b] }),
+  putHouse: (h) => {
+    const list = activeHouses(get());
+    get().setHouses(
+      list.some((x) => x.id === h.id) ? list.map((x) => (x.id === h.id ? h : x)) : [...list, h],
+    );
+  },
+  removeHouse: (id) => get().setHouses(activeHouses(get()).filter((x) => x.id !== id)),
+  setHouses: (houses) =>
+    set((s) => ({
+      scenarios: s.scenarios.map((x) => (x.id === s.activeId ? { ...x, houses, updatedAt: Date.now() } : x)),
+    })),
   hydrate: (s) => set(s),
 }));
+
+const NONE: HouseRecord[] = [];
+export const activeHouses = (s: Pick<ScenarioState, 'scenarios' | 'activeId'>): HouseRecord[] =>
+  s.scenarios.find((x) => x.id === s.activeId)?.houses ?? NONE;
+export const useHouses = () => useScenarios(activeHouses);

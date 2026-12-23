@@ -1,42 +1,229 @@
-import type { ReactNode } from 'react';
-import { link } from '@/router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { link, useRoute } from '@/router';
 import { useUi } from '@/state/ui';
 import { toggleTheme } from '@/state/actions';
-import { Icon } from '@/components/ui/Icon';
+import { cx, IconButton, LinkButton } from '@/components/ui/controls';
+import { Modal } from '@/components/ui/overlays';
 
-export function Wordmark() {
+/** A parcel outline with one survey point. Reads at 16 px. */
+export function Mark({ size = 26 }: { size?: number }) {
   return (
-    <a {...link('/')} className="flex shrink-0 items-center gap-2 whitespace-nowrap" aria-label="LandPlan Studio home">
-      <svg width="24" height="24" viewBox="0 0 22 22" aria-hidden>
-        <rect x="1" y="1" width="20" height="20" rx="3" fill="none" stroke="var(--blueprint)" />
-        <path d="M5 16 9 6l4 3 4-3v10z" fill="none" stroke="var(--blueprint)" />
-        <circle cx="17" cy="6" r="1.8" fill="var(--signal)" />
-      </svg>
-      <span className="text-[14px] font-semibold tracking-tight">
-        LandPlan <span className="text-lane-dim">Studio</span>
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className="shrink-0">
+      <path
+        d="M3 20.5 5 8.5 16 5l5 15.5z"
+        fill="var(--tint)"
+        stroke="var(--action)"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <circle cx="16" cy="5" r="3.4" fill="var(--accent)" />
+    </svg>
+  );
+}
+
+export function Wordmark({ compact }: { compact?: boolean }) {
+  return (
+    <a
+      {...link('/')}
+      className="ctl flex shrink-0 items-center gap-2 rounded whitespace-nowrap"
+      aria-label="LandPlan Studio, home"
+    >
+      <Mark />
+      <span
+        className={cx('font-display text-[17px] font-bold tracking-[-0.02em]', compact && 'max-lg:sr-only')}
+      >
+        LandPlan Studio
       </span>
     </a>
   );
 }
 
-export function PageChrome({ children, right }: { children: ReactNode; right?: ReactNode }) {
+export function ThemeButton({ className }: { className?: string }) {
   const theme = useUi((s) => s.theme);
   return (
-    <div className="min-h-full overflow-y-auto bg-asphalt">
-      <header className="sticky top-0 z-30 border-b border-line bg-asphalt/85 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-3 px-4 md:px-6">
-          <Wordmark />
-          <div className="flex-1" />
-          {right}
-          <a {...link('/docs')} className="text-[12.5px] text-lane-dim hover:text-lane">
-            Docs
-          </a>
-          <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className="rounded-[4px] p-2 text-lane-dim hover:bg-asphalt-3 hover:text-lane">
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+    <IconButton
+      icon={theme === 'dark' ? 'sun' : 'moon'}
+      label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
+      onClick={toggleTheme}
+      className={className}
+    />
+  );
+}
+
+const NAV = [
+  { label: 'How it works', to: '/#how' },
+  { label: 'Project types', to: '/#types' },
+  { label: 'Rules', to: '/#rules' },
+  { label: 'Docs', to: '/docs' },
+  { label: 'Projects', to: '/projects' },
+];
+
+/** Jump to a section, whether or not the homepage is already open. */
+const goTo = (to: string) => {
+  const props = link(to);
+  if (!to.startsWith('/#')) return props;
+  return {
+    href: to,
+    onClick: (e: React.MouseEvent) => {
+      if (window.location.pathname !== '/' || e.metaKey || e.ctrlKey || e.shiftKey) return props.onClick(e);
+      e.preventDefault();
+      history.replaceState(null, '', to);
+      document.getElementById(to.slice(2))?.scrollIntoView({ behavior: 'smooth' });
+    },
+  };
+};
+
+/** `over` lets the page's own sky show through until the reader scrolls. */
+export function SiteHeader({ action = true, over = false }: { action?: boolean; over?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [top, setTop] = useState(true);
+  useEffect(() => {
+    if (!over) return;
+    const f = () => setTop(window.scrollY < 24);
+    f();
+    window.addEventListener('scroll', f, { passive: true });
+    return () => window.removeEventListener('scroll', f);
+  }, [over]);
+  const route = useRoute();
+  const here = (to: string) =>
+    (route.name === 'docs' && to === '/docs') || (route.name === 'projects' && to === '/projects');
+  return (
+    <header
+      className={cx(
+        'sticky top-0 z-40 border-b transition-colors duration-200',
+        over && top ? 'border-transparent bg-transparent' : 'border-line bg-ground',
+      )}
+    >
+      <div
+        className={cx(
+          'mx-auto flex h-16 items-center gap-2 px-4',
+          over ? 'max-w-[1560px] md:px-8' : 'max-w-[1320px] md:px-6',
+        )}
+      >
+        <Wordmark />
+        <nav aria-label="Main" className="ml-6 hidden items-center gap-1 lg:flex">
+          {NAV.map((n) => (
+            <a
+              key={n.to}
+              {...goTo(n.to)}
+              aria-current={here(n.to) ? 'page' : undefined}
+              className="ctl flex h-9 items-center rounded px-3 text-[15px] text-ink hover:bg-surface/50 aria-[current]:font-semibold aria-[current]:text-action-ink"
+            >
+              {n.label}
+            </a>
+          ))}
+        </nav>
+        <div className="flex-1" />
+        <ThemeButton className="max-sm:hidden" />
+        {action && (
+          <LinkButton to="/projects/new" variant="primary" className="max-[380px]:hidden">
+            New project
+          </LinkButton>
+        )}
+        <IconButton
+          icon="menu"
+          label="Open menu"
+          expanded={open}
+          onClick={() => setOpen(true)}
+          className="lg:hidden"
+        />
+      </div>
+      <Modal open={open} onClose={() => setOpen(false)} title="Menu">
+        <nav aria-label="Main" className="-mx-2 flex flex-col">
+          {[...NAV, { label: 'New project', to: '/projects/new' }].map((n) => {
+            const p = goTo(n.to);
+            return (
+              <a
+                key={n.to}
+                href={p.href}
+                onClick={(e) => {
+                  setOpen(false);
+                  // Let the dialog give the page its scroll back first.
+                  e.preventDefault();
+                  const ev = {
+                    ...e,
+                    preventDefault: () => undefined,
+                    metaKey: false,
+                    ctrlKey: false,
+                    shiftKey: false,
+                    button: 0,
+                  } as React.MouseEvent;
+                  setTimeout(() => p.onClick(ev), 30);
+                }}
+                className="flex min-h-12 items-center rounded px-2 text-[17px] hover:bg-sunken"
+              >
+                {n.label}
+              </a>
+            );
+          })}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="flex min-h-12 items-center rounded px-2 text-left text-[17px] hover:bg-sunken sm:hidden"
+          >
+            Switch between light and dark
           </button>
-        </div>
-      </header>
-      {children}
+        </nav>
+      </Modal>
+    </header>
+  );
+}
+
+/** Scroll to the section named in the address once the page has drawn. */
+export function useHashScroll() {
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id || id.includes('=')) return;
+    const t = setTimeout(() => document.getElementById(id)?.scrollIntoView(), 60);
+    return () => clearTimeout(t);
+  }, []);
+}
+
+export function SiteFooter() {
+  return (
+    <footer className="border-t border-line">
+      <div className="mx-auto flex max-w-[1320px] flex-wrap items-start justify-between gap-x-10 gap-y-5 px-4 py-8 text-[14px] text-muted md:px-6">
+        <Wordmark />
+        <p className="max-w-[64ch] flex-1 basis-80">
+          Layouts are yield studies and house plans are concept drawings. They are not submission or
+          construction drawings. Rules change by government order, so check the current text and have a
+          professional review every plan.
+        </p>
+        <nav aria-label="Reference" className="flex gap-5">
+          <a
+            {...link('/docs')}
+            className="ctl inline-flex items-center text-ink underline-offset-4 hover:underline"
+          >
+            User guide
+          </a>
+          <a
+            href="/v1/docs"
+            className="ctl inline-flex items-center text-ink underline-offset-4 hover:underline"
+          >
+            API docs
+          </a>
+        </nav>
+      </div>
+    </footer>
+  );
+}
+
+export function PageChrome({
+  children,
+  right,
+  action = !right,
+}: {
+  children: ReactNode;
+  right?: ReactNode;
+  action?: boolean;
+}) {
+  return (
+    <div className="flex min-h-full flex-col bg-ground">
+      <SiteHeader action={action} />
+      {right}
+      <main id="main" className="flex-1">
+        {children}
+      </main>
     </div>
   );
 }

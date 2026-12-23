@@ -10,7 +10,15 @@ import { SQYD } from '@/engine/geometry';
 import { box, Buckets, cyl, normalise, planarUV, wallSeg } from '../kit/geom';
 import type { SceneCtx } from '../kit/ctx';
 
-export type VillaOpts = { floors: number; floorHeight: number; setbacks: boolean; premium: boolean; hero: boolean; rng: () => number; ghost?: boolean };
+export type VillaOpts = {
+  floors: number;
+  floorHeight: number;
+  setbacks: boolean;
+  premium: boolean;
+  hero: boolean;
+  rng: () => number;
+  ghost?: boolean;
+};
 
 const PALETTES = [
   { plaster: 'plaster0', accent: 'accent0', trim: 'white', roof: 'roofSlate' },
@@ -24,7 +32,7 @@ const PALETTES = [
   { plaster: 'plaster0', accent: 'accent2', trim: 'accent0', roof: 'roofClay' },
 ];
 const CARS = ['car0', 'car1', 'car2', 'car3', 'car4', 'car0', 'car1'];
-type RoofStyle = 'flat-solar' | 'flat-garden' | 'hip' | 'gable' | 'mono';
+type RoofStyle = 'flat-solar' | 'flat-garden' | 'hip' | 'gable' | 'num';
 /** Last palette per scene so neighbours along a street never share a colour scheme. */
 const lastPal = new WeakMap<object, number>();
 
@@ -57,13 +65,42 @@ export function buildVilla(ctx: SceneCtx, B: Buckets, p: Plot, o: VillaOpts, bas
   // House design follows plot size: compact plots get narrow louvred fronts and flat solar roofs;
   // mid plots frame/cantilever elevations; large or premium plots wider glazing and pitched roofs.
   const sqyd = p.area / SQYD;
-  const size: 'compact' | 'mid' | 'large' = sqyd < 280 || W < 10 ? 'compact' : sqyd < 380 && !o.premium ? 'mid' : 'large';
-  const elev = size === 'compact' ? (o.rng() > 0.4 ? 'fins' : 'cantilever') : size === 'mid' ? (o.rng() > 0.5 ? 'frame' : 'cantilever') : o.rng() > 0.35 ? 'frame' : 'cantilever';
+  const size: 'compact' | 'mid' | 'large' =
+    sqyd < 280 || W < 10 ? 'compact' : sqyd < 380 && !o.premium ? 'mid' : 'large';
+  const elev =
+    size === 'compact'
+      ? o.rng() > 0.4
+        ? 'fins'
+        : 'cantilever'
+      : size === 'mid'
+        ? o.rng() > 0.5
+          ? 'frame'
+          : 'cantilever'
+        : o.rng() > 0.35
+          ? 'frame'
+          : 'cantilever';
   const rr = o.rng();
   const roofStyle: RoofStyle =
-    size === 'compact' ? (rr > 0.35 ? 'flat-solar' : 'mono') : size === 'mid' ? (rr > 0.6 ? 'flat-garden' : rr > 0.3 ? 'flat-solar' : rr > 0.15 ? 'mono' : 'hip') : rr > 0.55 ? 'hip' : rr > 0.3 ? 'gable' : 'flat-garden';
+    size === 'compact'
+      ? rr > 0.35
+        ? 'flat-solar'
+        : 'num'
+      : size === 'mid'
+        ? rr > 0.6
+          ? 'flat-garden'
+          : rr > 0.3
+            ? 'flat-solar'
+            : rr > 0.15
+              ? 'num'
+              : 'hip'
+        : rr > 0.55
+          ? 'hip'
+          : rr > 0.3
+            ? 'gable'
+            : 'flat-garden';
   const porchLeft = o.rng() > 0.5 ? 1 : -1;
-  const bx = (m: string, u: number, v: number, w: number, d: number, h: number, y0: number) => B.add(m, box(P(u, v), w, d, h, y0, a));
+  const bx = (m: string, u: number, v: number, w: number, d: number, h: number, y0: number) =>
+    B.add(m, box(P(u, v), w, d, h, y0, a));
   const lit = () => (o.rng() > 0.3 ? 'glass' : 'glassDark');
 
   if (o.ghost) {
@@ -131,7 +168,8 @@ export function buildVilla(ctx: SceneCtx, B: Buckets, p: Plot, o: VillaOpts, bas
     }
     if (upper && elev === 'fins') {
       // Vertical timber louvres over half the front.
-      for (let u = 0; u < fw * 0.45; u += 0.35) bx('wood', -porchLeft * (fw / 2 - 0.3 - u), v0 - 0.18, 0.08, 0.25, fh - 0.2, y + 0.1);
+      for (let u = 0; u < fw * 0.45; u += 0.35)
+        bx('wood', -porchLeft * (fw / 2 - 0.3 - u), v0 - 0.18, 0.08, 0.25, fh - 0.2, y + 0.1);
       bx(pal.trim, 0, v0 - 0.45, fw + 0.4, 0.9, 0.12, y + fh - 0.05);
     }
   }
@@ -146,7 +184,10 @@ export function buildVilla(ctx: SceneCtx, B: Buckets, p: Plot, o: VillaOpts, bas
   }
   // Stone-clad feature wall on the front.
   const cs = -porchLeft;
-  B.add('stone', planarUV(box(P(cs * (fw / 2 - 0.45), v0 - 0.2), 0.9, 0.45, top - base + 0.6, base, a), 1.2, 'x'));
+  B.add(
+    'stone',
+    planarUV(box(P(cs * (fw / 2 - 0.45), v0 - 0.2), 0.9, 0.45, top - base + 0.6, base, a), 1.2, 'x'),
+  );
   // Roof.
   // Local helper: place a geometry built in the plot frame (x = u, y = up, z = +v) at (u, v, y0).
   const vdir = (() => {
@@ -165,7 +206,7 @@ export function buildVilla(ctx: SceneCtx, B: Buckets, p: Plot, o: VillaOpts, bas
     B.add(m, normalise(g));
   };
   const ov = 0.55;
-  if (roofStyle === 'hip' || roofStyle === 'gable' || roofStyle === 'mono') {
+  if (roofStyle === 'hip' || roofStyle === 'gable' || roofStyle === 'num') {
     // Slab edge + fascia, then the pitched roof over the whole footprint.
     bx(pal.trim, 0, vm, fw + ov * 2, fd + ov * 2, 0.18, top - 0.05);
     const rh = Math.min(3.2, Math.max(1.8, fw * 0.24));
@@ -177,11 +218,19 @@ export function buildVilla(ctx: SceneCtx, B: Buckets, p: Plot, o: VillaOpts, bas
       place(pal.roof, g, 0, vm, top + 0.12);
     } else if (roofStyle === 'gable') {
       // Ridge runs front to back, gable end faces the street with a glazed infill.
-      const sh = new THREE.Shape([new THREE.Vector2(-fw / 2 - ov, 0), new THREE.Vector2(fw / 2 + ov, 0), new THREE.Vector2(0, rh)]);
+      const sh = new THREE.Shape([
+        new THREE.Vector2(-fw / 2 - ov, 0),
+        new THREE.Vector2(fw / 2 + ov, 0),
+        new THREE.Vector2(0, rh),
+      ]);
       const g = new THREE.ExtrudeGeometry(sh, { depth: fd + ov * 2, bevelEnabled: false });
       g.translate(0, 0, -(fd + ov * 2) / 2);
       place(pal.roof, g, 0, vm, top + 0.12);
-      const inner = new THREE.Shape([new THREE.Vector2(-fw / 2 + 0.2, 0), new THREE.Vector2(fw / 2 - 0.2, 0), new THREE.Vector2(0, rh - 0.35)]);
+      const inner = new THREE.Shape([
+        new THREE.Vector2(-fw / 2 + 0.2, 0),
+        new THREE.Vector2(fw / 2 - 0.2, 0),
+        new THREE.Vector2(0, rh - 0.35),
+      ]);
       const gi = new THREE.ExtrudeGeometry(inner, { depth: 0.1, bevelEnabled: false });
       gi.translate(0, 0, -0.05);
       place(lit(), gi, 0, v0 + 0.15, top + 0.12);
@@ -192,7 +241,8 @@ export function buildVilla(ctx: SceneCtx, B: Buckets, p: Plot, o: VillaOpts, bas
       g.translate(0, rh * 0.3 + 0.2, 0);
       place(pal.roof, g, 0, vm, top);
       bx(lit(), 0, v0 + fd - 0.05, fw - 0.6, 0.05, rh * 0.5, top + 0.1);
-      for (const sx of [-1, 1]) bx(pal.plaster, sx * (fw / 2 - 0.1), vm + fd * 0.1, 0.2, fd * 0.8, rh * 0.45, top);
+      for (const sx of [-1, 1])
+        bx(pal.plaster, sx * (fw / 2 - 0.1), vm + fd * 0.1, 0.2, fd * 0.8, rh * 0.45, top);
     }
   } else {
     // Flat roof: parapet, stair headroom; tanks are small, light and tucked behind the headroom.
@@ -225,10 +275,17 @@ export function buildVilla(ctx: SceneCtx, B: Buckets, p: Plot, o: VillaOpts, bas
       // Terrace garden: lawn, planters and a pergola.
       const gw = Math.max(1.5, fw - 4.4);
       bx('lawn', -porchLeft * 1.7, v0 + (fd - 4.5) / 2 + 0.4, gw, Math.max(1.5, fd - 5.4), 0.06, top);
-      for (const s2 of [-1, 1]) bx('shrub', -porchLeft * 1.7 + s2 * (gw / 2 - 0.3), v0 + 1.2, 0.5, 1.6, 0.7, top);
+      for (const s2 of [-1, 1])
+        bx('shrub', -porchLeft * 1.7 + s2 * (gw / 2 - 0.3), v0 + 1.2, 0.5, 1.6, 0.7, top);
       const pu = -porchLeft * fw * 0.2;
       for (let k = -2; k <= 2; k++) bx('wood', pu + k * 0.6, v0 + 2.5, 0.12, 3.6, 0.18, top + 2.6);
-      for (const [s2, t] of [[-1, 0.9], [1, 0.9], [-1, 4.1], [1, 4.1]]) bx('darkMetal', pu + s2 * 1.3, v0 + t, 0.12, 0.12, 2.6, top);
+      for (const [s2, t] of [
+        [-1, 0.9],
+        [1, 0.9],
+        [-1, 4.1],
+        [1, 4.1],
+      ])
+        bx('darkMetal', pu + s2 * 1.3, v0 + t, 0.12, 0.12, 2.6, top);
     }
   }
   // Car porch over the driveway.
@@ -247,7 +304,10 @@ export function buildVilla(ctx: SceneCtx, B: Buckets, p: Plot, o: VillaOpts, bas
   const gateL = pu - 1.7;
   const gateR = pu + 1.7;
   // Front wall in two pieces either side of the gate, low with an MS grill on top.
-  for (const [u0, u1] of [[-half, gateL], [gateR, half]] as [number, number][]) {
+  for (const [u0, u1] of [
+    [-half, gateL],
+    [gateR, half],
+  ] as [number, number][]) {
     if (u1 - u0 < 0.3) continue;
     B.add('wall', wallSeg(P(u0, 0.15), P(u1, 0.15), 0.2, 1.0, base));
     B.add('darkMetal', wallSeg(P(u0, 0.15), P(u1, 0.15), 0.05, 0.05, base + 1.6));
@@ -261,7 +321,11 @@ export function buildVilla(ctx: SceneCtx, B: Buckets, p: Plot, o: VillaOpts, bas
   ctx.lamps.push({ p: P(pu, v0 - pd + 0.4), h: g0 + 2.6, arm: 0, angle: 0 });
   // Setback landscaping: a front-yard tree, side hedges, a flower bed and a rear lawn.
   const tk = o.rng();
-  ctx.trees.push({ p: P(-porchLeft * (fw / 2 - 1.0), Math.min(1.6, front * 0.4)), kind: tk > 0.75 ? 'palm' : tk > 0.4 ? 'mango' : tk > 0.15 ? 'neem' : 'jacaranda', s: tk > 0.75 ? 0.42 : 0.32 + o.rng() * 0.1 });
+  ctx.trees.push({
+    p: P(-porchLeft * (fw / 2 - 1.0), Math.min(1.6, front * 0.4)),
+    kind: tk > 0.75 ? 'palm' : tk > 0.4 ? 'mango' : tk > 0.15 ? 'neem' : 'jacaranda',
+    s: tk > 0.75 ? 0.42 : 0.32 + o.rng() * 0.1,
+  });
   if (side >= 0.9) bx('shrub', -porchLeft * (W / 2 - 0.55), D / 2, 0.6, D - 1.2, 0.9, base);
   bx('flowers', -porchLeft * (W / 4), 0.6, Math.max(0.8, W / 2 - 1.2), 0.45, 0.3, base);
   if (rear >= 1.5) bx('lawn', 0, D - rear / 2, W - 0.6, rear - 0.4, 0.05, base);
@@ -273,11 +337,20 @@ export function buildVilla(ctx: SceneCtx, B: Buckets, p: Plot, o: VillaOpts, bas
     bx(cm, pu, cv, 1.76, 4.3, 0.62, cy + 0.32);
     bx(cm, pu, cv + 0.25, 1.6, 2.2, 0.5, cy + 0.94);
     B.add('glassDark', box(P(pu, cv + 0.25), 1.64, 2.0, 0.42, cy + 0.98, a));
-    for (const [su, sv] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) bx('tyre', pu + su * 0.78, cv + sv * 1.35, 0.24, 0.66, 0.66, cy);
+    for (const [su, sv] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ])
+      bx('tyre', pu + su * 0.78, cv + sv * 1.35, 0.24, 0.66, 0.66, cy);
   }
   if (o.hero) {
     ctx.trees.push({ p: P(-porchLeft * (fw / 2 - 3.2), 1.6), kind: 'palm', s: 0.5 });
     bx('flowers', -porchLeft * (fw / 2 - 2), 0.8, Math.max(1, lw - 1), 0.6, 0.35, base);
-    ctx.lamps.push({ p: P(gateL, 0.15), h: base + 1.9, arm: 0, angle: 0 }, { p: P(gateR, 0.15), h: base + 1.9, arm: 0, angle: 0 });
+    ctx.lamps.push(
+      { p: P(gateL, 0.15), h: base + 1.9, arm: 0, angle: 0 },
+      { p: P(gateR, 0.15), h: base + 1.9, arm: 0, angle: 0 },
+    );
   }
 }

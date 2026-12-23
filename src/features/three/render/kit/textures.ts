@@ -86,7 +86,7 @@ export function makeTextures() {
       }
     }),
     soil: canvas(256, (c, s) => noise(c, s, '#ffffff', 90, 7000, 4, 0.16), true, true),
-    murrum: canvas(256, (c, s) => noise(c, s, '#b8794b', 140, 9000, 5, 0.3)),
+    murrum: canvas(256, (c, s) => noise(c, s, '#b3bcc4', 140, 9000, 5, 0.3)),
     stone: canvas(256, (c, s) => {
       const r = mulberry32(6);
       c.fillStyle = '#8b7e6e';
@@ -125,7 +125,7 @@ export function makeTextures() {
     }),
     kerb: canvas(64, (c, s) => {
       for (let i = 0; i < 4; i++) {
-        c.fillStyle = i % 2 ? '#1d1d1d' : '#f2c200';
+        c.fillStyle = i % 2 ? '#1d1d1d' : '#ffffff';
         c.fillRect((i * s) / 4, 0, s / 4, s);
       }
     }),
@@ -196,7 +196,7 @@ export function makeTextures() {
       return t;
     })(),
     track: canvas(128, (c, s) => {
-      c.fillStyle = '#b5473a';
+      c.fillStyle = '#3f86b8';
       c.fillRect(0, 0, s, s);
       c.fillStyle = 'rgba(255,255,255,0.9)';
       for (let i = 1; i < 4; i++) c.fillRect(0, (i * s) / 4 - 1, s, 2);

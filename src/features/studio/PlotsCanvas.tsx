@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
 import type { Layout } from '@/engine/types';
 import type { View } from './usePanZoom';
+import { useUi } from '@/state/ui';
 import { bandColor } from './style';
 
 /** Canvas renderer used above ~600 plots; SVG stays for overlays. */
 export function PlotsCanvas({ layout, view, w, h }: { layout: Layout; view: View; w: number; h: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const theme = useUi((s) => s.theme);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
@@ -31,13 +33,20 @@ export function PlotsCanvas({ layout, view, w, h }: { layout: Layout; view: View
         });
         ctx.closePath();
       }
-      ctx.globalAlpha = 0.26;
+      ctx.globalAlpha = 0.34;
       ctx.fillStyle = col;
       ctx.fill('evenodd');
       ctx.globalAlpha = 1;
       ctx.strokeStyle = col;
       ctx.stroke();
     }
-  }, [layout, view, w, h]);
-  return <canvas ref={ref} className="pointer-events-none absolute inset-0" style={{ width: w, height: h }} aria-hidden />;
+  }, [layout, view, w, h, theme]);
+  return (
+    <canvas
+      ref={ref}
+      className="pointer-events-none absolute inset-0"
+      style={{ width: w, height: h }}
+      aria-hidden
+    />
+  );
 }

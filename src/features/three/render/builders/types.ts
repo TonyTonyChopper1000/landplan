@@ -39,15 +39,50 @@ export function buildPlots(ctx: SceneCtx, B: Buckets, mats: Mats): TypeBuild {
         B.add('accent2', box(q, 0.21, 0.21, 0.08, 0.7, ctx.theta));
       }
   // 2–4 sample homes near the entrance, and translucent G+1 "future homes" on every plot.
-  const regular = L.plots.filter((q) => !q.irregular);
+  const regular = L.plots.filter((q) => !q.irregular && !ctx.designed.has(q.no));
   const near = [...regular].sort((a, b) => dist(a.centroid, ctx.gate.p) - dist(b.centroid, ctx.gate.p));
   const n = Math.min(near.length, Math.max(2, Math.min(4, Math.round(regular.length / 60))));
-  const samples = new Set(near.slice(0, n * 3).filter((_, i) => i % 3 === 0).map((q) => q.no));
+  const samples = new Set(
+    near
+      .slice(0, n * 3)
+      .filter((_, i) => i % 3 === 0)
+      .map((q) => q.no),
+  );
   const rng = mulberry32(11);
   for (const q of regular)
-    if (samples.has(q.no)) buildVilla(ctx, B, q, { floors: Math.max(1, p.built.floors), floorHeight: p.built.floorHeight, setbacks: p.built.setbacks, premium: true, hero: false, rng }, 0.3);
+    if (samples.has(q.no))
+      buildVilla(
+        ctx,
+        B,
+        q,
+        {
+          floors: Math.max(1, p.built.floors),
+          floorHeight: p.built.floorHeight,
+          setbacks: p.built.setbacks,
+          premium: true,
+          hero: false,
+          rng,
+        },
+        0.3,
+      );
   const GB = new Buckets();
-  for (const q of regular) if (!samples.has(q.no)) buildVilla(ctx, GB, q, { floors: 1, floorHeight: p.built.floorHeight, setbacks: p.built.setbacks, premium: false, hero: false, rng, ghost: true }, 0.3);
+  for (const q of regular)
+    if (!samples.has(q.no))
+      buildVilla(
+        ctx,
+        GB,
+        q,
+        {
+          floors: 1,
+          floorHeight: p.built.floorHeight,
+          setbacks: p.built.setbacks,
+          premium: false,
+          hero: false,
+          rng,
+          ghost: true,
+        },
+        0.3,
+      );
   const ghosts = GB.build(mats, { cast: () => false, receive: () => false });
   ghosts.name = 'ghosts';
   return { pads, ghosts, padColour: new THREE.Color('#8fa35e') };
@@ -61,14 +96,21 @@ export function buildVillas(ctx: SceneCtx, B: Buckets, mats: Mats): TypeBuild {
   verges(ctx, B, 'lawn');
   const pads = buildPads(L.plots, mats.pad, 0.05, 0.12, 0.05);
   const rng = mulberry32(23);
-  const regular = L.plots.filter((q) => !q.irregular);
+  const regular = L.plots.filter((q) => !q.irregular && !ctx.designed.has(q.no));
   const hero = [...regular].sort((a, b) => dist(a.centroid, ctx.gate.p) - dist(b.centroid, ctx.gate.p))[1];
   for (const q of regular) {
     const premium = q.corner || q.facing === 'E' || q.facing === 'NE';
-    buildVilla(ctx, B, q, { floors, floorHeight: p.built.floorHeight, setbacks: p.built.setbacks, premium, hero: q === hero, rng });
+    buildVilla(ctx, B, q, {
+      floors,
+      floorHeight: p.built.floorHeight,
+      setbacks: p.built.setbacks,
+      premium,
+      hero: q === hero,
+      rng,
+    });
   }
   // Irregular plots: landscaped pads, no house.
-  for (const q of L.plots.filter((x) => x.irregular)) {
+  for (const q of L.plots.filter((x) => x.irregular && !ctx.designed.has(x.no))) {
     const g = flatRegion(offsetRegion(q.region, -0.3), 0.13);
     if (g) B.add('lawn', planarUV(g, 24));
   }
@@ -114,17 +156,39 @@ export function buildFarm(ctx: SceneCtx, B: Buckets, mats: Mats): TypeBuild {
       if (row.length > 1) B.add('drip', strip(row[0], row[row.length - 1], 0.05, 0.16));
     }
     // Wire fence on granite posts with a gate on the road side.
-    const corners = [P(-W / 2 + 0.2, 0.2), P(W / 2 - 0.2, 0.2), P(W / 2 - 0.2, D - 0.2), P(-W / 2 + 0.2, D - 0.2)];
+    const corners = [
+      P(-W / 2 + 0.2, 0.2),
+      P(W / 2 - 0.2, 0.2),
+      P(W / 2 - 0.2, D - 0.2),
+      P(-W / 2 + 0.2, D - 0.2),
+    ];
     for (let k = 0; k < 4; k++) {
       const s0 = corners[k];
       const s1 = corners[(k + 1) % 4];
       const len = dist(s0, s1);
-      const spans: [number, number][] = k === 0 ? [[0, len / 2 - 1.8], [len / 2 + 1.8, len]] : [[0, len]];
+      const spans: [number, number][] =
+        k === 0
+          ? [
+              [0, len / 2 - 1.8],
+              [len / 2 + 1.8, len],
+            ]
+          : [[0, len]];
       for (const [t0, t1] of spans) {
         const p0 = { x: s0.x + ((s1.x - s0.x) * t0) / len, y: s0.y + ((s1.y - s0.y) * t0) / len };
         const p1 = { x: s0.x + ((s1.x - s0.x) * t1) / len, y: s0.y + ((s1.y - s0.y) * t1) / len };
         const nn = Math.max(1, Math.round((t1 - t0) / 3.5));
-        for (let m = 0; m <= nn; m++) B.add('stone', box({ x: p0.x + ((p1.x - p0.x) * m) / nn, y: p0.y + ((p1.y - p0.y) * m) / nn }, 0.16, 0.16, 1.4, 0, a));
+        for (let m = 0; m <= nn; m++)
+          B.add(
+            'stone',
+            box(
+              { x: p0.x + ((p1.x - p0.x) * m) / nn, y: p0.y + ((p1.y - p0.y) * m) / nn },
+              0.16,
+              0.16,
+              1.4,
+              0,
+              a,
+            ),
+          );
         for (const h of [0.5, 0.95, 1.35]) B.add('farmFence', wallSeg(p0, p1, 0.025, 0.025, h));
       }
     }

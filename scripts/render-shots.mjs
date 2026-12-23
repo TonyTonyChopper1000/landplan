@@ -9,7 +9,14 @@ const BASE = process.argv[2] ?? 'http://localhost:5199';
 const Q = process.env.QUALITY ?? 'mobile';
 const OUT = 'docs/screenshots/render';
 mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({
+  args: [
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+    '--ignore-gpu-blocklist',
+  ],
+});
 
 const SHOTS = [
   ['aerial-noon', 'light=noon'],
@@ -26,23 +33,34 @@ for (const type of (process.env.TYPES ?? 'plots,villas,farm').split(',')) {
     const errs = [];
     page.on('pageerror', (e) => errs.push(e.message));
     await page.goto(`${BASE}/view/demo-${type}?quality=${Q}&${q}`);
-    const ok = await page.waitForSelector('[data-ready="true"]', { timeout: 180000 }).then(() => true, () => false);
+    const ok = await page.waitForSelector('[data-ready="true"]', { timeout: 180000 }).then(
+      () => true,
+      () => false,
+    );
     await page.waitForTimeout(name === 'plot-closeup' ? 12000 : 7000);
     await page.screenshot({ path: `${OUT}/${type}-${name}.png`, timeout: 180000 });
     console.log(`${ok && !errs.length ? 'ok  ' : 'FAIL'} ${type}-${name}${errs.length ? ' ' + errs[0] : ''}`);
     if (!ok || errs.length) failed++;
     await page.close();
   }
-  // Mobile, 390 px, filter sheet open.
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  // Mobile, 390 px, plot search open.
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  });
   const page = await ctx.newPage();
   await page.goto(`${BASE}/view/demo-${type}?quality=mobile`);
-  const ok = await page.waitForSelector('[data-ready="true"]', { timeout: 180000 }).then(() => true, () => false);
+  const ok = await page.waitForSelector('[data-ready="true"]', { timeout: 180000 }).then(
+    () => true,
+    () => false,
+  );
   await page.waitForTimeout(5000);
-  await page.getByRole('button', { name: 'Filter' }).click();
+  await page.getByRole('button', { name: /Find a plot|Search/ }).click();
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: `${OUT}/${type}-mobile-filter.png`, timeout: 180000 });
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${type}-mobile-filter`);
+  await page.screenshot({ path: `${OUT}/${type}-mobile-search.png`, timeout: 180000 });
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${type}-mobile-search`);
   if (!ok) failed++;
   await ctx.close();
 }
