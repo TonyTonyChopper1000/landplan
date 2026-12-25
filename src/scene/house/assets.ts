@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CATALOG } from '@/house/furniture/catalog';
+import { CATALOG, type KitItem } from '@/house/furniture/catalog';
 
 export type Part = { slot: string; geometry: THREE.BufferGeometry; own?: THREE.Material };
 export type Kit = Map<string, Part[]>;
@@ -91,6 +91,21 @@ function spread(id: string, p: Part) {
   }
 }
 
+/** Whatever its own origin, an added model stands centred on its spot with its feet on the floor, or hangs from the ceiling. */
+function settle(model: THREE.Object3D, i: KitItem): THREE.Object3D {
+  const out = new THREE.Group();
+  out.add(model);
+  model.scale.multiplyScalar(i.scale ?? 1);
+  out.rotation.y = ((i.turn ?? 0) * Math.PI) / 180;
+  const b = new THREE.Box3().setFromObject(out);
+  out.position.set(
+    -(b.min.x + b.max.x) / 2,
+    i.z === 'ceiling' ? -b.max.y : -b.min.y,
+    -(b.min.z + b.max.z) / 2,
+  );
+  return out;
+}
+
 async function loadKit(): Promise<Kit> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const kit: Kit = new Map();
@@ -101,7 +116,7 @@ async function loadKit(): Promise<Kit> {
   await Promise.all(
     CATALOG.filter((i) => i.file).map(async (i) => {
       try {
-        kit.set(i.id, partsOf((await loader.loadAsync(base + i.file)).scene, true));
+        kit.set(i.id, partsOf(settle((await loader.loadAsync(base + i.file)).scene, i), true));
       } catch (e) {
         console.warn(`The model for ${i.name} did not load.`, e);
       }

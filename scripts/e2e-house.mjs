@@ -147,6 +147,107 @@ async function design(page, tag) {
   await seg(page, 'View', 'Plan');
 }
 
+/** Furnish by hand in the plan and in 3D, then take the tour and record it. */
+async function furnish(page) {
+  await seg(page, 'Panel', 'Furnish');
+  await seg(page, 'Floor', 'Ground floor');
+  const list = page.getByRole('list', { name: /^In the/ }).getByRole('listitem');
+  const bar = page.getByRole('group', { name: 'Picked piece' });
+  const n = await list.count();
+  ok('furnish: rooms come furnished', n > 3, `${n} pieces`);
+  await page.getByLabel('Find a piece of furniture').fill('armchair');
+  await page
+    .getByRole('button', { name: /^Armchair/ })
+    .last()
+    .click();
+  ok('furnish: a piece is added and picked', (await list.count()) === n + 1 && (await bar.count()) === 1);
+  const at = () => page.locator('rect.plan-piece[fill="var(--action)"]').boundingBox();
+  const a = await at();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 24, a.y + a.height / 2 + 24, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const b = await at();
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(200);
+  const c = await at();
+  ok(
+    'furnish: a piece follows the pointer and the arrow keys',
+    Math.hypot(b.x - a.x, b.y - a.y) > 8 && c.x < b.x,
+  );
+  await page.getByRole('button', { name: /^Warm modern/ }).click();
+  await page.screenshot({ path: `${OUT}/house-furnish-plan.png` });
+  await seg(page, 'View', '3D');
+  await page.getByText('Bringing in the furniture').waitFor({ state: 'detached', timeout: 30000 });
+  await page.waitForTimeout(2500);
+  // Find something under the pointer, then drag it.
+  const view = await page.locator('canvas').first().boundingBox();
+  await page.keyboard.press('Escape');
+  let found = null;
+  for (let i = 0; i < 40 && !found; i++) {
+    const x = view.x + view.width * (0.34 + 0.05 * (i % 8));
+    const y = view.y + view.height * (0.4 + 0.08 * Math.floor(i / 8));
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(60);
+    if (await bar.count()) found = { x, y };
+  }
+  ok('furnish: a piece can be picked in 3D', !!found);
+  if (found) {
+    const undo = page.getByRole('button', { name: 'Undo' }).last();
+    const saved = () =>
+      page.evaluate(
+        () => document.querySelector('section[aria-label="Where you are on the plan"] svg')?.innerHTML.length,
+      );
+    await saved();
+    await page.mouse.move(found.x, found.y);
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    await page.mouse.move(found.x + 40, found.y - 25, { steps: 6 });
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    ok('furnish: a piece can be dragged in 3D', await undo.isEnabled());
+  }
+  await page.screenshot({ path: `${OUT}/house-furnish-3d.png` });
+  await seg(page, 'View', 'Walk');
+  await page.getByText('Opening the house').waitFor({ state: 'detached', timeout: 30000 });
+  await page.getByRole('button', { name: 'Take the tour' }).click();
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  const place = page.getByLabel('Place in the tour');
+  const floors = new Set();
+  for (const f of [0.05, 0.35, 0.65, 0.97]) {
+    await place.evaluate((e, v) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, String(v * e.max));
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+    }, f);
+    await page.waitForTimeout(700);
+    floors.add(
+      await page
+        .getByRole('radiogroup', { name: 'Floor', exact: true })
+        .getByRole('radio', { checked: true })
+        .innerText(),
+    );
+  }
+  ok('tour: goes up through every floor', floors.size === 2, [...floors].join(', '));
+  await page.screenshot({ path: `${OUT}/house-tour.png` });
+  const film = page.getByRole('button', { name: 'Record the tour as a video' });
+  if (await film.isEnabled()) {
+    await film.click();
+    await page.waitForTimeout(4000);
+    const [dl] = await Promise.all([
+      page.waitForEvent('download', { timeout: 20000 }),
+      page.getByRole('button', { name: 'Stop and save the video' }).click(),
+    ]);
+    await dl.saveAs(`${OUT}/${dl.suggestedFilename()}`);
+    ok(
+      'tour: saves a video',
+      readFileSync(`${OUT}/${dl.suggestedFilename()}`).length > 20000,
+      dl.suggestedFilename(),
+    );
+  }
+}
+
 const alone = async () => {
   const page = await open();
   await page.goto(`${BASE}/projects/new?type=house`);
@@ -175,6 +276,7 @@ const alone = async () => {
   await page.getByRole('radiogroup', { name: 'Panel' }).waitFor({ timeout: 45000 });
   await page.waitForTimeout(1200);
   await design(page, 'alone');
+  await furnish(page);
   await page.context().close();
 };
 

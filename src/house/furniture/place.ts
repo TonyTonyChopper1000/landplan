@@ -906,7 +906,7 @@ export function clash(plan: HousePlan, level: number, room: Room, items: Placed[
       !(tucks(p.k) && tucks(q.k) === false && isTable(q.k)) &&
       !(tucks(q.k) && isTable(p.k)),
   );
-  return o ? `Overlaps the ${itemOf(o.k)!.name.toLowerCase()}` : null;
+  return o ? `Overlaps the ${itemOf(o.k)!.name.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}` : null;
 }
 const tucks = (k: string) => k === 'chair' || k === 'office_chair' || k === 'garden_chair';
 const isTable = (k: string) =>

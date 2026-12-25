@@ -20,6 +20,9 @@ export type KitItem = {
   round?: true;
   /** Own file under public/models/house, for added models. */
   file?: string;
+  /** For added models: how many metres one of its units is, and degrees to turn it until its front faces the street. */
+  scale?: number;
+  turn?: number;
   /** This model stands in for a kit piece everywhere. */
   replaces?: string;
 };

@@ -17,6 +17,11 @@ Regular residential and villa plots are supported; other plots give the reason.
 - Edit by dragging or typing. Lock rooms, rearrange the rest, undo each step.
 - 3D cutaway, floors apart, from above, in the site, and a walkthrough.
 - PDF, SVG and DXF drawings with scale, revision, floor names and areas. Every sheet says it is a concept study.
+- **Furnish**: every room is furnished by rules (doors stay clear, tall pieces keep off windows, fixtures follow the plumbing). Pick a look for the house, add pieces from the catalogue, and drag, turn, copy or remove them in the plan or in 3D. Overlaps and blocked doors are pointed out. *Suggested furniture* puts a room back.
+- **3D**: cutaway, floors apart, from above with room sizes, and outside; inside walls full height, cut or low; day or evening.
+- **Walk**: on foot through every floor, stairs included. **Take the tour** goes from the street through every room on every floor, and can be paused, scrubbed, sped up and recorded as a video.
+- **You are here**: a small plan beside 3D and Walk shows where you stand, which way you face and what you can see. Click a room to go there, or put plan and 3D side by side.
+- **Your own models**: see [BLENDER.md](BLENDER.md).
 - If the site changes and the plot no longer exists, the house is kept and marked for review. It is never moved to another plot by number.
 - Interiors are private. Buyer links include a house only after you switch it on.
 

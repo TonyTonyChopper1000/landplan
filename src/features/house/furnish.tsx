@@ -74,7 +74,7 @@ const FIRST: Record<string, string> = {
   bedroom: 'Bedroom',
   kitchen: 'Kitchen',
   dining: 'Dining',
-  bath: 'Bath',
+  bath: 'Bathroom',
   terrace: 'Outdoor',
   courtyard: 'Outdoor',
 };
@@ -121,9 +121,9 @@ export function FurnishPanel({ onAdded }: { onAdded?: () => void }) {
               type="button"
               aria-pressed={style === id}
               onClick={() => style !== id && commit({ plan: withStyle(plan, id) })}
-              className="ctl rounded-md border border-line p-2 text-left hover:border-line-strong aria-pressed:border-action aria-pressed:bg-tint"
+              className="ctl flex flex-col justify-start rounded-md border border-line p-2 text-left hover:border-line-strong aria-pressed:border-action aria-pressed:bg-tint"
             >
-              <span aria-hidden className="flex h-6 overflow-hidden rounded-sm border border-line">
+              <span aria-hidden className="flex h-6 w-full overflow-hidden rounded-sm border border-line">
                 {[s.wall, s.wood, s.fabric, s.accent, s.woodDark].map((c, i) => (
                   <i key={i} className="flex-1" style={{ background: c }} />
                 ))}
@@ -185,6 +185,7 @@ export function FurnishPanel({ onAdded }: { onAdded?: () => void }) {
                   <label className="mx-2 mb-2 block text-[13px] text-muted">
                     Width
                     <LenInput
+                      key={`${room.id}|${i}`}
                       label={`${itemOf(p.k)!.name} width`}
                       value={sizeOf(p)[0]}
                       units={units}

@@ -238,7 +238,7 @@ export function House3D({ layout }: { layout?: Layout | null }) {
   const named =
     mode === 'top'
       ? plan.floors[floor].rooms.filter((r) => r.kind !== 'lift')
-      : sel && show.open === sel.level
+      : sel && show.open === sel.level && !furnishing
         ? plan.floors[sel.level].rooms.filter((r) => r.id === sel.id)
         : [];
   return (
@@ -411,7 +411,7 @@ export function House3D({ layout }: { layout?: Layout | null }) {
           />
           <IconButton icon="fit" label="Reset the camera" onClick={() => rig.current?.reset()} />
         </div>
-        {furnishing && <PieceBar plan={plan} className="bottom-3" />}
+        {furnishing && <PieceBar plan={plan} className="bottom-3 max-xl:bottom-16" />}
         {outside && linked && (
           <p className="absolute bottom-3 left-3 rounded bg-surface px-3 py-2 text-[13px] text-muted">
             Plain blocks are possible future houses, not designs.

@@ -103,7 +103,7 @@ export function MiniPlan({
         'z-10 flex flex-col overflow-hidden bg-surface',
         half
           ? 'absolute inset-y-0 right-0 w-[44%] border-l border-line max-md:inset-x-0 max-md:top-auto max-md:h-[44%] max-md:w-full max-md:border-t max-md:border-l-0'
-          : 'absolute right-3 bottom-16 w-[232px] rounded-md shadow-[var(--shadow-pop)] max-md:top-[104px] max-md:bottom-auto max-md:w-[148px]',
+          : 'absolute right-3 bottom-16 w-[232px] rounded-md shadow-[var(--shadow-pop)] max-md:top-[104px] max-md:bottom-auto max-md:w-[176px]',
       )}
     >
       <header className="flex items-center gap-0.5 border-b border-line py-1 pr-1 pl-3">

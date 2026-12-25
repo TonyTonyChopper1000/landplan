@@ -221,6 +221,7 @@ export function RoomsPanel() {
             <label className="text-[13px] text-muted">
               Along the road
               <LenInput
+                key={room.id}
                 label={`${room.name} width`}
                 value={w(clearBox(room, plan))}
                 units={units}
@@ -233,6 +234,7 @@ export function RoomsPanel() {
             <label className="text-[13px] text-muted">
               Back from the road
               <LenInput
+                key={room.id}
                 label={`${room.name} depth`}
                 value={d(clearBox(room, plan))}
                 units={units}
