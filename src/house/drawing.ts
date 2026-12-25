@@ -2,7 +2,9 @@
 import { fmt1 } from '@/lib/format';
 import { FT } from '@/engine/geometry';
 import { clearArea, clearBox, d, mid, openingLine, quantities, shell, w, wallsOf } from './geom';
-import { houseBoxes, stairRun } from './mesh';
+import { allFurniture } from './furniture/place';
+import { symbolOf } from './furniture/symbols';
+import { stairRun } from './mesh';
 import type { HousePlan, HouseSite, Room } from './types';
 
 export type HouseUnits = 'm' | 'ft';
@@ -81,15 +83,9 @@ export function floorDrawing(plan: HousePlan, site: HouseSite, level: number, o:
     });
   }
   if (o.furniture !== false)
-    for (const b of houseBoxes(plan))
-      if (b.level === level && ['furniture', 'soft', 'fixture', 'car', 'plant'].includes(b.kind))
-        out.push({
-          t: 'poly',
-          layer: 'FURNITURE',
-          pts: rect(b.x, b.y, b.w, b.d),
-          closed: true,
-          style: 'furniture',
-        });
+    for (const { p } of allFurniture(plan, level))
+      for (const l of symbolOf(p))
+        out.push({ t: 'poly', layer: 'FURNITURE', pts: l.pts, closed: l.closed, style: l.closed && l.fill ? 'furniture' : 'furniture-line' });
   // Walls, cut at openings.
   for (const l of wallsOf(plan, level)) {
     const t = l.thickness;

@@ -1,6 +1,8 @@
 // Turns a plan into plain boxes. The 3D views, the axonometric preview and the tests all read this one list,
 // so a wall in 3D always has the measurements of the wall in the plan.
 import { clearBox, d, mm, shell, w, wallsOf } from './geom';
+import { itemOf } from './furniture/catalog';
+import { footOf, furnitureOf, sizeOf } from './furniture/place';
 import type { Box, HousePlan, Room } from './types';
 
 export type MeshKind =
@@ -145,110 +147,115 @@ export function houseBoxes(plan: HousePlan): MeshBox[] {
   return out;
 }
 
-/** Furniture at real sizes, kept off doors by choosing the wall opposite the hall. */
+/** Plain boxes standing in for the furniture, for drawings and small previews. Same pieces and places as everywhere else. */
 function furnish(r: Room, c: Box, level: number, plan: HousePlan, top: boolean): MeshBox[] {
   const out: MeshBox[] = [];
-  const W = w(c);
-  const D = d(c);
-  const S = shell(plan);
-  const put = (kind: MeshKind, x: number, y: number, ww: number, dd: number, h: number, z = 0, tone = 0) => {
-    const bx = Math.max(c.x0, Math.min(c.x1 - ww, x));
-    const by = Math.max(c.y0, Math.min(c.y1 - dd, y));
-    if (ww > W + 1e-6 || dd > D + 1e-6) return;
-    out.push({ kind, level, x: bx, y: by, z, w: ww, d: dd, h, room: r.id, roomKind: r.kind, tone });
-  };
-  const front = Math.abs(r.box.y0 - S.y0) < 1e-4;
-  const cx = (c.x0 + c.x1) / 2;
-  const cy = (c.y0 + c.y1) / 2;
-  const far = (dd: number) => (front ? c.y0 : c.y1 - dd);
-  switch (r.kind) {
-    case 'bedroom': {
-      const bw = W * D > 11 ? 1.8 : 1.5;
-      const bed = (x: number, y: number, ww: number, dd: number, head: 'x0' | 'x1' | 'y0' | 'y1') => {
-        put('furniture', x, y, ww, dd, 0.28);
-        put('soft', x + 0.04, y + 0.04, ww - 0.08, dd - 0.08, 0.2, 0.28);
-        const p = 0.42;
-        const strip =
-          head === 'x0'
-            ? [x + 0.08, y + 0.12, p, dd - 0.24]
-            : head === 'x1'
-              ? [x + ww - p - 0.08, y + 0.12, p, dd - 0.24]
-              : head === 'y0'
-                ? [x + 0.12, y + 0.08, ww - 0.24, p]
-                : [x + 0.12, y + dd - p - 0.08, ww - 0.24, p];
-        put('soft', strip[0], strip[1], strip[2], strip[3], 0.1, 0.48, 1);
-      };
-      if (D >= 2.9) {
-        const y = far(2);
-        bed(cx - bw / 2, y, bw, 2, front ? 'y0' : 'y1');
-        for (const x of [cx - bw / 2 - 0.5, cx + bw / 2 + 0.05])
-          if (x > c.x0 && x + 0.45 < c.x1) put('furniture', x, far(0.4), 0.45, 0.4, 0.45);
-      } else bed(c.x0, cy - bw / 2, 2, bw, 'x0');
-      break;
-    }
-    case 'living': {
-      const l = Math.min(2.2, W - 1.2);
-      put('soft', cx - l / 2, far(0.9) + (front ? 0.15 : -0.15), l, 0.85, 0.42);
-      put('soft', cx - l / 2, front ? c.y0 + 0.15 : c.y1 - 0.4, l, 0.22, 0.42, 0.42, 1);
-      put('furniture', cx - 0.5, cy - 0.25, 1, 0.55, 0.38);
-      put('soft', c.x1 - 0.95, cy - 0.4, 0.8, 0.8, 0.42, 0, 1);
-      put('floor', cx - 1.1, cy - 0.8, 2.2, 1.5, 0.015, 0.002);
-      out[out.length - 1].tone = 2;
-      break;
-    }
-    case 'dining':
-      if (Math.min(W, D) >= 1.7) {
-        const tl = Math.min(1.5, W - 1.6);
-        if (tl < 0.8) break;
-        put('furniture', cx - tl / 2, cy - 0.4, tl, 0.8, 0.05, 0.7);
-        put('furniture', cx - 0.08, cy - 0.08, 0.16, 0.16, 0.7);
-        for (const k of [0.25, 0.75])
-          for (const s of [-1, 1])
-            put('soft', cx - tl / 2 + tl * k - 0.2, cy + s * 0.55 - 0.2, 0.4, 0.4, 0.45, 0, 1);
-      }
-      break;
-    case 'kitchen': {
-      put('furniture', c.x0, far(0.6), W, 0.6, 0.86);
-      put('fixture', cx - 0.3, far(0.42) + (front ? 0.08 : -0.08), 0.6, 0.42, 0.03, 0.87);
-      const right = Math.abs(r.box.x1 - S.x1) < 1e-4;
-      if (D > 2.4) {
-        put('furniture', right ? c.x1 - 0.6 : c.x0, front ? c.y0 + 0.6 : c.y1 - 2, 0.6, 1.4, 0.86);
-        put('fixture', right ? c.x0 : c.x1 - 0.65, front ? c.y0 + 0.65 : c.y1 - 1.3, 0.65, 0.65, 1.75);
-      }
-      break;
-    }
-    case 'bath':
-      put('fixture', cx - 0.19, far(0.68), 0.38, 0.68, 0.42);
-      if (D > 1.6) put('fixture', c.x0, cy - 0.25, 0.42, 0.5, 0.12, 0.72);
-      break;
-    case 'study':
-      put('furniture', cx - 0.7, far(0.6), 1.4, 0.6, 0.74);
-      put('soft', cx - 0.25, front ? c.y0 + 0.7 : c.y1 - 1.2, 0.5, 0.5, 0.46);
-      break;
-    case 'puja':
-      put('furniture', cx - 0.4, far(0.35), 0.8, 0.35, 0.9);
-      break;
-    case 'utility':
-      put('fixture', c.x0, far(0.6), 0.6, 0.6, 0.85);
-      break;
-    case 'parking':
-      put('car', cx - 0.85, Math.max(c.y0, c.y1 - 4), 1.7, Math.min(3.9, D - 0.1), 0.55, 0.28);
-      put('car', cx - 0.75, Math.max(c.y0 + 0.5, c.y1 - 3), 1.5, Math.min(2, D - 1), 0.5, 0.83, 1);
-      break;
-    case 'balcony':
-    case 'terrace':
-      put('plant', c.x0 + 0.1, c.y0 + 0.1, 0.4, 0.4, 0.7);
-      put('plant', c.x1 - 0.5, c.y0 + 0.1, 0.4, 0.4, 0.55);
-      break;
-    case 'courtyard':
-      if (level === 0) put('plant', cx - 0.45, cy - 0.45, 0.9, 0.9, 2.2);
-      break;
-    case 'stairs': {
-      if (top) break;
-      out.push(...stairBoxes(r, c, level, plan));
-      break;
-    }
+  for (const p of furnitureOf(plan, level, r)) {
+    const it = itemOf(p.k)!;
+    if (it.z !== undefined) continue;
+    const [pw, pd, ph] = sizeOf(p);
+    // Part of the piece, in its own frame: x from the left, y from the back.
+    const part = (
+      kind: MeshKind,
+      x: number,
+      y: number,
+      ww: number,
+      dd: number,
+      z: number,
+      h: number,
+      tone = 0,
+    ) => {
+      const u0 = x - pw / 2;
+      const v1 = pd / 2 - y;
+      const [a0, b0, a1, b1] = [u0, v1 - dd, u0 + ww, v1];
+      const q = ((p.rot % 360) + 360) % 360;
+      const [x0, y0, x1, y1] =
+        q === 0
+          ? [a0, b0, a1, b1]
+          : q === 90
+            ? [-b1, a0, -b0, a1]
+            : q === 180
+              ? [-a1, -b1, -a0, -b0]
+              : [b0, -a1, b1, -a0];
+      out.push({
+        kind,
+        level,
+        x: p.x + x0,
+        y: p.y + y0,
+        z,
+        w: x1 - x0,
+        d: y1 - y0,
+        h,
+        room: r.id,
+        roomKind: r.kind,
+        tone,
+      });
+    };
+    const id = p.k;
+    if (id.startsWith('bed_')) {
+      part('furniture', 0, 0, pw, 0.08, 0, 1);
+      part('furniture', 0, 0.08, pw, pd - 0.08, 0, 0.28);
+      part('soft', 0.04, 0.1, pw - 0.08, pd - 0.14, 0.28, 0.24);
+      part('soft', 0.1, 0.16, pw - 0.2, 0.42, 0.52, 0.1, 1);
+    } else if (id.startsWith('sofa') || id === 'armchair') {
+      part('soft', 0, 0, pw, 0.22, 0.08, ph - 0.12, 1);
+      part('soft', 0, 0.22, 0.17, pd - 0.22, 0.08, 0.54, 1);
+      part('soft', pw - 0.17, 0.22, 0.17, pd - 0.22, 0.08, 0.54, 1);
+      part('soft', 0.17, 0.22, pw - 0.34, pd - 0.22, 0.08, 0.38);
+    } else if (id.startsWith('dining') || id === 'coffee_table' || id === 'garden_table' || id === 'desk') {
+      const h = id === 'coffee_table' ? 0.4 : id === 'garden_table' ? 0.46 : 0.74;
+      part('furniture', 0, 0, pw, pd, h - 0.05, 0.05);
+      for (const [x, y] of [
+        [0.05, 0.05],
+        [pw - 0.1, 0.05],
+        [0.05, pd - 0.1],
+        [pw - 0.1, pd - 0.1],
+      ])
+        part('furniture', x, y, 0.05, 0.05, 0, h - 0.05);
+    } else if (/chair/.test(id)) {
+      part('soft', 0.04, 0.06, pw - 0.08, pd - 0.1, 0.38, 0.08);
+      part('soft', 0.04, 0, pw - 0.08, 0.06, 0.2, ph - 0.2, 1);
+    } else if (id === 'tv_unit') {
+      part('furniture', 0, 0, pw, pd, 0, 0.46);
+      part('glass', 0.18, 0.06, pw - 0.36, 0.04, 0.6, 0.84);
+    } else if (id === 'car') {
+      part('car', 0.13, 0.05, pw - 0.26, pd - 0.1, 0.28, 0.62);
+      part('car', 0.25, 0.4, pw - 0.5, 1.9, 0.9, 0.5, 1);
+    } else if (id === 'rug') {
+      out.push({
+        kind: 'floor',
+        level,
+        x: footOf(p).x0,
+        y: footOf(p).y0,
+        z: 0.002,
+        w: w(footOf(p)),
+        d: d(footOf(p)),
+        h: 0.012,
+        room: r.id,
+        roomKind: r.kind,
+        tone: 2,
+      });
+    } else if (/plant|planter|tree|palm|shrub/.test(id)) part('plant', 0, 0, pw, pd, 0, ph);
+    else if (/^counter|vanity/.test(id)) part('furniture', 0, 0, pw, pd, 0, 0.87);
+    else if (id === 'wc') {
+      part('fixture', 0, 0, pw, 0.18, 0, 0.8);
+      part('fixture', 0.02, 0.18, pw - 0.04, pd - 0.18, 0, 0.42);
+    } else if (id === 'shower') part('fixture', 0, 0, pw, pd, 0, 0.04);
+    else if (id === 'floor_lamp' || id === 'jhula') continue;
+    else
+      part(
+        it.category === 'Bathroom' || it.category === 'Kitchen' || it.category === 'Utility'
+          ? 'fixture'
+          : 'furniture',
+        0,
+        0,
+        pw,
+        pd,
+        0,
+        ph,
+      );
   }
+  if (r.kind === 'stairs' && !top) out.push(...stairBoxes(r, c, level, plan));
   return out;
 }
 

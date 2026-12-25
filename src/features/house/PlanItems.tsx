@@ -1,5 +1,5 @@
 // Draws the shared floor-drawing list with theme colours. The editor, the miniatures, the homepage and the viewer use it.
-import { memo } from 'react';
+import { Fragment, memo } from 'react';
 import type { Item } from '@/house/drawing';
 import type { RoomKind } from '@/house/types';
 
@@ -19,7 +19,8 @@ const STYLE: Record<string, React.SVGProps<SVGPathElement>> = {
   door: line('var(--ink)', 0.05),
   tread: line('var(--muted)', 0.015),
   'stair-arrow': line('var(--ink)', 0.022),
-  furniture: { fill: 'var(--paper)', fillOpacity: 0.55, stroke: 'var(--muted)', strokeWidth: 0.012 },
+  furniture: { fill: 'var(--paper)', fillOpacity: 0.72, stroke: 'var(--muted)', strokeWidth: 0.012 },
+  'furniture-line': line('var(--muted)', 0.01),
   dim: line('var(--muted)', 0.015),
 };
 const n = (v: number) => v.toFixed(3);
@@ -62,22 +63,39 @@ export const PlanItems = memo(function PlanItems({ items, text = true }: { items
         }
         if (!text) return null;
         const quiet = i.style === 'dim-text' || i.style === 'room-dim';
+        const named = i.style === 'room-name' || i.style === 'room-dim';
+        const pw = i.s.length * i.size * (i.style === 'room-name' ? 0.56 : 0.5) + i.size * 0.5;
         return (
-          <text
-            key={k}
-            x={n(i.x)}
-            y={n(-i.y)}
-            fontSize={n(i.size)}
-            textAnchor={i.anchor}
-            dominantBaseline="central"
-            fontWeight={i.style === 'room-name' ? 650 : 450}
-            fill={quiet ? 'var(--muted)' : 'var(--ink)'}
-            transform={i.rot ? `rotate(${-i.rot} ${n(i.x)} ${n(-i.y)})` : undefined}
-            pointerEvents="none"
-            className="num select-none"
-          >
-            {i.s}
-          </text>
+          <Fragment key={k}>
+            {named && (
+              // Names sit on a plate, so furniture behind them never cuts through the words.
+              <rect
+                x={n(i.x - pw / 2)}
+                y={n(-i.y - i.size * 0.62)}
+                width={n(pw)}
+                height={n(i.size * 1.24)}
+                rx={n(i.size * 0.25)}
+                fill="var(--paper)"
+                fillOpacity="0.82"
+                transform={i.rot ? `rotate(${-i.rot} ${n(i.x)} ${n(-i.y)})` : undefined}
+                pointerEvents="none"
+              />
+            )}
+            <text
+              x={n(i.x)}
+              y={n(-i.y)}
+              fontSize={n(i.size)}
+              textAnchor={i.anchor}
+              dominantBaseline="central"
+              fontWeight={i.style === 'room-name' ? 650 : 450}
+              fill={quiet ? 'var(--muted)' : 'var(--ink)'}
+              transform={i.rot ? `rotate(${-i.rot} ${n(i.x)} ${n(-i.y)})` : undefined}
+              pointerEvents="none"
+              className="num select-none"
+            >
+              {i.s}
+            </text>
+          </Fragment>
         );
       })}
     </>

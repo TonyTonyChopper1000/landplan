@@ -60,6 +60,17 @@ export type Opening = {
 
 export type Floor = { level: number; name: string; rooms: Room[]; openings: Opening[] };
 
+/** A piece of furniture. x, y is the middle of its footprint; rot is degrees anticlockwise in steps of 90 (0 = front to the street). */
+export type Placed = { k: string; x: number; y: number; rot: number; z?: number; w?: number; d?: number };
+/** Pieces the owner arranged in one room, measured from the room's low corner, with the room size they were set in. */
+export type RoomItems = { w: number; d: number; items: Placed[] };
+export type Decor = {
+  style?: string;
+  /** Keyed `level:room`. A room that is not listed is furnished by the rules. */
+  rooms?: Record<string, RoomItems>;
+  floors?: Record<string, string>;
+};
+
 export type HousePlan = {
   id: string;
   seed: number;
@@ -71,6 +82,7 @@ export type HousePlan = {
   floorHeight: number;
   wall: { ext: number; int: number };
   floors: Floor[];
+  decor?: Decor;
 };
 
 export type Transform = { x: number; y: number; rot: number };

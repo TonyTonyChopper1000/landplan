@@ -262,6 +262,8 @@ function bandsFor(
     else band.push(s);
   }
   if (multi && stairBand === 'mid') for (const band of [front, rear]) behindStairs(band, stairEnd, r);
+  splitLong(front, depthF);
+  splitLong(rear, depthR);
   return { front: { cells: front }, rear: { cells: rear } };
 }
 
@@ -287,6 +289,31 @@ function behindStairs(band: Cell[], end: 'l' | 'r', r: () => number) {
     return put([bath, owner]);
   }
   if (open) put([open]);
+}
+
+/**
+ * A small room on its own in a deep band would be a corridor. The spare length becomes a dressing room for the
+ * bedroom next door, or a pantry for the kitchen, entered from there.
+ */
+function splitLong(band: Cell[], depth: number) {
+  band.forEach((c, i) => {
+    if (c.type !== 'col' || c.items.length !== 1 || depth < 3.5) return;
+    const it = c.items[0];
+    const beside = [band[i - 1], band[i + 1]].filter(
+      (q): q is Extract<Cell, { type: 'big' }> =>
+        q?.type === 'big' && (q.kind === 'bedroom' || q.kind === 'kitchen'),
+    );
+    const own = beside.find((q) => q.id === it.owner) ?? (it.owner ? undefined : beside[0]);
+    if (!own) return;
+    const extra: Small = {
+      kind: 'store',
+      owner: own.id,
+      id: `store-${it.id}`,
+      name: own.kind === 'kitchen' ? 'Pantry' : 'Dressing',
+    };
+    // An attached bathroom takes the window; a room entered from the hall stays on the hall side.
+    c.items = it.owner ? [extra, it] : [it, extra];
+  });
 }
 
 function solveWidths(cells: Cell[], W: number, r: () => number): number[] | null {
@@ -339,7 +366,7 @@ function layBand(
         kind,
         name,
         box: { x0: x, x1: xe, y0: mm(a), y1: mm(b) },
-        ...(owner && kind === 'bath' ? { attachedTo: owner } : {}),
+        ...(owner && (kind === 'bath' || kind === 'store') ? { attachedTo: owner } : {}),
       });
     if (c.type === 'stairs') add('stairs', 'stairs', 'Stairs', y0, y1);
     else if (c.type === 'big') {
@@ -356,17 +383,16 @@ function layBand(
     } else {
       // items[0] is nearest the hall.
       const n = c.items.length;
-      const h = (y1 - y0) / n;
+      const D = y1 - y0;
+      const main = Math.min(2.6, Math.max(2.05, D * 0.56));
+      const store = c.items.some((s) => s.kind === 'store');
+      let from = 0;
       c.items.forEach((s, k) => {
-        const a = hallAt === 'top' ? y1 - (k + 1) * h : y0 + k * h;
-        add(
-          s.id,
-          s.kind,
-          s.name,
-          k === (hallAt === 'top' ? n - 1 : 0) ? (hallAt === 'top' ? y0 : y0) : mm(a),
-          k === (hallAt === 'top' ? 0 : n - 1) ? y1 : mm(a + h),
-          s.owner,
-        );
+        const h = n === 2 && store ? (s.kind === 'store' ? D - main : main) : D / n;
+        const to = k === n - 1 ? D : from + h;
+        const [a, z] = hallAt === 'top' ? [y1 - to, y1 - from] : [y0 + from, y0 + to];
+        add(s.id, s.kind, s.name, a, z, s.owner);
+        from = to;
       });
     }
     x = xe;
@@ -621,7 +647,8 @@ function scoreOf(
         target += Math.max(0, 1 - Math.abs(a - goal) / goal);
         shape += ratio <= 1.5 ? 1 : Math.max(0, 1 - (ratio - 1.5) / 1.5);
         n++;
-      } else if (q.kind === 'bath') shape -= ratio > 2.2 ? 0.3 : 0;
+      } else if (['bath', 'puja', 'utility', 'store'].includes(q.kind))
+        shape -= ratio > 2.2 ? Math.min(1, 0.35 + (ratio - 2.2) * 0.5) : 0;
     }
   const usable = m.usable / m.builtUp;
   const circ = m.circulation / m.builtUp;
