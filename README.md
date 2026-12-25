@@ -47,6 +47,8 @@ works without the API: everything except server-side optimization of large sites
 | `npm run e2e:projects` | Browser checks of the homepage, the wizard for every type and the projects list |
 | `npm run e2e:house` | Browser checks of the house planner, on its own and from a villa plot |
 | `npm run e2e:responsive` | Main screens at eight sizes, reduced motion and no 3D |
+| `npm run kit:add` | Adds your own Blender model to the furniture catalogue ([docs/BLENDER.md](docs/BLENDER.md)) |
+| `npm run kit:build` | Rebuilds the built-in furniture with Blender's Python module |
 | `npm run theme` | Writes `src/styles/theme.css` from the colour source |
 | `npm run screenshots` | Screenshots of every tab at 1440 px and 390 px |
 | `npm run lint` | ESLint |
@@ -96,7 +98,7 @@ Notes: the function's `maxDuration` is 60 s. Large optimizations should use
 src/
   engine/     pure TypeScript layout engine (browser worker + server): geometry, v1 port, rule-aware
               stages, site intake, DP packing, checks, finance, v2 search, LayoutResult contract
-  house/      house planner engine: brief, generator, editing, drawings, links to plots
+  house/      house planner engine: brief, generator, editing, furniture, walking and tour, drawings, links to plots
   theme/      the one source of colours, 3D materials and motion
   scene/      shared 3D models of a site and a house
   rules/      regulation data, authority profiles and Vastu preferences

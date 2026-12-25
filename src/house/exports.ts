@@ -21,6 +21,7 @@ const STYLE: Record<string, string> = {
   tread: `fill="none" stroke="${PRINT.muted}" stroke-width="0.015"`,
   'stair-arrow': `fill="none" stroke="${PRINT.ink}" stroke-width="0.02"`,
   furniture: `fill="${PRINT.paper}" stroke="${PRINT.muted}" stroke-width="0.012"`,
+  'furniture-line': `fill="none" stroke="${PRINT.muted}" stroke-width="0.01"`,
   dim: `fill="none" stroke="${PRINT.muted}" stroke-width="0.015"`,
 };
 const ROOM_FILL = PRINT.rooms as Record<string, string>;

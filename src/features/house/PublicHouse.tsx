@@ -5,7 +5,8 @@ import type { Layout } from '@/engine/types';
 import { FlatPlan } from '@/features/landing/SampleStage';
 import { areaSchedule, houseArea, len } from '@/house/drawing';
 import type { HouseRecord } from '@/house/types';
-import { House3D, WalkView } from './House3D';
+import { House3D } from './House3D';
+import { WalkView } from './WalkView';
 import { useHouse, type View } from './store';
 
 export default function PublicHouse({

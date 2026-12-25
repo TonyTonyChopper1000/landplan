@@ -1,5 +1,14 @@
 # Changelog
 
+## House planner: furnishing, new 3D and a guided tour
+- Every room comes furnished, with the same pieces in the plan, the drawings, 3D and the walkthrough. 56 pieces and 21 textures made for the planner in Blender.
+- **Furnish**: four looks, floor finishes, and a catalogue to add, drag, turn, copy and remove pieces in the plan or in 3D.
+- New house model: real openings, frames, curtains, stairs, garden, gate and street, by day or in the evening.
+- **Walk** climbs the stairs, so two and three floor houses are one walk. **Take the tour** visits every room and can be saved as a video.
+- **You are here** shows your place, direction and view on the floor plan, small or side by side.
+- Plans: long narrow bathrooms and stores are split into useful rooms, with dressing rooms and pantries.
+- An open slot for your own Blender models (`npm run kit:add`, see `docs/BLENDER.md`).
+
 ## Redesign, house planner and Vastu
 - New look across the homepage, projects, Studio, reports, viewer and guide, from one colour and type source (`DESIGN.md`). Light by default, dark kept.
 - White and sky blue throughout: website, Studio, 3D, charts and printed sheets.

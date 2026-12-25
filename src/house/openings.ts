@@ -167,7 +167,11 @@ export function placeOpenings(f: Floor, ctx: Ctx, keep: Opening[] = []): Opening
         join(living, r, 'door', doorW(ctx, r.kind), r);
     if (kitchen && !join(hub, kitchen, 'door', doorW(ctx, 'kitchen'), kitchen) && living)
       join(living, kitchen, 'door', doorW(ctx, 'kitchen'), kitchen);
-    for (const r of [...by('bath').filter((b) => !b.attachedTo), ...by('puja'), ...by('store')])
+    for (const r of [
+      ...by('bath').filter((b) => !b.attachedTo),
+      ...by('puja'),
+      ...by('store').filter((b) => !b.attachedTo),
+    ])
       if (!join(hub, r, 'door', doorW(ctx, r.kind), r) && living)
         join(living, r, 'door', doorW(ctx, r.kind), r);
     for (const r of by('courtyard')) join(hub, r, 'open', 1.8);
@@ -177,7 +181,7 @@ export function placeOpenings(f: Floor, ctx: Ctx, keep: Opening[] = []): Opening
       else if (bed) join(bed, r, 'door', 0.9, bed);
     }
   }
-  for (const b of by('bath'))
+  for (const b of [...by('bath'), ...by('store')])
     if (b.attachedTo && room(b.attachedTo)) join(room(b.attachedTo)!, b, 'door', doorW(ctx, 'bath'), b);
   for (const u of by('utility'))
     if (!(kitchen && join(kitchen, u, 'door', doorW(ctx, 'utility'), u)) && hub)

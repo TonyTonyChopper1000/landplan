@@ -29,6 +29,20 @@ const opening = z.object({
   swing: z.string().optional(),
   custom: z.boolean().optional(),
 });
+const placed = z.object({
+  k: z.string().max(60),
+  x: num,
+  y: num,
+  rot: num,
+  z: num.optional(),
+  w: num.optional(),
+  d: num.optional(),
+});
+const decor = z.object({
+  style: z.string().max(40).optional(),
+  rooms: z.record(z.string(), z.object({ w: num, d: num, items: z.array(placed).max(80) })).optional(),
+  floors: z.record(z.string(), z.string().max(40)).optional(),
+});
 const plan = z.object({
   id: z.string(),
   seed: num,
@@ -48,6 +62,7 @@ const plan = z.object({
       }),
     )
     .max(4),
+  decor: decor.optional(),
 });
 const site = z.object({
   polygon: z.array(pt).min(3),
