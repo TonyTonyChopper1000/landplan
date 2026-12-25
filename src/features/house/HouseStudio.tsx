@@ -21,7 +21,7 @@ import { PlanEditor } from './PlanEditor';
 import { useHouse, type Panel, type View } from './store';
 
 const House3D = lazy(() => import('./House3D').then((m) => ({ default: m.House3D })));
-const WalkView = lazy(() => import('./House3D').then((m) => ({ default: m.WalkView })));
+const WalkView = lazy(() => import('./WalkView').then((m) => ({ default: m.WalkView })));
 
 const PANELS: { value: Panel; label: string; icon: IconName }[] = [
   { value: 'brief', label: 'Brief', icon: 'tasks' },

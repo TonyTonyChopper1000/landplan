@@ -662,7 +662,7 @@ function bath(r: Space) {
   };
   // The largest shower that still leaves room for the WC and the basin.
   const done = [false, true].some((tight) => sizes.some((n) => fixtures(n, tight)));
-  if (!done) fixtures(null, false) || fixtures(null, true);
+  if (!done && !fixtures(null, false)) fixtures(null, true);
   r.ceiling('ceiling_light');
 }
 

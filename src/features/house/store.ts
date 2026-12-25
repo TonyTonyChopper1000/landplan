@@ -8,8 +8,12 @@ import type { Remedy } from '@/house/generate';
 import type { HouseBrief, HousePlan, HouseRecord, HouseSite, Limits } from '@/house/types';
 
 export type View = 'plan' | '3d' | 'walk' | 'compare';
-export type Panel = 'brief' | 'options' | 'rooms';
+export type Panel = 'brief' | 'options' | 'rooms' | 'furnish';
 export type Mode3 = 'cutaway' | 'exploded' | 'top' | 'site';
+/** Inside walls in 3D: full height, cut at waist height, or only their footprint. */
+export type Walls3 = 'up' | 'cut' | 'low';
+/** One piece of furniture, by its place in the room's list. */
+export type Piece = { level: number; room: string; index: number };
 type Sel = { level: number; id: string } | null;
 
 type State = {
@@ -20,6 +24,11 @@ type State = {
   view: View;
   panel: Panel;
   mode: Mode3;
+  walls: Walls3;
+  hour: 'day' | 'evening';
+  /** The plan that shows where you are, beside 3D views. */
+  mini: 'off' | 'small' | 'half';
+  piece: Piece | null;
   floor: number;
   sel: Sel;
   units: HouseUnits;
@@ -62,6 +71,10 @@ export const useHouse = create<State>()((set, get) => ({
   view: 'plan',
   panel: 'brief',
   mode: 'cutaway',
+  walls: 'up',
+  hour: 'day',
+  mini: 'small',
+  piece: null,
   floor: 0,
   sel: null,
   units: savedUnits(),
@@ -77,6 +90,7 @@ export const useHouse = create<State>()((set, get) => ({
       past: [],
       future: [],
       sel: null,
+      piece: null,
       floor: 0,
       busy: null,
       problem: null,

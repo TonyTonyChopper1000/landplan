@@ -148,3 +148,5 @@ export const STYLES: Record<StyleId, HouseStyle> = {
     bed: 'walnut',
   },
 };
+
+export const styleOf = (id?: string): HouseStyle => STYLES[(id as StyleId) ?? 'coastal'] ?? STYLES.coastal;

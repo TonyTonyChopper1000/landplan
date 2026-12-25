@@ -3,12 +3,12 @@ import type { HouseUnits } from '@/house/drawing';
 import { houseDxf, houseSheet } from '@/house/exports';
 import type { HouseRecord } from '@/house/types';
 
-const slug = (s: string) =>
+export const slug = (s: string) =>
   s
     .replace(/[^\w-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .toLowerCase() || 'house';
-function save(b: Blob, name: string) {
+export function save(b: Blob, name: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(b);
   a.download = name;

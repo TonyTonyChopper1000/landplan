@@ -85,7 +85,13 @@ export function floorDrawing(plan: HousePlan, site: HouseSite, level: number, o:
   if (o.furniture !== false)
     for (const { p } of allFurniture(plan, level))
       for (const l of symbolOf(p))
-        out.push({ t: 'poly', layer: 'FURNITURE', pts: l.pts, closed: l.closed, style: l.closed && l.fill ? 'furniture' : 'furniture-line' });
+        out.push({
+          t: 'poly',
+          layer: 'FURNITURE',
+          pts: l.pts,
+          closed: l.closed,
+          style: l.closed && l.fill ? 'furniture' : 'furniture-line',
+        });
   // Walls, cut at openings.
   for (const l of wallsOf(plan, level)) {
     const t = l.thickness;
