@@ -16,6 +16,8 @@ import { SaveState } from '@/features/shell/SaveState';
 import { facingName } from '@/lib/format';
 import { downloadHouse } from './download';
 import { SiteSketch } from './fields';
+import { FurnishPanel, keep } from './furnish';
+import { movePiece, pieceAt, removePiece, turnPiece } from '@/house/furniture/arrange';
 import { BriefPanel, CompareOptions, OptionsPanel, RoomsPanel, ShareChoice } from './panels';
 import { PlanEditor } from './PlanEditor';
 import { useHouse, type Panel, type View } from './store';
@@ -27,9 +29,11 @@ const PANELS: { value: Panel; label: string; icon: IconName }[] = [
   { value: 'brief', label: 'Brief', icon: 'tasks' },
   { value: 'options', label: 'Options', icon: 'grid' },
   { value: 'rooms', label: 'Rooms', icon: 'bed' },
+  { value: 'furnish', label: 'Furnish', icon: 'sofa' },
 ];
 
-function PanelBody({ panel }: { panel: Panel }) {
+function PanelBody({ panel, onAdded }: { panel: Panel; onAdded?: () => void }) {
+  if (panel === 'furnish') return <FurnishPanel onAdded={onAdded} />;
   return panel === 'brief' ? <BriefPanel /> : panel === 'options' ? <OptionsPanel /> : <RoomsPanel />;
 }
 
@@ -318,7 +322,24 @@ export function HouseStudio({
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         redo();
-      } else if (e.key === 'Escape' && useHouse.getState().sel) set({ sel: null });
+        return;
+      }
+      const s = useHouse.getState();
+      const plan = s.house?.plan;
+      if (s.piece && plan && s.panel === 'furnish' && s.view !== 'walk' && !mod) {
+        const p = pieceAt(plan, s.piece);
+        const step = e.shiftKey ? 0.25 : 0.05;
+        const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+        if (e.key === 'Escape') s.set({ piece: null });
+        else if (e.key === 'Delete' || e.key === 'Backspace') keep(removePiece(plan, s.piece));
+        else if (e.key.toLowerCase() === 'r') keep(turnPiece(plan, s.piece));
+        else if (by && p)
+          keep(movePiece(plan, s.piece, { x: p.x + by[0] * step, y: p.y + by[1] * step }, false));
+        else return;
+        e.preventDefault();
+        return;
+      }
+      if (e.key === 'Escape' && s.sel) set({ sel: null });
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -441,7 +462,7 @@ export function HouseStudio({
                 label="Panel"
                 size="sm"
                 value={panel}
-                onChange={(p) => set({ panel: p })}
+                onChange={(p) => set({ panel: p, piece: null })}
                 options={PANELS.map(({ value, label }) => ({ value, label }))}
                 className="flex-1"
               />
@@ -450,7 +471,7 @@ export function HouseStudio({
             <div className="min-h-0 flex-1 overflow-y-auto">
               <PanelBody panel={panel} />
             </div>
-            <div className="border-t border-line p-3">
+            <div className={cx('border-t border-line p-3', panel === 'furnish' && 'hidden')}>
               {stale && plan && busy !== 'solve' && (
                 <p className="mb-2 text-[13px] text-warn-ink">The brief changed after this plan was drawn.</p>
               )}
@@ -473,7 +494,7 @@ export function HouseStudio({
                 label="Floor"
                 size="sm"
                 value={String(floor)}
-                onChange={(v) => set({ floor: Number(v), sel: null })}
+                onChange={(v) => set({ floor: Number(v), sel: null, piece: null })}
                 options={plan.floors.map((f) => ({
                   value: String(f.level),
                   label: mobile ? ['Ground', 'First', 'Second'][f.level] : f.name,
@@ -494,7 +515,9 @@ export function HouseStudio({
               {note ??
                 (plan
                   ? view === 'plan'
-                    ? 'Drag a wall or door to move it. Select a room to type its size.'
+                    ? panel === 'furnish'
+                      ? 'Drag furniture to move it. R turns it, Delete removes it.'
+                      : 'Drag a wall or door to move it. Select a room to type its size.'
                     : view === 'compare'
                       ? 'All plans are drawn at one scale.'
                       : ''
@@ -555,7 +578,7 @@ export function HouseStudio({
             <button
               key={p.value}
               type="button"
-              onClick={() => (set({ panel: p.value }), setSheet(p.value))}
+              onClick={() => (set({ panel: p.value, piece: null }), setSheet(p.value))}
               className={cx(
                 'flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[12px]',
                 sheet === p.value ? 'text-action-ink' : 'text-ink',
@@ -572,9 +595,9 @@ export function HouseStudio({
           label="House panel"
           title={PANELS.find((p) => p.value === sheet)!.label}
           onClose={() => setSheet(null)}
-          footer={sheet === 'rooms' ? undefined : <Solve className="w-full" />}
+          footer={sheet === 'rooms' || sheet === 'furnish' ? undefined : <Solve className="w-full" />}
         >
-          <PanelBody panel={sheet} />
+          <PanelBody panel={sheet} onAdded={() => setSheet(null)} />
         </Sheet>
       )}
       {dialog === 'export' && <ExportDialog onClose={() => setDialog(null)} />}

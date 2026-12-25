@@ -122,7 +122,7 @@ function nearSides(o: THREE.Object3D, camera: THREE.Camera, plan: HousePlan, v: 
   return out;
 }
 
-export type Pick = { level: number; room: string; index?: number };
+export type Pick = { level: number; room: string; index: number };
 
 function Storey({
   plan,
@@ -195,6 +195,8 @@ function Storey({
   });
   const pick = onItem
     ? (ref: string, e: ThreeEvent<PointerEvent>) => {
+        // What hangs on a wall that is out of the way cannot be picked.
+        for (let o: THREE.Object3D | null = e.object; o; o = o.parent) if (!o.visible) return;
         const [l, room, i] = ref.split('|');
         onItem({ level: +l, room, index: +i }, e);
       }

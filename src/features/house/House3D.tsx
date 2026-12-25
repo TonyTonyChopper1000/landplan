@@ -1,6 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { useReducedMotion } from 'motion/react';
 import { Button, cx, IconButton, Notice, Segmented } from '@/components/ui/controls';
 import type { Layout } from '@/engine/types';
@@ -9,14 +9,20 @@ import { clearBox, d, mid, toLocal, toWorld, w } from '@/house/geom';
 import { len } from '@/house/drawing';
 import { HouseAxo } from '@/scene/axo';
 import { GROUND } from '@/house/nav';
-import { House, lampsOf, type Show } from '@/scene/house/House';
+import { House, lampsOf, pickKey, type Show } from '@/scene/house/House';
 import { Daylight, Finish, Lamps, qualityOf } from '@/scene/house/light';
 import { Rig, type Pose, type RigHandle } from '@/scene/Rig';
 import { PLOT_TOP, SITE_FULL, SiteModel } from '@/scene/SiteModel';
 import { useUi } from '@/state/ui';
 import { themes } from '@/theme/tokens';
 import { Tag } from '@/scene/Tag';
-import type { HouseSite } from '@/house/types';
+import { movePiece, pieceAt, problemOf, type Arranged, type Piece } from '@/house/furniture/arrange';
+import { footOf } from '@/house/furniture/place';
+import { Items } from '@/scene/house/Items';
+import type { Assets } from '@/scene/house/assets';
+import type { Materials } from '@/scene/house/materials';
+import type { HousePlan, HouseSite } from '@/house/types';
+import { keep, PieceBar } from './furnish';
 import { besidePlan, MiniPlan, type Here } from './MiniPlan';
 import { useHouse } from './store';
 import { useSceneAssets } from './useScene';
@@ -52,8 +58,106 @@ function Lens({ fov }: { fov: number }) {
   return null;
 }
 
+/** Carries a piece across the floor under the pointer. Child of the house, so it works in house metres. */
+function Carry({
+  plan,
+  site,
+  held,
+  up,
+  apart,
+  assets,
+  mats,
+  onMove,
+  onDrop,
+}: {
+  plan: HousePlan;
+  site: HouseSite;
+  held: Held;
+  /** Height of the floor above the world's ground. */
+  up: number;
+  apart: number;
+  assets: Assets;
+  mats: Materials;
+  onMove: (a: Arranged) => void;
+  onDrop: () => void;
+}) {
+  const { camera, gl, controls, invalidate } = useThree();
+  const from = useRef<{ x: number; y: number; cx: number; cy: number } | null>(null);
+  const { piece } = held;
+  useEffect(() => {
+    const c = controls as unknown as { enabled: boolean } | null;
+    if (c) c.enabled = false;
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -up);
+    const ray = new THREE.Raycaster();
+    const hit = new THREE.Vector3();
+    const on = (e: PointerEvent) => {
+      const r = gl.domElement.getBoundingClientRect();
+      ray.setFromCamera(
+        new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2),
+        camera,
+      );
+      return ray.ray.intersectPlane(floor, hit) ? toLocal({ x: hit.x, y: -hit.z }, site.transform) : null;
+    };
+    const move = (e: PointerEvent) => {
+      const p = on(e);
+      const o = pieceAt(plan, piece);
+      if (!p || !o) return;
+      from.current ??= { x: o.x - p.x, y: o.y - p.y, cx: e.clientX, cy: e.clientY };
+      const s = from.current;
+      if (Math.hypot(e.clientX - s.cx, e.clientY - s.cy) < 4) return;
+      onMove(movePiece(plan, piece, { x: p.x + s.x, y: p.y + s.y }));
+      invalidate();
+    };
+    const drop = () => onDrop();
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', drop);
+    return () => {
+      if (c) c.enabled = true;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', drop);
+      window.removeEventListener('pointercancel', drop);
+    };
+  }, [camera, gl, controls, plan, site, piece, up, onMove, onDrop, invalidate]);
+  const now = held.at?.piece && pieceAt(held.at.plan, held.at.piece);
+  const list = useMemo(() => (now ? [{ p: now }] : []), [now]);
+  return (
+    <group position-y={piece.level * (plan.floorHeight + apart)}>
+      <Items list={list} assets={assets} mats={mats} ceiling={plan.floorHeight - 0.12} />
+    </group>
+  );
+}
+type Held = { piece: Piece; at: Arranged | null };
+
+/** A frame on the floor round the picked piece. */
+function Ring({ plan, piece, apart }: { plan: HousePlan; piece: Piece; apart: number }) {
+  const p = pieceAt(plan, piece);
+  if (!p) return null;
+  const b = footOf(p);
+  const bad = problemOf(plan, piece);
+  const m = 0.05;
+  const [x0, x1, y0, y1] = [b.x0 - m, b.x1 + m, b.y0 - m, b.y1 + m];
+  const t = 0.045;
+  return (
+    <group position-y={piece.level * (plan.floorHeight + apart) + 0.02}>
+      {[
+        [(x0 + x1) / 2, y0, x1 - x0 + t, t],
+        [(x0 + x1) / 2, y1, x1 - x0 + t, t],
+        [x0, (y0 + y1) / 2, t, y1 - y0 + t],
+        [x1, (y0 + y1) / 2, t, y1 - y0 + t],
+      ].map(([x, y, a, c], i) => (
+        <mesh key={i} position={[x, 0, -y]} rotation-x={-Math.PI / 2} renderOrder={4} scale={[a, c, 1]}>
+          <planeGeometry />
+          <meshBasicMaterial color={bad ? '#c2620a' : '#0b6bd3'} toneMapped={false} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 export function House3D({ layout }: { layout?: Layout | null }) {
-  const { house, floor, sel, mode, walls, hour, units, mini, set } = useHouse();
+  const { house, floor, sel, mode, walls, hour, units, mini, panel, piece, set } = useHouse();
+  const [held, setHeld] = useState<Held | null>(null);
   const theme = useUi((s) => s.theme);
   const reduced = !!useReducedMotion();
   const [gl] = useState(hasWebGL);
@@ -67,6 +171,17 @@ export function House3D({ layout }: { layout?: Layout | null }) {
   const linked = !!(layout && house!.link && !house!.review);
   const y = (linked ? PLOT_TOP : 0) - GROUND;
   const outside = mode === 'site';
+  const furnishing = panel === 'furnish' && !outside;
+  const last = useRef<Arranged | null>(null);
+  const drop = useCallback(() => {
+    if (last.current) keep(last.current);
+    last.current = null;
+    setHeld(null);
+  }, []);
+  const carry = useCallback((at: Arranged) => {
+    last.current = at;
+    setHeld((h) => h && { ...h, at });
+  }, []);
   const pose = useMemo<Pose>(() => {
     const c = toWorld(mid(plan.footprint), site.transform);
     const span = Math.hypot(w(plan.footprint), d(plan.footprint));
@@ -175,8 +290,35 @@ export function House3D({ layout }: { layout?: Layout | null }) {
                 y={y}
                 reduced={reduced}
                 selected={outside ? null : sel}
-                onRoom={(id, level) => set({ sel: { id, level }, floor: level })}
-              />
+                onRoom={(id, level) => set({ sel: { id, level }, floor: level, piece: null })}
+                hide={held?.at ? pickKey(held.piece) : null}
+                onItem={
+                  furnishing
+                    ? (q, e) => {
+                        e.stopPropagation();
+                        set({ piece: q, sel: { level: q.level, id: q.room }, floor: q.level });
+                        setHeld({ piece: q, at: null });
+                      }
+                    : undefined
+                }
+              >
+                {held && (
+                  <Carry
+                    plan={plan}
+                    site={site}
+                    held={held}
+                    up={y + held.piece.level * (plan.floorHeight + show.apart)}
+                    apart={show.apart}
+                    assets={assets}
+                    mats={mats}
+                    onMove={carry}
+                    onDrop={drop}
+                  />
+                )}
+                {furnishing && piece && (
+                  <Ring plan={held?.at?.plan ?? plan} piece={held?.at?.piece ?? piece} apart={show.apart} />
+                )}
+              </House>
               <Finish quality={quality} inside={false} />
             </>
           )}
@@ -269,6 +411,7 @@ export function House3D({ layout }: { layout?: Layout | null }) {
           />
           <IconButton icon="fit" label="Reset the camera" onClick={() => rig.current?.reset()} />
         </div>
+        {furnishing && <PieceBar plan={plan} className="bottom-3" />}
         {outside && linked && (
           <p className="absolute bottom-3 left-3 rounded bg-surface px-3 py-2 text-[13px] text-muted">
             Plain blocks are possible future houses, not designs.

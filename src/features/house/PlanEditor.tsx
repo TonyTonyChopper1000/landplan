@@ -4,6 +4,9 @@ import { FT } from '@/engine/geometry';
 import { floorDrawing, len } from '@/house/drawing';
 import { clearBox, d, openingLine, roomOf, sharedEdge, shell, w, type WallLine } from '@/house/geom';
 import { moveOpening, moveWall, type WallRef } from '@/house/edit';
+import { movePiece, pieceAt, problemOf, type Arranged, type Piece } from '@/house/furniture/arrange';
+import { allFurniture, footOf, isSolid } from '@/house/furniture/place';
+import { keep, PieceBar } from './furnish';
 import type { HousePlan } from '@/house/types';
 import { pathOf, PlanItems } from './PlanItems';
 import { useHouse } from './store';
@@ -11,6 +14,7 @@ import { useHouse } from './store';
 type Drag =
   | { kind: 'wall'; ref: WallRef; at: number }
   | { kind: 'open'; id: string; line: WallLine; at: number }
+  | { kind: 'piece'; piece: Piece; dx: number; dy: number; moved: boolean }
   | { kind: 'pan'; x: number; y: number; vx: number; vy: number; moved: boolean };
 type Box4 = { x: number; y: number; w: number; h: number };
 
@@ -36,12 +40,14 @@ function movable(plan: HousePlan, level: number): WallRef[] {
 }
 
 export function PlanEditor() {
-  const { house, floor, sel, units, set, edit } = useHouse();
+  const { house, floor, sel, units, panel, piece, set, edit } = useHouse();
+  const furnishing = panel === 'furnish';
   const plan = house!.plan!;
   const site = house!.site;
   const svg = useRef<SVGSVGElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [trial, setTrial] = useState<{ plan: HousePlan; bad: string | null } | null>(null);
+  const [carried, setCarried] = useState<Arranged | null>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const pinch = useRef(0);
@@ -66,14 +72,27 @@ export function PlanEditor() {
   }, []);
   useEffect(() => setView(null), [size, site.width, site.depth]);
 
-  const shown = trial && !trial.bad ? trial.plan : plan;
+  const shown = carried?.plan ?? (trial && !trial.bad ? trial.plan : plan);
+  const picked = carried ? carried.piece : piece;
   const items = useMemo(
     () => floorDrawing(shown, site, floor, { units, dimensions: true, labels: true, site: true }),
     [shown, site, floor, units],
   );
   const walls = useMemo(() => movable(plan, floor), [plan, floor]);
+  // Rugs first, so what stands on them is picked before them.
+  const pieces = useMemo(() => {
+    const n = new Map<string, number>();
+    return allFurniture(shown, floor)
+      .map(({ room: r, p }) => {
+        const index = n.get(r.id) ?? 0;
+        n.set(r.id, index + 1);
+        return { id: `${r.id}|${index}`, room: r.id, index, p, b: footOf(p) };
+      })
+      .sort((a, b) => Number(isSolid(a.p.k)) - Number(isSolid(b.p.k)));
+  }, [shown, floor]);
   const f = plan.floors[floor];
   const S = shell(plan);
+  const px = v.w / size.w;
   const at = (e: { clientX: number; clientY: number }) => {
     const r = svg.current!.getBoundingClientRect();
     return {
@@ -131,6 +150,15 @@ export function PlanEditor() {
       if (drag.moved) setView({ ...v, x: drag.vx - dx, y: drag.vy - dy });
       return;
     }
+    if (drag.kind === 'piece') {
+      const q = pieceAt(plan, drag.piece);
+      if (!q) return;
+      const to = { x: p.x + drag.dx, y: p.y + drag.dy };
+      if (!drag.moved && Math.hypot(to.x - q.x, to.y - q.y) < px * 4) return;
+      drag.moved = true;
+      setCarried(movePiece(plan, drag.piece, to));
+      return;
+    }
     if (drag.kind === 'wall') {
       const to = snap(drag.ref.axis === 'v' ? p.x : p.y);
       if (to === drag.at) return;
@@ -151,23 +179,24 @@ export function PlanEditor() {
     if (!drag) return;
     if (drag.kind === 'wall' && drag.at !== drag.ref.c) edit(moveWall(plan, drag.ref, drag.at, house!));
     if (drag.kind === 'open' && trial) edit(moveOpening(plan, floor, drag.id, drag.at, house!));
+    if (drag.kind === 'piece' && carried) keep(carried);
+    setCarried(null);
     if (drag.kind === 'pan' && !drag.moved) {
       const p = at(e);
       const r = f.rooms.find((q) => p.x >= q.box.x0 && p.x <= q.box.x1 && p.y >= q.box.y0 && p.y <= q.box.y1);
-      set({ sel: r ? { level: floor, id: r.id } : null });
+      set({ sel: r ? { level: floor, id: r.id } : null, piece: null });
     }
     setDrag(null);
     setTrial(null);
   };
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && (setDrag(null), setTrial(null));
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && (setDrag(null), setTrial(null), setCarried(null));
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, []);
 
   const room = sel && sel.level === floor ? roomOf(shown.floors[floor], sel.id) : null;
   const hit = (13 / size.w) * v.w;
-  const px = v.w / size.w;
   const line = (l: { axis: 'h' | 'v'; c: number; lo: number; hi: number }) =>
     l.axis === 'v' ? { x1: l.c, x2: l.c, y1: -l.lo, y2: -l.hi } : { x1: l.lo, x2: l.hi, y1: -l.c, y2: -l.c };
   return (
@@ -184,9 +213,18 @@ export function PlanEditor() {
           if (pointers.current.size > 1) {
             setDrag(null);
             setTrial(null);
+            setCarried(null);
             return;
           }
           const el = e.target as SVGElement;
+          if (el.dataset.piece) {
+            const [id, i] = el.dataset.piece.split('|');
+            const q: Piece = { level: floor, room: id, index: Number(i) };
+            const o = pieceAt(plan, q)!;
+            const p = at(e);
+            set({ piece: q, sel: { level: floor, id } });
+            return setDrag({ kind: 'piece', piece: q, dx: o.x - p.x, dy: o.y - p.y, moved: false });
+          }
           if (el.dataset.wall) {
             const ref = walls[Number(el.dataset.wall)];
             return setDrag({ kind: 'wall', ref, at: ref.c });
@@ -200,7 +238,7 @@ export function PlanEditor() {
         }}
         onPointerMove={move}
         onPointerUp={stop}
-        onPointerCancel={() => (pointers.current.clear(), setDrag(null), setTrial(null))}
+        onPointerCancel={() => (pointers.current.clear(), setDrag(null), setTrial(null), setCarried(null))}
       >
         <PlanItems items={items} />
         {shown.floors[floor].rooms
@@ -255,7 +293,29 @@ export function PlanEditor() {
             pointerEvents="none"
           />
         )}
-        {walls.map((q, i) => (
+        {furnishing &&
+          pieces.map((q) => {
+            const on = picked?.level === floor && picked.room === q.room && picked.index === q.index;
+            const bad = on && problemOf(shown, picked);
+            const m = on ? px * 3 : 0;
+            return (
+              <rect
+                key={q.id}
+                data-piece={q.id}
+                x={q.b.x0 - m}
+                y={-q.b.y1 - m}
+                width={w(q.b) + m * 2}
+                height={d(q.b) + m * 2}
+                rx={px * 3}
+                fill={on ? 'var(--action)' : 'transparent'}
+                fillOpacity={on ? 0.12 : 1}
+                stroke={bad ? 'var(--warn)' : on ? 'var(--action)' : 'transparent'}
+                strokeWidth={px * 2}
+                className="plan-piece cursor-move"
+              />
+            );
+          })}
+        {(furnishing ? [] : walls).map((q, i) => (
           <line
             key={i}
             data-wall={i}
@@ -265,7 +325,7 @@ export function PlanEditor() {
             className={`plan-wall ${q.axis === 'v' ? 'cursor-ew-resize' : 'cursor-ns-resize'}`}
           />
         ))}
-        {f.openings
+        {(furnishing ? [] : f.openings)
           .filter((o) => o.kind !== 'open')
           .map((o) => {
             const l = openingLine(f, o, S);
@@ -307,6 +367,7 @@ export function PlanEditor() {
               : 'Let go to place it here.'}
         </div>
       )}
+      {furnishing && <PieceBar plan={shown} className="top-3" />}
       <div className="absolute right-3 bottom-3 flex gap-1 rounded bg-surface p-1 shadow-[var(--shadow-pop)]">
         <IconButton icon="zoomout" label="Zoom out" onClick={() => zoom(1 / 1.3)} />
         <IconButton icon="zoomin" label="Zoom in" onClick={() => zoom(1.3)} />

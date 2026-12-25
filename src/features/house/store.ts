@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { HouseUnits } from '@/house/drawing';
 import type { Job } from '@/house/run';
 import { rearrangeHouse, solveHouse } from '@/house/run';
+import { carryDecor, pieceAt, type Piece } from '@/house/furniture/arrange';
 import type { EditResult } from '@/house/edit';
 import type { Remedy } from '@/house/generate';
 import type { HouseBrief, HousePlan, HouseRecord, HouseSite, Limits } from '@/house/types';
@@ -12,8 +13,6 @@ export type Panel = 'brief' | 'options' | 'rooms' | 'furnish';
 export type Mode3 = 'cutaway' | 'exploded' | 'top' | 'site';
 /** Inside walls in 3D: full height, cut at waist height, or only their footprint. */
 export type Walls3 = 'up' | 'cut' | 'low';
-/** One piece of furniture, by its place in the room's list. */
-export type Piece = { level: number; room: string; index: number };
 type Sel = { level: number; id: string } | null;
 
 type State = {
@@ -62,6 +61,8 @@ const savedUnits = (): HouseUnits => {
 /** The selected room stays selected across undo and redo when it still exists. */
 const keep = (h: HouseRecord, sel: { level: number; id: string } | null) =>
   sel && h.plan?.floors[sel.level]?.rooms.some((r) => r.id === sel.id) ? sel : null;
+
+const keepPiece = (h: HouseRecord, p: Piece | null) => (p && h.plan && pieceAt(h.plan, p) ? p : null);
 
 export const useHouse = create<State>()((set, get) => ({
   house: null,
@@ -139,6 +140,7 @@ export const useHouse = create<State>()((set, get) => ({
       problem: null,
       note: null,
       sel: keep(next, get().sel),
+      piece: keepPiece(next, get().piece),
     });
     save(next);
   },
@@ -153,6 +155,7 @@ export const useHouse = create<State>()((set, get) => ({
       problem: null,
       note: null,
       sel: keep(next, get().sel),
+      piece: keepPiece(next, get().piece),
     });
     save(next);
   },
@@ -178,7 +181,8 @@ export const useHouse = create<State>()((set, get) => ({
         });
         return;
       }
-      get().commit({ options: r.options, plan: r.options[0] }, { version: 'Before new options' });
+      const options = r.options.map((o) => carryDecor(get().house?.plan, o));
+      get().commit({ options, plan: options[0] }, { version: 'Before new options' });
       set({
         busy: null,
         stale: false,
@@ -212,7 +216,10 @@ export const useHouse = create<State>()((set, get) => ({
       if (job !== j) return;
       set({ busy: null });
       if (r.ok) {
-        get().commit({ plan: r.plan }, { version: 'Before rearranging unlocked rooms' });
+        get().commit(
+          { plan: carryDecor(h.plan, r.plan, true) },
+          { version: 'Before rearranging unlocked rooms' },
+        );
         set({ note: 'Unlocked rooms rearranged. Locked rooms did not move.' });
       } else set({ note: r.reason });
     } catch {
@@ -238,7 +245,10 @@ export const useHouse = create<State>()((set, get) => ({
   },
   choose: (p) => {
     if (get().house?.plan?.id === p.id) return;
-    get().commit({ plan: p }, { version: `Before switching to ${p.title}` });
-    set({ sel: null });
+    // The look follows you from plan to plan; each plan keeps its own furniture.
+    const style = get().house?.plan?.decor?.style;
+    const plan = style ? { ...p, decor: { ...p.decor, style } } : p;
+    get().commit({ plan }, { version: `Before switching to ${p.title}` });
+    set({ sel: null, piece: null });
   },
 }));
