@@ -407,7 +407,7 @@ export function HouseStudio({
           title={crumb.back}
         >
           <Icon name="left" />
-          <Mark size={22} />
+          <Mark size={26} />
           <span className="max-w-[220px] truncate text-muted max-lg:hidden">{crumb.label}</span>
         </button>
         <span aria-hidden className="text-muted max-lg:hidden">

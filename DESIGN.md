@@ -2,6 +2,28 @@
 
 LandPlan Studio is white and sky blue. The land is a white architectural model, the sky is around it, and the interface stays quiet.
 
+## Homepage
+
+The homepage opens at blue hour: a lit house above still water, and in place of its reflection, the drawing of the same house. That is the product in one picture. The idea came from five references (Vantara, Aurelia, Homez, Luxiq, 111 West 57th): one building, very large type, and type and building sharing the frame. No image, text or layout is taken from them.
+
+- The house is modelled for this page in `scripts/landing/villa.ts` with the app's own materials and furniture: a jaali screen, a tree in an open court, and ghat steps to the water. It is an illustration, not output from the house planner. The night aerial and the living room are taken from the app.
+- The opening, the study, the aerial and the closing band stay dark in both themes through `data-scheme="dark"`. Everything else follows the theme.
+- **Marcellus**, drawn from carved Roman inscriptions, is used for homepage headings and large figures only. The app keeps Manrope.
+- Sky and water use gradients. The rest of the product still uses none.
+- The drawing appears once under the waterline when the page opens. With reduced motion it is simply there.
+
+To redraw the pictures, run `npm run dev`, then:
+
+```bash
+node scripts/landing/render.mjs shots/landing hero "az=20&fov=23&dist=58&eye=1.2&lift=-0.045&cx=1.05&lines=1&dpr=2" 1600 1040
+```
+
+```bash
+python scripts/landing/compose.py shots/landing hero public
+```
+
+`scripts/landing/scenes.mjs` takes the raw aerial and living room pictures.
+
 ## Colour decision
 
 **Chosen: white and sky blue** (background `#FFFFFF`, text `#08243C`, action `#0878BD`, selection tint `#DCF1FE`, sky `#6FC6F7`).
@@ -184,16 +206,16 @@ Light is the first-visit default. A saved choice is applied before the first pai
 
 - **Manrope** 600 to 700 for headings. **Instrument Sans** 400 to 600 for everything else. A monospace only for coordinates, ids and code. All are served from the app.
 - Figures are tabular. ₹, m², yd² and ° come from the same fonts; prime marks and arrows use a small symbols subset.
-- Homepage headline 36 to 60 px, section titles 28 to 42. App page titles 28 to 36, sections 18 to 22, body 16 to 18, controls 14 to 16, notes 12 to 13.
+- Homepage headline 48 to 148 px, section titles 34 to 68, both in Marcellus. App page titles 28 to 36, sections 18 to 22, body 16 to 18, controls 14 to 16, notes 12 to 13.
 - Sentence case. No small labels above headings.
 
 ## Shape and spacing
 
-4 px base with steps of 8, 12, 16, 24, 32 and 48. Corners 8 to 12 px in the app. The homepage uses rules and space instead of cards. Shadows only on things that float. No glass, glow, or gradient text. No gradients.
+4 px base with steps of 8, 12, 16, 24, 32 and 48. Corners 8 to 12 px in the app. The homepage uses rules and space instead of cards. Shadows only on things that float. No glass, glow, or gradient text. No gradients outside the homepage sky and water.
 
 ## Motion
 
-120 to 160 ms for press and selection, 180 to 240 ms for panels, 350 to 550 ms for the camera, eased with `cubic-bezier(0.22, 1, 0.36, 1)`. The homepage does not animate on its own; the plan answers the visitor's controls. With reduced motion every change is immediate. Scenes stop drawing when off screen.
+120 to 160 ms for press and selection, 180 to 240 ms for panels, 350 to 550 ms for the camera, eased with `cubic-bezier(0.22, 1, 0.36, 1)`. The homepage draws its reflection once on opening; after that the plan answers the visitor's controls. With reduced motion every change is immediate. Scenes stop drawing when off screen.
 
 ## What the design tools changed
 

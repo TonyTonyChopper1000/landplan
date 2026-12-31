@@ -105,7 +105,7 @@ export function TopBar() {
         className="ctl flex shrink-0 items-center justify-center gap-1 rounded p-1.5 hover:bg-sunken"
       >
         <Icon name="back" size={18} className="text-muted" />
-        <Mark size={24} />
+        <Mark size={28} />
       </a>
       <input
         aria-label="Project name"

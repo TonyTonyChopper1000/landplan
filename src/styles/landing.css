@@ -1,19 +1,196 @@
-/* The public page. Colours come from the theme, except the closing band, which stays navy in both themes. */
+/* The public page. The opening, the study, the aerial and the closing band stay dark in both themes: they set
+   data-scheme="dark", so controls and drawings inside them use the dark roles. The rest follows the theme. */
+/* Marcellus itself is loaded by site.css. */
+.lead,
+.head {
+  font-family: 'Marcellus', 'Manrope', serif;
+  font-weight: 400;
+}
 .lead {
-  font-size: clamp(36px, 4.3vw, 60px);
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.04;
+  font-size: clamp(48px, 6.7vw, 148px);
+  letter-spacing: -0.025em;
+  line-height: 0.98;
 }
 .head {
-  font-size: clamp(28px, 3vw, 42px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  font-size: clamp(34px, 4.4vw, 68px);
+  letter-spacing: -0.02em;
+  line-height: 1.04;
 }
+
+/* Opening: sky, headline, house, water. Everything hangs off the picture's width (W), so the waterline, the horizon
+   and the headline keep their places at every size. The horizon is 45.5% down the picture. */
+.dusk,
+.night,
 .closing {
-  background: #08243c;
+  --deep: #08212e;
+  color: var(--ink);
+  background-color: var(--deep);
+}
+.dusk {
+  --W: 100vw;
+  --H: calc(var(--W) * 0.65);
+  --drop: max(170px, 12.4vw);
+  position: relative;
+  overflow: hidden;
+  height: calc(var(--drop) + var(--H) + 2vw);
+  background-image: linear-gradient(
+    #0d3042 0,
+    #1f5b74 calc(var(--drop) + var(--H) * 0.12),
+    #6f9aa6 calc(var(--drop) + var(--H) * 0.3),
+    #f1cdb9 calc(var(--drop) + var(--H) * 0.455)
+  );
+}
+.dusk-copy {
+  position: relative;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: max(92px, 7.2vw) 24px 0;
+}
+@media (min-width: 1400px) {
+  .dusk-copy {
+    max-width: 92vw;
+    padding-inline: 0;
+  }
+}
+.dusk .lead span {
+  display: block;
+}
+.dusk-side {
+  position: absolute;
+  top: max(98px, 7.7vw);
+  right: 24px;
+  width: min(30vw, 440px);
+  font-size: clamp(16px, 1.25vw, 20px);
+  line-height: 1.5;
+}
+.dusk-scene {
+  position: absolute;
+  top: var(--drop);
+  left: calc(50% - var(--W) / 2);
+  width: var(--W);
+  height: var(--H);
+}
+.dusk-scene img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+.dusk-water {
+  position: absolute;
+  inset: 45.5% -100vw -4vw;
+  background: linear-gradient(#b9a9a4 0, #56808f 4%, #1b5268 20%, #103a4c 52%, var(--deep) 96%);
+}
+.dusk-lines {
+  animation: draw 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.25s both;
+}
+@keyframes draw {
+  from {
+    clip-path: inset(56% 0 44% 0);
+  }
+  to {
+    clip-path: inset(56% 0 0 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dusk-lines {
+    animation: none;
+  }
+}
+@media (max-width: 1023px) {
+  .dusk {
+    --drop: max(330px, 38vw);
+  }
+  .dusk-side {
+    position: static;
+    width: auto;
+    max-width: 52ch;
+    margin-top: 20px;
+  }
+}
+@media (max-width: 767px) {
+  /* On a phone the copy sets the height and the picture is cropped to the court and the screened room. */
+  .dusk {
+    --W: 190vw;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    background-image: linear-gradient(#0d3042 0, #1f5b74 42%, #6f9aa6 58%, #f1cdb9 72%);
+  }
+  .dusk-copy {
+    width: 100%;
+    padding-inline: 16px;
+  }
+  .dusk-scene {
+    position: relative;
+    top: auto;
+    left: auto;
+    flex: none;
+    margin: -6vw 0 0 calc(50vw - var(--W) * 0.62);
+  }
+}
+
+.btn-light,
+.btn-line {
+  display: inline-flex;
+  height: 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  padding-inline: 22px;
+  font-size: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 150ms;
+}
+.btn-light {
+  background: #ffffff;
+  color: #08243c;
+}
+.btn-light:hover {
+  background: #dbeef4;
+}
+.btn-line {
+  border: 1px solid rgb(255 255 255 / 0.7);
+  background: rgb(8 33 46 / 0.35);
   color: #ffffff;
+}
+.btn-line:hover {
+  background: rgb(8 33 46 / 0.7);
+}
+
+/* The aerial melts into the band below it. */
+.aerial {
+  display: block;
+  width: 100%;
+  height: min(92svh, 52vw);
+  min-height: 340px;
+  object-fit: cover;
+  mask-image: linear-gradient(#000 62%, transparent);
+}
+
+/* The page ends where the house began: as a drawing, the right way up. */
+.closing {
+  position: relative;
+  overflow: hidden;
+}
+.closing::before {
+  content: '';
+  position: absolute;
+  right: -6vw;
+  bottom: 0;
+  width: min(1100px, 92vw);
+  aspect-ratio: 2400 / 690;
+  background: url('/landing-lines-1200.webp') bottom / 100% auto no-repeat;
+  transform: scaleY(-1);
+  opacity: 0.5;
+}
+@media (max-width: 767px) {
+  .closing::before {
+    width: 150vw;
+    opacity: 0.28;
+  }
 }
 .faq summary::-webkit-details-marker {
   display: none;

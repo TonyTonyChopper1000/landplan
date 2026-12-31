@@ -63,7 +63,7 @@ export function ViewerPage({ id }: { id: string }) {
           {brand ? (
             <span className="h-8 w-8 shrink-0 rounded" style={{ background: brand }} aria-hidden />
           ) : (
-            <Mark size={28} />
+            <Mark size={30} />
           )}
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-display text-[18px] leading-tight font-semibold">{loaded?.name}</h1>

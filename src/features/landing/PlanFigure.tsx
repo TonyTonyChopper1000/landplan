@@ -1,5 +1,5 @@
 // A still plan in theme colours, for pages, cards and comparisons.
-import { memo } from 'react';
+import { memo, useId } from 'react';
 import { bbox, polyToPath, regionToPath } from '@/engine/geometry';
 import { apartmentKpis } from '@/engine/towers';
 import type { Layout } from '@/engine/types';
@@ -20,13 +20,13 @@ export const PlanFigure = memo(function PlanFigure({
   const pad = Math.max(b.x1 - b.x0, b.y1 - b.y0) * 0.03;
   const stroke = Math.max(b.x1 - b.x0, b.y1 - b.y0) / 700;
   const k = {
-    boundary: { plots: 0.25, open: 0.35 },
+    boundary: { plots: 0, open: 0 },
     roads: { plots: 0.3, open: 1 },
-    plots: { plots: 1, open: 0.45 },
+    plots: { plots: 1, open: 0 },
     all: { plots: 1, open: 1 },
   }[emphasis];
   const towers = apartmentKpis(layout)?.list ?? [];
-  const id = `h${Math.round(b.x1 * 10)}${layout.plots.length}`;
+  const id = useId();
   return (
     <svg
       viewBox={`${b.x0 - pad} ${-b.y1 - pad} ${b.x1 - b.x0 + pad * 2} ${b.y1 - b.y0 + pad * 2}`}
