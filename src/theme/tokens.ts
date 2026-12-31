@@ -448,7 +448,7 @@ export function themeCss(): string {
   return [
     '/* Generated from src/theme/tokens.ts by `npm run theme`. Do not edit by hand. */',
     block(':root', light, roomsLight, 'light'),
-    block(":root[data-theme='dark']", dark, roomsDark, 'dark'),
+    block(":root[data-theme='dark'],\n[data-scheme='dark']", dark, roomsDark, 'dark'),
     `@theme inline {\n${names.map((k) => `  --color-${k}: var(--${k});`).join('\n')}\n}`,
     '',
   ].join('\n\n');

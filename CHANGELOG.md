@@ -1,5 +1,13 @@
 # Changelog
 
+## Homepage redesign
+
+- A new opening: a lit house at dusk whose reflection in the water is its own line drawing, with a large headline behind it.
+- The yield study is now its own section, drawn large on a dark ground. **Plan this site** still carries the shape and area into the wizard.
+- The four steps are shown as four stages of one site. New night aerial and evening living room pictures, both from the app.
+- Homepage headings use Marcellus. The app itself is unchanged.
+- `scripts/landing/` holds the scene and scripts that draw the pictures.
+
 ## New homepage, demo developments removed
 
 - The homepage is rebuilt around a working yield study. Choose what to build, a shape and an area, and the layout engine redraws the plan. **Plan this site** opens the wizard with those values.

@@ -73,14 +73,41 @@ const goTo = (to: string) => {
   };
 };
 
-export function SiteHeader({ action = true }: { action?: boolean }) {
+/** True until the page has scrolled past its opening picture. */
+function useAtTop(on: boolean) {
+  const [top, setTop] = useState(on);
+  useEffect(() => {
+    if (!on) return;
+    const read = () => setTop(window.scrollY < 24);
+    read();
+    window.addEventListener('scroll', read, { passive: true });
+    return () => window.removeEventListener('scroll', read);
+  }, [on]);
+  return top;
+}
+
+/** `over` lets the header sit on a dark picture at the top of the page, then turn solid on scroll. */
+export function SiteHeader({ action = true, over = false }: { action?: boolean; over?: boolean }) {
   const [open, setOpen] = useState(false);
+  const clear = useAtTop(over);
   const route = useRoute();
   const here = (to: string) =>
     (route.name === 'docs' && to === '/docs') || (route.name === 'projects' && to === '/projects');
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-ground">
-      <div className="mx-auto flex h-16 max-w-[1320px] items-center gap-2 px-4 md:px-6">
+    <header
+      data-scheme={clear ? 'dark' : undefined}
+      className={cx(
+        'sticky top-0 z-40 border-b text-ink transition-colors duration-200',
+        clear ? 'border-transparent' : 'border-line bg-ground',
+        over && '-mb-[65px]',
+      )}
+    >
+      <div
+        className={cx(
+          'mx-auto flex h-16 max-w-[1320px] items-center gap-2 px-4 md:px-6',
+          over && 'min-[1400px]:max-w-[92vw] min-[1400px]:px-0!',
+        )}
+      >
         <Wordmark />
         <nav aria-label="Main" className="ml-6 hidden items-center gap-1 lg:flex">
           {NAV.map((n) => (
@@ -97,7 +124,11 @@ export function SiteHeader({ action = true }: { action?: boolean }) {
         <div className="flex-1" />
         <ThemeButton className="max-sm:hidden" />
         {action && (
-          <LinkButton to="/projects/new" variant="primary" className="max-[380px]:hidden">
+          <LinkButton
+            to="/projects/new"
+            variant={clear ? 'outline' : 'primary'}
+            className={cx('max-[380px]:hidden', clear && 'bg-transparent')}
+          >
             New project
           </LinkButton>
         )}

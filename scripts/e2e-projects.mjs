@@ -61,8 +61,10 @@ const landing = async (w, h) => {
     `${w}: landing headline`,
     await page.getByRole('heading', { level: 1, name: /See what your land can yield/ }).isVisible(),
   );
-  for (const n of ['Plan this site', 'Design a house'])
-    ok(`${w}: ${n} is on the first screen`, await page.getByRole('link', { name: n }).first().isVisible());
+  for (const n of ['Plan a site', 'Design a house']) {
+    const box = await page.getByRole('link', { name: n }).first().boundingBox();
+    ok(`${w}: ${n} is on the first screen`, !!box && box.y + box.height <= h);
+  }
   ok(
     `${w}: no sideways scroll`,
     (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) === 0,
