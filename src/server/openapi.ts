@@ -28,6 +28,7 @@ export function openApiDocument(): object {
     },
     security: [{ apiKey: [] }],
     paths: {
+      '/mcp': { post: { summary: 'Model Context Protocol endpoint (JSON-RPC 2.0, Streamable HTTP, stateless). See docs/MCP.md.', responses: { 200: ok('JSON-RPC response'), 202: { description: 'Notification accepted' } } } },
       '/health': { get: { summary: 'Health and storage mode', security: [], responses: { 200: ok('OK') } } },
       '/parcels/import': { post: { summary: 'Import GeoJSON, KML, DXF or bearings → cleaned parcel + area reconciliation', requestBody: body('ImportRequest'), responses: { 200: ok('Parcel'), 400: problem, 422: problem } } },
       '/layouts/generate': { post: { summary: 'Generate one layout synchronously (≤ 3 s budget)', parameters: [{ name: 'crs', in: 'query', schema: { enum: ['local', 'wgs84'] } }], requestBody: body('GenerateRequest'), responses: { 200: ok('LayoutResult', ref('LayoutResult')), 400: problem, 413: problem } } },

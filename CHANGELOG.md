@@ -1,5 +1,14 @@
 # Changelog
 
+## MCP server for AI agents
+- New **Model Context Protocol** server so an AI agent can drive the engine: 12 tools (import parcel, generate
+  and optimize layouts, list rules, plot schedule, exports, projects and scenarios) and 2 resources (params
+  schema, rule library). See [docs/MCP.md](docs/MCP.md).
+- Served at `POST /v1/mcp` (Streamable HTTP, stateless) on the existing API function, and over stdio with
+  `npm run mcp` (in-process engine, or forwarding to a deployment with `LANDPLAN_API_URL`).
+- Tools call the same `/v1` routes in-process, so agent results match the web app and REST API exactly; each
+  result carries provenance (engine and rules versions, input hash, seed). API keys apply; no new dependencies.
+
 ## House planner: furnishing, new 3D and a guided tour
 - Every room comes furnished, with the same pieces in the plan, the drawings, 3D and the walkthrough. 56 pieces and 21 textures made for the planner in Blender.
 - **Furnish**: four looks, floor finishes, and a catalogue to add, drag, turn, copy and remove pieces in the plan or in 3D.

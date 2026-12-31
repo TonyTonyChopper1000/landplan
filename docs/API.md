@@ -31,6 +31,7 @@ Interactive docs: `/v1/docs` · OpenAPI 3.1: `/v1/openapi.json`.
 | GET, PUT, DELETE | `/projects/:id/scenarios/:sid` | Read / update / delete a scenario |
 | POST | `/exports` | `svg`, `dxf`, `geojson`, `csv` from `params` or `scenarioId` |
 | POST | `/benchmarks/run` | Run the benchmark set → share errors |
+| POST | `/mcp` | Model Context Protocol endpoint for AI agents (see [MCP.md](MCP.md)) |
 
 ## Examples
 

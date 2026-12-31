@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "build:vercel": "npm run build && node scripts/build-vercel.mjs",
     "dev:api": "node scripts/dev-api.mjs",
+    "mcp": "node scripts/mcp.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "typecheck": "tsc -b",
     "preview": "vite preview",
