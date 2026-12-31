@@ -6,6 +6,8 @@
 - The yield study is now its own section, drawn large on a dark ground. **Plan this site** still carries the shape and area into the wizard.
 - The four steps are shown as four stages of one site. New night aerial and evening living room pictures, both from the app.
 - Homepage headings use Marcellus. The app itself is unchanged.
+- New logo icon, a jaali star divided into plots, in every top bar and the browser tab.
+- new footer with grouped links and the name reflected as an outline.
 - `scripts/landing/` holds the scene and scripts that draw the pictures.
 
 ## New homepage, demo developments removed

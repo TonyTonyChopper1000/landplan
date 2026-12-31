@@ -1,12 +1,6 @@
 /* The public page. The opening, the study, the aerial and the closing band stay dark in both themes: they set
    data-scheme="dark", so controls and drawings inside them use the dark roles. The rest follows the theme. */
-@font-face {
-  font-family: 'Marcellus';
-  src: url('./fonts/marcellus-latin-400-normal.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-}
-.stone,
+/* Marcellus itself is loaded by site.css. */
 .lead,
 .head {
   font-family: 'Marcellus', 'Manrope', serif;

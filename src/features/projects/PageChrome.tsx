@@ -4,19 +4,18 @@ import { useUi } from '@/state/ui';
 import { toggleTheme } from '@/state/actions';
 import { cx, IconButton, LinkButton } from '@/components/ui/controls';
 import { Modal } from '@/components/ui/overlays';
+import '@/styles/site.css';
 
-/** A parcel outline with one survey point. Reads at 16 px. */
-export function Mark({ size = 26 }: { size?: number }) {
+/** The logo's icon: a jaali star divided into plots and roads. The dark plots follow the text colour of the theme. */
+export function Mark({ size = 30 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className="shrink-0">
+    <svg width={size} height={size} viewBox="78 45 625 625" aria-hidden className="shrink-0">
       <path
-        d="M3 20.5 5 8.5 16 5l5 15.5z"
-        fill="var(--tint)"
-        stroke="var(--action)"
-        strokeWidth="2"
-        strokeLinejoin="round"
+        fill="var(--ink)"
+        d="M172 153H300L391 65 398 72V357H332V267H172z M413 86 483 153H611V235H413z M172 273H321V399H113L82 368z M615 280 699 368 611 461V483H410V397L615 391z M410 493H611V582H483L410 650z M300 582H372V650z"
       />
-      <circle cx="16" cy="5" r="3.4" fill="var(--accent)" />
+      <path fill="var(--accent)" d="M122 408H257V582H172V460z M265 408H372V582H265z" />
+      <path fill="#f8a755" d="M413 244H611V276L615 280V363L413 361z" />
     </svg>
   );
 }
@@ -191,31 +190,75 @@ export function useHashScroll() {
   }, []);
 }
 
+const FOOTER = [
+  {
+    title: 'Start',
+    links: [
+      { label: 'Plan a site', to: '/projects/new' },
+      { label: 'Design a house', to: '/projects/new?type=house' },
+      { label: 'Your projects', to: '/projects' },
+    ],
+  },
+  { title: 'Explore', links: NAV.filter((n) => n.to.startsWith('/#')) },
+  {
+    title: 'Reference',
+    links: [
+      { label: 'User guide', to: '/docs' },
+      { label: 'API docs', to: '/v1/docs' },
+    ],
+  },
+];
+
+/** Ends like the homepage opens: the name stands on the waterline and its outline lies below. */
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line">
-      <div className="mx-auto flex max-w-[1320px] flex-wrap items-start justify-between gap-x-10 gap-y-5 px-4 py-8 text-[14px] text-muted md:px-6">
-        <Wordmark />
-        <p className="max-w-[64ch] flex-1 basis-80">
-          Layouts are yield studies and house plans are concept drawings. They are not submission or
-          construction drawings. Rules change by government order, so check the current text and have a
-          professional review every plan.
-        </p>
-        <nav aria-label="Reference" className="flex gap-5">
-          <a
-            {...link('/docs')}
-            className="ctl inline-flex items-center text-ink underline-offset-4 hover:underline"
-          >
-            User guide
-          </a>
-          <a
-            href="/v1/docs"
-            className="ctl inline-flex items-center text-ink underline-offset-4 hover:underline"
-          >
-            API docs
-          </a>
+    <footer className="foot" data-scheme="dark">
+      <div className="mx-auto grid max-w-[1320px] gap-x-16 gap-y-12 px-4 pt-16 md:px-6 md:pt-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div>
+          <Mark size={56} />
+          <p className="mt-6 max-w-[52ch] text-[14px] leading-relaxed text-muted">
+            Layouts are yield studies and house plans are concept drawings. They are not submission or
+            construction drawings. Rules change by government order, so check the current text and have a
+            professional review every plan.
+          </p>
+        </div>
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3">
+          {FOOTER.map((g) => (
+            <div key={g.title}>
+              <h2 className="stone text-[22px]">{g.title}</h2>
+              <ul className="mt-3">
+                {g.links.map((n) => (
+                  <li key={n.to}>
+                    <a
+                      {...(n.to.startsWith('/v1') ? { href: n.to } : goTo(n.to))}
+                      className="ctl inline-flex min-h-11 items-center text-[16px] text-muted underline-offset-4 hover:text-ink hover:underline"
+                    >
+                      {n.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
       </div>
+      <svg viewBox="0 0 1200 262" className="foot-name" aria-hidden>
+        <text x="600" y="148" textAnchor="middle" textLength="1150" lengthAdjust="spacingAndGlyphs">
+          LandPlan Studio
+        </text>
+        <line x1="0" x2="1200" y1="152" y2="152" />
+        <text
+          x="600"
+          y="148"
+          textAnchor="middle"
+          textLength="1150"
+          lengthAdjust="spacingAndGlyphs"
+          transform="translate(0 304) scale(1 -1)"
+          className="foot-drawn"
+        >
+          LandPlan Studio
+        </text>
+      </svg>
     </footer>
   );
 }
