@@ -1,5 +1,5 @@
-// Captures the pictures used by the in-app guide (/docs) and the still shown while the homepage model loads.
-// Run against `vite preview`. PNGs go to OUT; convert them to WebP into public/docs and public/.
+// Captures the pictures used by the in-app guide (/docs).
+// Run against `vite preview`. PNGs go to OUT; convert them to WebP into public/docs.
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -142,25 +142,7 @@ const house = async () => {
   await p.waitForTimeout(6000);
   await shot(p, 'house-3d');
 };
-const hero = async (theme) => {
-  const p = await open(theme);
-  await p.addInitScript(() =>
-    sessionStorage.setItem('landplan:hero', JSON.stringify({ plot: 11, stage: 'site', played: true })),
-  );
-  await p.goto(BASE);
-  await p.waitForTimeout(6000);
-  // The page hides the still once the model is ready; the canvas alone becomes the next still.
-  await p
-    .locator('main canvas')
-    .first()
-    .screenshot({
-      path: `${OUT}/hero-${theme}.png`,
-      omitBackground: true,
-      style:
-        'html,body{background:transparent!important} body *{visibility:hidden!important} canvas{visibility:visible!important}',
-    });
-};
-const JOBS = { wizard, studio, three, house, light: () => hero('light'), dark: () => hero('dark') };
+const JOBS = { wizard, studio, three, house };
 const pick = process.argv.slice(2);
 await Promise.all(
   Object.entries(JOBS)

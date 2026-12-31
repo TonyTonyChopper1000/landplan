@@ -9,7 +9,7 @@ import { vastuResults } from '@/house/generate';
 import { metrics, validatePlan } from '@/house/validate';
 import type { HousePlan, HouseRecord } from '@/house/types';
 import { fmtInt, money, pct } from '@/lib/format';
-import { FlatPlan } from '@/features/landing/SampleStage';
+import { FlatPlan } from './FlatPlan';
 import { BriefFields, LenInput, SiteFields, SiteSketch } from './fields';
 import { useHouse } from './store';
 

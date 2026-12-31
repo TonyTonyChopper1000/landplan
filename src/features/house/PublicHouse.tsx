@@ -2,7 +2,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Segmented } from '@/components/ui/controls';
 import type { Layout } from '@/engine/types';
-import { FlatPlan } from '@/features/landing/SampleStage';
+import { FlatPlan } from './FlatPlan';
 import { areaSchedule, houseArea, len } from '@/house/drawing';
 import type { HouseRecord } from '@/house/types';
 import { House3D } from './House3D';

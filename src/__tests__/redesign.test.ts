@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { defaultParams } from '@/engine/defaults';
+import { fromQuery } from '@/features/projects/NewProject';
 import { sources } from '@/features/regulations/SourceList';
 import { checkState } from '@/lib/checkState';
 import { crore } from '@/lib/format';
@@ -107,5 +108,13 @@ describe('stored data', () => {
     expect(
       JSON.stringify(json(await call('GET', `/projects/${pid}`, undefined, 'include=params&view=public'))),
     ).not.toContain('hse_1');
+  });
+});
+
+describe('homepage to wizard', () => {
+  it('passes on a readable shape and size and ignores the rest', () => {
+    expect(fromQuery('?type=plots&shape=rect&acres=20')).toEqual({ shape: 'rect', acres: 20 });
+    expect(fromQuery('?shape=star&acres=-4')).toEqual({});
+    expect(fromQuery('')).toEqual({});
   });
 });

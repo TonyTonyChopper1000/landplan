@@ -1,4 +1,4 @@
-// The homepage sample: an ordinary layout plus an ordinary house solved for whichever plot is picked.
+// The worked example used by the guide, the wizard and the house picture on the homepage.
 import { useEffect, useRef, useState } from 'react';
 import { generate } from '@/engine/layout';
 import type { Layout, Plot } from '@/engine/types';
@@ -8,7 +8,6 @@ import { solveHouse } from '@/house/run';
 import type { HouseRecord } from '@/house/types';
 import { sampleParams } from '@/state/sample';
 
-export type Stage = 'site' | 'plot' | 'plan' | '3d';
 export const SAMPLE_PLOT = 11;
 const TRIES = 1600;
 
@@ -16,7 +15,7 @@ let layout: Layout | null = null;
 export const sampleLayout = () => (layout ??= generate(sampleParams()));
 
 const solved = new Map<number, HouseRecord>();
-/** Same seed and same brief every time, so the homepage and the Studio show the same house. */
+/** Same seed and same brief every time, so the homepage, the wizard and the Studio show the same house. */
 export async function sampleHouse(plot: Plot, signal?: AbortSignal): Promise<HouseRecord> {
   const done = solved.get(plot.no);
   if (done) return done;
@@ -66,24 +65,3 @@ export function useSampleHouse(no: number): { house: HouseRecord | null; error: 
   if (state.house) last.current = state.house;
   return { house: state.no === no ? state.house : null, error: state.no === no ? state.error : null, plot };
 }
-
-const KEY = 'landplan:hero';
-export type HeroMemory = { plot: number; stage: Stage; played: boolean };
-export function recall(): HeroMemory {
-  try {
-    const m = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as HeroMemory | null;
-    if (m && ['site', 'plot', 'plan', '3d'].includes(m.stage)) return m;
-  } catch {
-    /* fall through */
-  }
-  return { plot: SAMPLE_PLOT, stage: '3d', played: false };
-}
-export function remember(m: HeroMemory) {
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify(m));
-  } catch {
-    /* private mode */
-  }
-}
-
-export { hasWebGL } from '@/lib/webgl';

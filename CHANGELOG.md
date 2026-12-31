@@ -1,6 +1,13 @@
 # Changelog
 
+## New homepage, demo developments removed
+
+- The homepage is rebuilt around a working yield study. Choose what to build, a shape and an area, and the layout engine redraws the plan. **Plan this site** opens the wizard with those values.
+- The homepage no longer loads 3D. It uses one still image and drawings made by the engine.
+- Removed the invented developments (Kothwalguda Greens, Aranya Villas, Mango Meadows Farms, Skyline Heights), their `/view/demo-*` pages, their screenshots and `scripts/render-shots.mjs`.
+
 ## MCP server for AI agents
+
 - New **Model Context Protocol** server so an AI agent can drive the engine: 12 tools (import parcel, generate
   and optimize layouts, list rules, plot schedule, exports, projects and scenarios) and 2 resources (params
   schema, rule library). See [docs/MCP.md](docs/MCP.md).
@@ -10,6 +17,7 @@
   result carries provenance (engine and rules versions, input hash, seed). API keys apply; no new dependencies.
 
 ## House planner: furnishing, new 3D and a guided tour
+
 - Every room comes furnished, with the same pieces in the plan, the drawings, 3D and the walkthrough. 56 pieces and 21 textures made for the planner in Blender.
 - **Furnish**: four looks, floor finishes, and a catalogue to add, drag, turn, copy and remove pieces in the plan or in 3D.
 - New house model: real openings, frames, curtains, stairs, garden, gate and street, by day or in the evening.
@@ -19,6 +27,7 @@
 - An open slot for your own Blender models (`npm run kit:add`, see `docs/BLENDER.md`).
 
 ## Redesign, house planner and Vastu
+
 - New look across the homepage, projects, Studio, reports, viewer and guide, from one colour and type source (`DESIGN.md`). Light by default, dark kept.
 - White and sky blue throughout: website, Studio, 3D, charts and printed sheets.
 - Homepage: a full-screen sky with a real-time 3D sample you can turn, zoom and pick plots in, with live 3D models further down.
@@ -28,12 +37,14 @@
 - Fixed: apartments above ten floors could not be saved online.
 
 ## Real land boundary and satellite plan
+
 - New-project wizard: **Land boundary** — keep a standard shape, or trace the corners on satellite imagery,
   jump to pasted coordinates, or import KML / GeoJSON / DXF. The layout is generated on the exact boundary.
 - Studio: **Satellite** toggle draws the generated layout (plots by status, roads, open space, boundary) on
   Esri imagery for traced or KML-imported parcels, with hover details and an opacity slider. No new dependencies.
 
 ## 3D Render mode and public viewer
+
 - 3D tab: **Massing / Render** toggle. Massing is unchanged (default); **Generate render** builds a detailed,
   project-type-aware scene with a progress bar. Lazy-loaded; the main bundle does not grow.
 - Shared scene kit: roads at true width with centre/edge lines, zebra crossings, stop lines, pink paver
@@ -59,12 +70,14 @@
 - `scripts/render-shots.mjs` captures every view per project type.
 
 ## Pages, project types and Neon sync
+
 - Landing page, projects list, new-project wizard with Generate (live preview), project Overview dashboard.
 - Project types: residential plots, gated villa community, farm plots — each with its own defaults and details.
 - Projects and scenarios sync to Postgres/Neon through the API (browser storage fallback); automatic schema creation.
 - Node 22 runtime for the Vercel function.
 
 ## Backend for Vercel + engine v2 stages
+
 - API `/v1` (generate, optimize jobs + SSE, parcels import, rules, projects/scenarios, exports, benchmarks, OpenAPI).
 - Postgres storage via `DATABASE_URL`, migrations and rules seed; in-memory fallback.
 - Site intake (WGS84 → UTM 44N, DXF, Bowditch traverse, clean-up, reconciliation), area-balance guarantee,
@@ -72,8 +85,10 @@
 - Large sites optimize on the server from the web app.
 
 ## Frontend fixes
+
 - Undo no-op steps, schedule render loop, mobile overflow; optimizer 5 s → 1.4 s; lazy-loaded heavy tabs.
 
 ## Phase 1–8 (frontend)
+
 - Engine port with parity tests, rules library, shell and design system, Studio, Feasibility,
   Regulations, Schedule, Financials, constraints and parcel editor, 3D massing, Compare, exports, assistant.

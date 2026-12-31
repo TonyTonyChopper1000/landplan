@@ -1,19 +1,12 @@
-// The buyer's page: /view/:projectId, and /view/demo-plots|villas|farm|apartments. Read-only: there is nothing here that edits.
+// The buyer's page: /view/:projectId. Read-only: there is nothing here that edits.
 import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Button, Empty } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
 import { generate } from '@/engine/layout';
-import { mulberry32 } from '@/engine/prng';
-import type { Layout, PlotStatus } from '@/engine/types';
+import type { Layout } from '@/engine/types';
 import { loadProject } from '@/features/projects/repo';
 import { Mark, ThemeButton } from '@/features/projects/PageChrome';
-import {
-  defaultDetails,
-  paramsFor,
-  TYPE_INFO,
-  type ProjectDetails,
-  type ProjectType,
-} from '@/features/projects/types';
+import { TYPE_INFO, type ProjectDetails, type ProjectType } from '@/features/projects/types';
 import type { HouseRecord } from '@/house/types';
 
 const RenderView = lazy(() => import('./RenderView'));
@@ -24,53 +17,6 @@ type Loaded = { name: string; details: Partial<ProjectDetails>; id?: string; hou
   | { type: 'house'; layout: null }
 );
 
-const DEMO_NAMES: Record<ProjectType, string> = {
-  plots: 'Kothwalguda Greens',
-  villas: 'Aranya Villas',
-  farm: 'Mango Meadows Farms',
-  apartments: 'Skyline Heights',
-};
-
-function demo(type: ProjectType, lake = false): Loaded {
-  const details: ProjectDetails = {
-    ...defaultDetails(type),
-    village: type === 'farm' ? 'Chevella' : 'Shankarpally',
-    location: 'Rangareddy',
-    surveyNos: '112/A, 113, 114/1',
-  };
-  const params0 = paramsFor(type, DEMO_NAMES[type], details);
-  // Optional lake (demo-*-lake): an irregular pond in the north-east, so the 3D shows water from the layout.
-  const params = lake
-    ? {
-        ...params0,
-        constraints: [
-          {
-            id: 'demo-lake',
-            kind: 'lake' as const,
-            lakeHa: 0.45,
-            pts: Array.from({ length: 18 }, (_, i) => {
-              const a = (i / 18) * Math.PI * 2;
-              const r = 38 + 7 * Math.sin(a * 3 + 0.6) + 4 * Math.cos(a * 5);
-              return { x: 95 + Math.cos(a) * r * 1.25, y: 40 + Math.sin(a) * r * 0.85 };
-            }),
-          },
-        ],
-      }
-    : params0;
-  const layout0 = generate(params);
-  // Sprinkle a believable sales state so status colours mean something.
-  const r = mulberry32(5);
-  const inventory: Record<number, { status?: PlotStatus }> = {};
-  for (const p of layout0.plots) {
-    const x = r();
-    if (x < 0.22) inventory[p.no] = { status: 'Sold' };
-    else if (x < 0.32) inventory[p.no] = { status: 'Booked' };
-    else if (x < 0.36) inventory[p.no] = { status: 'Held' };
-  }
-  const layout = generate({ ...params, inventory });
-  return { layout, type, name: DEMO_NAMES[type], details, houses: [] };
-}
-
 export function ViewerPage({ id }: { id: string }) {
   const [state, setState] = useState<Loaded | null | 'missing' | 'failed'>(null);
   const [inside, setInside] = useState<HouseRecord | null>(null);
@@ -78,11 +24,6 @@ export function ViewerPage({ id }: { id: string }) {
   useEffect(() => {
     let alive = true;
     setState(null);
-    const m = /^demo-(plots|villas|farm|apartments)(-lake)?$/.exec(id);
-    if (m) {
-      setState(demo(m[1] as ProjectType, !!m[2]));
-      return;
-    }
     loadProject(id, 'public')
       .then((b) => {
         if (!alive) return;
