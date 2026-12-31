@@ -10,8 +10,8 @@ import type { Units } from '@/lib/format';
 import type { SceneCtx } from './kit/ctx';
 import { useRender } from './store';
 
-export const FONT = '/fonts/Manrope-SemiBold.ttf';
-export const FONT_BOLD = '/fonts/Manrope-Bold.ttf';
+export const FONT = '/fonts/Inter-SemiBold.ttf';
+export const FONT_BOLD = '/fonts/Inter-Bold.ttf';
 
 /** Rotate text so its "up" points away from the hero camera (which sits outside the gate). */
 export function readable(ctx: SceneCtx, rz: number) {
