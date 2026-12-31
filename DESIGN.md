@@ -8,7 +8,7 @@ The homepage opens at blue hour: a lit house above still water, and in place of 
 
 - The house is modelled for this page in `scripts/landing/villa.ts` with the app's own materials and furniture: a jaali screen, a tree in an open court, and ghat steps to the water. It is an illustration, not output from the house planner. The night aerial and the living room are taken from the app.
 - The opening, the study, the aerial and the closing band stay dark in both themes through `data-scheme="dark"`. Everything else follows the theme.
-- **Marcellus**, drawn from carved Roman inscriptions, is used for homepage headings and large figures only. The app keeps Manrope.
+- Headings and large figures are Inter at 600, set tight.
 - Sky and water use gradients. The rest of the product still uses none.
 - The drawing appears once under the waterline when the page opens. With reduced motion it is simply there.
 
@@ -204,9 +204,9 @@ Light is the first-visit default. A saved choice is applied before the first pai
 
 ## Type
 
-- **Manrope** 600 to 700 for headings. **Instrument Sans** 400 to 600 for everything else. A monospace only for coordinates, ids and code. All are served from the app.
-- Figures are tabular. ₹, m², yd² and ° come from the same fonts; prime marks and arrows use a small symbols subset.
-- Homepage headline 48 to 148 px, section titles 34 to 68, both in Marcellus. App page titles 28 to 36, sections 18 to 22, body 16 to 18, controls 14 to 16, notes 12 to 13.
+- **Inter** for everything: 600 to 700 for headings, 400 to 600 for the rest, with its optical sizes. Coordinates, ids and code use its tabular figures and slashed zero. It is served from the app. Printed sheets (PDF, SVG, DXF) keep the standard Helvetica set.
+- Figures are tabular. ₹, m², yd² and °, prime marks and arrows are all Inter.
+- Homepage headline 44 to 136 px, section titles 32 to 60. App page titles 28 to 36, sections 18 to 22, body 16 to 18, controls 14 to 16, notes 12 to 13.
 - Sentence case. No small labels above headings.
 
 ## Shape and spacing

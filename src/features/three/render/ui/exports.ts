@@ -37,11 +37,11 @@ function drawStamp(g: CanvasRenderingContext2D, w: number, h: number, s: StampIn
   g.fillStyle = grad;
   g.fillRect(0, h - band * 2, w, band * 2);
   g.fillStyle = '#ffffff';
-  g.font = `600 ${15 * k}px 'Manrope', system-ui, sans-serif`;
+  g.font = `600 ${15 * k}px 'Inter', system-ui, sans-serif`;
   g.textBaseline = 'bottom';
   g.fillText(`${s.name}  ·  ${stampLine(s)}`, pad, h - pad);
   if (s.attribution) {
-    g.font = `500 ${11 * k}px 'Instrument Sans', system-ui, sans-serif`;
+    g.font = `500 ${11 * k}px 'Inter', system-ui, sans-serif`;
     g.textAlign = 'right';
     g.fillStyle = 'rgba(255,255,255,0.9)';
     g.fillText(s.attribution, w - pad, h - pad);

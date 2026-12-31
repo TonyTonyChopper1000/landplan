@@ -5,7 +5,7 @@
 - A new opening: a lit house at dusk whose reflection in the water is its own line drawing, with a large headline behind it.
 - The yield study is now its own section, drawn large on a dark ground. **Plan this site** still carries the shape and area into the wizard.
 - The four steps are shown as four stages of one site. New night aerial and evening living room pictures, both from the app.
-- Homepage headings use Marcellus. The app itself is unchanged.
+- Inter is now the only typeface, on the homepage, in the app, in 3D labels and on saved pictures.
 - New logo icon, a jaali star divided into plots, in every top bar and the browser tab.
 - new footer with grouped links and the name reflected as an outline.
 - `scripts/landing/` holds the scene and scripts that draw the pictures.

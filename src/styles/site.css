@@ -1,13 +1,7 @@
-/* Shared by the public pages: the display face and the footer. */
-@font-face {
-  font-family: 'Marcellus';
-  src: url('./fonts/marcellus-latin-400-normal.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-}
+/* Shared by the public pages: large text and the footer. */
 .stone {
-  font-family: 'Marcellus', 'Manrope', serif;
-  font-weight: 400;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 
 /* Footer: the name above the waterline, its outline below. */
@@ -21,8 +15,9 @@
   display: block;
   width: 100%;
   margin-top: clamp(40px, 6vw, 96px);
-  font-family: 'Marcellus', serif;
-  font-size: 158px;
+  font-size: 154px;
+  font-weight: 600;
+  letter-spacing: -0.045em;
   fill: #edf7fe;
 }
 .foot-name line {
