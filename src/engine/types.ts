@@ -71,7 +71,8 @@ export type Params = {
     park: number;
     util: number;
     social: number;
-    placement: 'central' | 'distributed' | 'buffer';
+    /** 'vastu' starts at the north-east and uses the south-west only when nothing else is left. */
+    placement: 'central' | 'distributed' | 'buffer' | 'vastu';
     minPocket: number;
   };
   built: { floors: number; floorHeight: number; setbacks: boolean };
@@ -149,7 +150,14 @@ export type RoadRun = {
   carriageway: string;
 };
 
-export type Buffer = { id: string; kind: ConstraintKind; rule: string; region: Region; area: number; label: string };
+export type Buffer = {
+  id: string;
+  kind: ConstraintKind;
+  rule: string;
+  region: Region;
+  area: number;
+  label: string;
+};
 
 export type AreaLine = { key: string; label: string; m2: number };
 

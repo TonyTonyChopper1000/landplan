@@ -54,7 +54,7 @@ const PALETTE: Record<TreeKind, [string, number][]> = {
   mango: [['#2c5524', 3], ['#36632a', 2], ['#28491f', 2]],
   teak: [['#5a7a33', 2], ['#6a8740', 1]],
   sanders: [['#40652d', 1]],
-  gulmohar: [['#c4482e', 3], ['#d25a33', 1], ['#4a7531', 2]],
+  gulmohar: [['#f0f5fa', 3], ['#dcebf7', 1], ['#4a7531', 2]],
   jacaranda: [['#8670bd', 3], ['#977fca', 1], ['#4c7834', 2]],
   palm: [['#4a7a32', 1]],
   coconut: [['#557f35', 1]],
@@ -281,9 +281,9 @@ export function buildLamps(lamps: Lamp[], mats: Mats, tex: Textures): { group: T
     });
   }
   // Glow halos (sprites) and light pools on the ground — additive, scaled by the night factor.
-  const halo = new THREE.PointsMaterial({ map: tex.glow, color: '#ffd29a', size: 1.7, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+  const halo = new THREE.PointsMaterial({ map: tex.glow, color: '#fff1d0', size: 1.7, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
   const haloPos = new Float32Array(lamps.length * 3);
-  const poolMat = new THREE.MeshBasicMaterial({ map: tex.glow, color: '#b98552', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const poolMat = new THREE.MeshBasicMaterial({ map: tex.glow, color: '#a8b4bd', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   const poolGeo = new THREE.PlaneGeometry(1, 1);
   poolGeo.rotateX(-Math.PI / 2);
   const pools = new THREE.InstancedMesh(poolGeo, poolMat, lamps.length);

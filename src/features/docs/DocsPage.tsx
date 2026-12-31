@@ -1,34 +1,112 @@
-import { useEffect, useMemo, useState } from 'react';
-import { link, navigate } from '@/router';
-import { Wordmark } from '@/features/projects/PageChrome';
-import { useUi } from '@/state/ui';
-import { toggleTheme } from '@/state/actions';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, cx, LinkButton } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
+import { Modal } from '@/components/ui/overlays';
+import { SiteFooter, SiteHeader } from '@/features/projects/PageChrome';
+import { navigate } from '@/router';
 import { SECTIONS_1 } from './content1';
 import { SECTIONS_2 } from './content2';
 
-const SECTIONS = [...SECTIONS_1, ...SECTIONS_2];
+export const SECTIONS = [...SECTIONS_1, ...SECTIONS_2];
 const GROUPS = Array.from(new Set(SECTIONS.map((s) => s.group)));
 
-export function DocsPage({ section }: { section?: string }) {
-  const theme = useUi((s) => s.theme);
-  const [active, setActive] = useState(section ?? SECTIONS[0].id);
+function Contents({ active, go, big }: { active: string; go: (id: string) => void; big?: boolean }) {
   const [q, setQ] = useState('');
+  const text = useRef<Record<string, string>>({});
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return s ? SECTIONS.filter((x) => x.title.toLowerCase().includes(s) || x.group.toLowerCase().includes(s)) : SECTIONS;
+    if (!s) return SECTIONS;
+    // Search what is on the page, so every word in the guide can be found.
+    return SECTIONS.filter((x) =>
+      (text.current[x.id] ??=
+        document.getElementById(x.id)?.textContent?.toLowerCase() ?? x.title.toLowerCase()).includes(s),
+    );
   }, [q]);
+  return (
+    <nav aria-label="Guide contents">
+      <label className="ctl mb-5 flex h-10 items-center gap-2 rounded border border-line-strong bg-surface px-3 focus-within:outline-2 focus-within:outline-focus">
+        <Icon name="search" size={16} className="text-muted" />
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search the guide"
+          aria-label="Search the guide"
+          className="w-full min-w-0 bg-transparent text-[15px] outline-none"
+        />
+      </label>
+      <p role="status" className={cx('mb-3 text-[14px] text-muted', !q.trim() && 'sr-only')}>
+        {q.trim()
+          ? shown.length
+            ? `${shown.length} ${shown.length === 1 ? 'section mentions' : 'sections mention'} “${q.trim()}”`
+            : `Nothing mentions “${q.trim()}”`
+          : ''}
+      </p>
+      {GROUPS.map((g) => {
+        const items = shown.filter((s) => s.group === g);
+        if (!items.length) return null;
+        return (
+          <div key={g} className="mb-5">
+            <h2 className="mb-1 text-[14px] font-semibold">{g}</h2>
+            <ul>
+              {items.map((s) => (
+                <li key={s.id}>
+                  <a
+                    href={`/docs/${s.id}`}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                      e.preventDefault();
+                      go(s.id);
+                    }}
+                    aria-current={active === s.id ? 'true' : undefined}
+                    className={cx(
+                      'ctl flex items-center rounded px-2 text-[15px]',
+                      big ? 'min-h-11' : 'min-h-8 py-1',
+                      active === s.id
+                        ? 'bg-tint font-medium text-action-ink'
+                        : 'text-muted hover:bg-sunken hover:text-ink',
+                    )}
+                  >
+                    {s.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
 
+export function DocsPage({ section }: { section?: string }) {
+  const [active, setActive] = useState(section ?? SECTIONS[0].id);
+  const [menu, setMenu] = useState(false);
+  // Pictures load after the first scroll and push the target down, so hold it until they settle or the reader moves.
   useEffect(() => {
-    if (section) document.getElementById(section)?.scrollIntoView({ block: 'start' });
+    if (!section) return;
+    const el = document.getElementById(section);
+    if (!el) return;
+    const jump = () => el.scrollIntoView({ block: 'start' });
+    jump();
+    const ro = new ResizeObserver(jump);
+    ro.observe(document.querySelector('article')!);
+    const stop = () => ro.disconnect();
+    const t = setTimeout(stop, 2500);
+    window.addEventListener('wheel', stop, { once: true, passive: true });
+    window.addEventListener('touchstart', stop, { once: true, passive: true });
+    window.addEventListener('keydown', stop, { once: true });
+    return () => (stop(), clearTimeout(t));
   }, [section]);
   useEffect(() => {
     const io = new IntersectionObserver(
       (entries) => {
-        const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        const vis = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
         if (vis[0]) setActive(vis[0].target.id);
       },
-      { rootMargin: '-80px 0px -65% 0px' },
+      { rootMargin: '-180px 0px -60% 0px' },
     );
     SECTIONS.forEach((s) => {
       const el = document.getElementById(s.id);
@@ -37,110 +115,54 @@ export function DocsPage({ section }: { section?: string }) {
     return () => io.disconnect();
   }, []);
   const go = (id: string) => {
-    history.replaceState(null, '', `/docs/${id}`);
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setMenu(false);
     setActive(id);
+    navigate(`/docs/${id}`);
   };
-  const idx = SECTIONS.findIndex((s) => s.id === active);
-
+  const at = SECTIONS.find((s) => s.id === active);
   return (
-    <div className="docs-font min-h-full bg-asphalt">
-      <header className="sticky top-0 z-30 border-b border-line bg-asphalt/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-4 px-4 md:px-6">
-          <Wordmark />
-          <span className="hidden text-lane-dim sm:inline">/</span>
-          <span className="hidden font-semibold sm:inline">Docs</span>
-          <div className="flex-1" />
-          <a {...link('/projects')} className="hidden text-[14px] text-lane-dim hover:text-lane sm:inline">
-            Projects
-          </a>
-          <a {...link('/projects/new')} className="inline-flex h-9 shrink-0 items-center rounded-full bg-signal px-4 text-[14px] font-semibold whitespace-nowrap text-[#140800]">
-            New project
-          </a>
-          <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className="rounded-full p-2 text-lane-dim hover:text-lane">
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-          </button>
-        </div>
-      </header>
-      <div className="mx-auto grid max-w-[1280px] gap-10 px-4 md:grid-cols-[250px_minmax(0,1fr)] md:px-6">
-        <aside className="hidden md:block">
-          <nav aria-label="Docs sections" className="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto py-8 pr-2">
-            <label className="mb-5 flex h-9 items-center gap-2 rounded-[6px] border border-line bg-asphalt-2 px-2.5 focus-within:border-signal">
-              <Icon name="search" size={14} className="text-lane-dim" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search docs" aria-label="Search docs" className="w-full bg-transparent text-[14px] outline-none" />
-            </label>
-            {GROUPS.map((g) => {
-              const items = shown.filter((s) => s.group === g);
-              if (!items.length) return null;
-              return (
-                <div key={g} className="mb-6">
-                  <div className="mb-2 text-[12px] font-bold tracking-wide text-lane-dim uppercase">{g}</div>
-                  <ul className="space-y-0.5 border-l border-line">
-                    {items.map((s) => (
-                      <li key={s.id}>
-                        <a
-                          href={`/docs/${s.id}`}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            go(s.id);
-                          }}
-                          aria-current={active === s.id ? 'true' : undefined}
-                          className={`-ml-px block border-l-2 py-1.5 pl-3 text-[14.5px] transition-colors ${active === s.id ? 'border-signal font-semibold text-lane' : 'border-transparent text-lane-dim hover:text-lane'}`}
-                        >
-                          {s.title}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </nav>
-        </aside>
-        <main className="min-w-0 py-8 md:py-10">
-          <label className="mb-6 block md:hidden">
-            <span className="sr-only">Jump to section</span>
-            <select value={active} onChange={(e) => go(e.target.value)} className="h-10 w-full rounded-[6px] border border-line bg-asphalt-2 px-3 text-[15px]">
-              {GROUPS.map((g) => (
-                <optgroup key={g} label={g}>
-                  {SECTIONS.filter((s) => s.group === g).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.title}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
-          <div className="mb-10">
-            <div className="text-[13px] font-bold tracking-wide text-signal uppercase">User guide</div>
-            <h1 className="mt-1 text-[clamp(32px,4vw,48px)] leading-tight font-bold">How to use LandPlan Studio</h1>
-            <p className="mt-2 max-w-[60ch] text-[17px] text-lane-dim">From an empty parcel to a checked, priced layout: every screen, panel and export, step by step.</p>
+    <div className="min-h-full bg-ground">
+      <SiteHeader />
+      <div className="sticky top-16 z-30 border-b border-line bg-ground px-4 py-1.5 lg:hidden">
+        <Button onClick={() => setMenu(true)} className="-mx-2 max-w-full">
+          <Icon name="list" />
+          <span className="truncate">{at?.title}</span>
+          <Icon name="down" size={16} />
+        </Button>
+      </div>
+      <Modal open={menu} onClose={() => setMenu(false)} title="Contents">
+        <Contents active={active} go={(id) => setTimeout(() => go(id), 30) && setMenu(false)} big />
+      </Modal>
+      <div className="mx-auto grid max-w-[1320px] gap-14 px-4 md:px-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+        <aside className="max-lg:hidden">
+          <div className="sticky top-16 max-h-[calc(100dvh-4rem)] overflow-y-auto py-8 pr-2 pl-0.5">
+            <Contents active={active} go={go} />
           </div>
-          <article className="docs-prose max-w-[820px]">
+        </aside>
+        <main id="main" className="min-w-0 py-8 md:py-12">
+          <h1 className="font-display text-[32px] leading-tight font-bold md:text-[36px]">User guide</h1>
+          <p className="mt-2 max-w-[60ch] text-[18px] text-muted">
+            From a bare parcel to a checked layout, and from one plot to a house you can walk through.
+          </p>
+          <article className="docs-prose mt-10">
             {SECTIONS.map((s) => (
-              <section key={s.id} id={s.id} className="scroll-mt-20 border-b border-line pt-2 pb-10 mb-10 last:border-0">
-                <div className="mb-1 text-[13px] text-lane-dim">{s.group}</div>
-                <h2>{s.title}</h2>
+              <section
+                key={s.id}
+                id={s.id}
+                aria-labelledby={`${s.id}-t`}
+                className="mb-12 scroll-mt-32 border-b border-line pb-10 last:border-0 lg:scroll-mt-20"
+              >
+                <h2 id={`${s.id}-t`}>{s.title}</h2>
                 {s.body}
               </section>
             ))}
           </article>
-          <div className="mt-4 flex max-w-[820px] justify-between gap-4 border-t border-line pt-6 text-[15px]">
-            {idx > 0 ? (
-              <button type="button" onClick={() => go(SECTIONS[idx - 1].id)} className="text-left text-lane-dim hover:text-lane">
-                ← {SECTIONS[idx - 1].title}
-              </button>
-            ) : (
-              <span />
-            )}
-            <button type="button" onClick={() => navigate('/projects/new')} className="font-semibold text-signal-ink hover:underline">
-              Start a project →
-            </button>
-          </div>
-          <p className="mt-10 max-w-[820px] text-[13px] text-lane-dim">Yield study only — not a submission drawing. Rules change by GO; verify each rule against the current text before relying on it.</p>
+          <LinkButton to="/projects/new" variant="primary">
+            Start a project
+          </LinkButton>
         </main>
       </div>
+      <SiteFooter />
     </div>
   );
 }

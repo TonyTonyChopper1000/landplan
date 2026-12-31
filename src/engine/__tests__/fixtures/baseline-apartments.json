@@ -1,0 +1,648 @@
+{
+ "areas": [
+  {
+   "key": "plots",
+   "label": "Plots",
+   "m2": 0
+  },
+  {
+   "key": "roads",
+   "label": "Internal roads",
+   "m2": 8483.724
+  },
+  {
+   "key": "splays",
+   "label": "Junction splays",
+   "m2": 81
+  },
+  {
+   "key": "boundary",
+   "label": "Boundary road",
+   "m2": 0
+  },
+  {
+   "key": "mpGiveUp",
+   "label": "Master-plan road give-up",
+   "m2": 763.38
+  },
+  {
+   "key": "park",
+   "label": "Parks / green",
+   "m2": 6684.384
+  },
+  {
+   "key": "util",
+   "label": "Utilities",
+   "m2": 399.75
+  },
+  {
+   "key": "social",
+   "label": "Social infrastructure",
+   "m2": 0
+  },
+  {
+   "key": "buffers",
+   "label": "Statutory buffers",
+   "m2": 0
+  },
+  {
+   "key": "slivers",
+   "label": "Tower sites (blocks)",
+   "m2": 24056.5715
+  }
+ ],
+ "gross": 40468.5642,
+ "plotted": 0,
+ "open": 7084.134,
+ "plots": [],
+ "plotGeometry": "4f53cda18c2baa0c",
+ "roads": "39971afb4f7c053b",
+ "finance": {
+  "revenue": 17430024927.7787,
+  "landCost": 0,
+  "devCost": 7073240000,
+  "fees": 0,
+  "roadImpact": 0,
+  "totalCost": 7073240000,
+  "profit": 10356784927.7787,
+  "marginPct": 59.4192,
+  "sellableNow": 16047747000,
+  "mortgagedValue": 0,
+  "months": [
+   {
+    "m": 0,
+    "sales": 0,
+    "spend": 0,
+    "release": 0,
+    "net": 0,
+    "cumulative": 0
+   },
+   {
+    "m": 1,
+    "sales": 480056631.016,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 349070705.0901,
+    "cumulative": 349070705.0901
+   },
+   {
+    "m": 2,
+    "sales": 482393330.9417,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 351407405.0158,
+    "cumulative": 700478110.1059
+   },
+   {
+    "m": 3,
+    "sales": 484741404.8725,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 353755478.9465,
+    "cumulative": 1054233589.0524
+   },
+   {
+    "m": 4,
+    "sales": 487100908.1718,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 356114982.2459,
+    "cumulative": 1410348571.2983
+   },
+   {
+    "m": 5,
+    "sales": 491326737.3436,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 360340811.4177,
+    "cumulative": 1770689382.716
+   },
+   {
+    "m": 6,
+    "sales": 495582164.4843,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 364596238.5584,
+    "cumulative": 2135285621.2743
+   },
+   {
+    "m": 7,
+    "sales": 499867377.6103,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 368881451.6844,
+    "cumulative": 2504167072.9587
+   },
+   {
+    "m": 8,
+    "sales": 504182565.8673,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 373196639.9413,
+    "cumulative": 2877363712.9001
+   },
+   {
+    "m": 9,
+    "sales": 508843122.7922,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 377857196.8662,
+    "cumulative": 3255220909.7663
+   },
+   {
+    "m": 10,
+    "sales": 513220367.5644,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 382234441.6384,
+    "cumulative": 3637455351.4047
+   },
+   {
+    "m": 11,
+    "sales": 517628169.2123,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 386642243.2864,
+    "cumulative": 4024097594.6911
+   },
+   {
+    "m": 12,
+    "sales": 522066721.5,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 391080795.5741,
+    "cumulative": 4415178390.2652
+   },
+   {
+    "m": 13,
+    "sales": 526857604.6352,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 395871678.7092,
+    "cumulative": 4811050068.9744
+   },
+   {
+    "m": 14,
+    "sales": 531359808.5095,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 400373882.5836,
+    "cumulative": 5211423951.558
+   },
+   {
+    "m": 15,
+    "sales": 535893358.931,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 404907433.0051,
+    "cumulative": 5616331384.5631
+   },
+   {
+    "m": 16,
+    "sales": 540458454.3907,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 409472528.4648,
+    "cumulative": 6025803913.0279
+   },
+   {
+    "m": 17,
+    "sales": 545382983.1229,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 414397057.197,
+    "cumulative": 6440200970.2249
+   },
+   {
+    "m": 18,
+    "sales": 550013363.9374,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 419027438.0115,
+    "cumulative": 6859228408.2364
+   },
+   {
+    "m": 19,
+    "sales": 554675900.192,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 423689974.2661,
+    "cumulative": 7282918382.5025
+   },
+   {
+    "m": 20,
+    "sales": 559370795.2153,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 428384869.2893,
+    "cumulative": 7711303251.7918
+   },
+   {
+    "m": 21,
+    "sales": 564432369.0046,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 433446443.0787,
+    "cumulative": 8144749694.8705
+   },
+   {
+    "m": 22,
+    "sales": 569194222.7522,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 438208296.8263,
+    "cumulative": 8582957991.6968
+   },
+   {
+    "m": 23,
+    "sales": 573989060.504,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 443003134.5781,
+    "cumulative": 9025961126.2749
+   },
+   {
+    "m": 24,
+    "sales": 578817090.54,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 447831164.6141,
+    "cumulative": 9473792290.889
+   },
+   {
+    "m": 25,
+    "sales": 584019190.7842,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 453033264.8583,
+    "cumulative": 9926825555.7473
+   },
+   {
+    "m": 26,
+    "sales": 588915893.4401,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 457929967.5142,
+    "cumulative": 10384755523.2615
+   },
+   {
+    "m": 27,
+    "sales": 593846428.7966,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 462860502.8706,
+    "cumulative": 10847616026.1321
+   },
+   {
+    "m": 28,
+    "sales": 598811010.2005,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 467825084.2745,
+    "cumulative": 11315441110.4067
+   },
+   {
+    "m": 29,
+    "sales": 604157202.1413,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 473171276.2153,
+    "cumulative": 11788612386.622
+   },
+   {
+    "m": 30,
+    "sales": 609192211.5328,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 478206285.6069,
+    "cumulative": 12266818672.2289
+   },
+   {
+    "m": 31,
+    "sales": 614261922.9241,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 483275996.9982,
+    "cumulative": 12750094669.2271
+   },
+   {
+    "m": 32,
+    "sales": 619366554.8479,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": 488380628.922,
+    "cumulative": 13238475298.1491
+   },
+   {
+    "m": 33,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 13107489372.2232
+   },
+   {
+    "m": 34,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 12976503446.2972
+   },
+   {
+    "m": 35,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 12845517520.3713
+   },
+   {
+    "m": 36,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 12714531594.4454
+   },
+   {
+    "m": 37,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 12583545668.5195
+   },
+   {
+    "m": 38,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 12452559742.5935
+   },
+   {
+    "m": 39,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 12321573816.6676
+   },
+   {
+    "m": 40,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 12190587890.7417
+   },
+   {
+    "m": 41,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 12059601964.8158
+   },
+   {
+    "m": 42,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 11928616038.8898
+   },
+   {
+    "m": 43,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 11797630112.9639
+   },
+   {
+    "m": 44,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 11666644187.038
+   },
+   {
+    "m": 45,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 11535658261.1121
+   },
+   {
+    "m": 46,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 11404672335.1861
+   },
+   {
+    "m": 47,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 11273686409.2602
+   },
+   {
+    "m": 48,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 11142700483.3343
+   },
+   {
+    "m": 49,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 11011714557.4084
+   },
+   {
+    "m": 50,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 10880728631.4824
+   },
+   {
+    "m": 51,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 10749742705.5565
+   },
+   {
+    "m": 52,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 10618756779.6306
+   },
+   {
+    "m": 53,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 10487770853.7046
+   },
+   {
+    "m": 54,
+    "sales": 0,
+    "spend": 130985925.9259,
+    "release": 0,
+    "net": -130985925.9259,
+    "cumulative": 10356784927.7787
+   }
+  ],
+  "irr": -52.1862,
+  "npv": 9355217110.7292,
+  "peakFunding": 0,
+  "salesMonths": 32
+ },
+ "tally": {
+  "verified": 12,
+  "failing": 0,
+  "conflict": 1,
+  "notChecked": 13,
+  "total": 26
+ },
+ "checks": [
+  [
+   "chk-os-total",
+   "pass"
+  ],
+  [
+   "chk-os-split",
+   "pass"
+  ],
+  [
+   "chk-si-cap",
+   "pass"
+  ],
+  [
+   "chk-os-pocket",
+   "pass"
+  ],
+  [
+   "chk-os-adj",
+   "pass"
+  ],
+  [
+   "chk-ut-adj",
+   "pass"
+  ],
+  [
+   "chk-si-adj",
+   "na"
+  ],
+  [
+   "chk-road-row",
+   "pass"
+  ],
+  [
+   "chk-splays",
+   "pass"
+  ],
+  [
+   "chk-frontage",
+   "conflict"
+  ],
+  [
+   "chk-approach",
+   "pass"
+  ],
+  [
+   "chk-plot-min",
+   "na"
+  ],
+  [
+   "chk-buffer-lake",
+   "na"
+  ],
+  [
+   "chk-buffer-nala",
+   "na"
+  ],
+  [
+   "chk-buffer-ht",
+   "na"
+  ],
+  [
+   "chk-buffer-rail",
+   "na"
+  ],
+  [
+   "chk-heritage",
+   "na"
+  ],
+  [
+   "chk-coverage",
+   "na"
+  ],
+  [
+   "chk-hr-setback",
+   "not-checked"
+  ],
+  [
+   "chk-hr-road",
+   "not-checked"
+  ],
+  [
+   "chk-hr-gap",
+   "not-checked"
+  ],
+  [
+   "chk-mortgage",
+   "na"
+  ],
+  [
+   "chk-works",
+   "pass"
+  ],
+  [
+   "chk-noc-water",
+   "na"
+  ],
+  [
+   "chk-ec",
+   "pass"
+  ],
+  [
+   "chk-facilities",
+   "pass"
+  ]
+ ],
+ "summary": {
+  "plots": 0,
+  "saleablePct": 0,
+  "revenue": 17430024927.7787,
+  "marginPct": 59.4192,
+  "failing": 0,
+  "gross": 40468.5642,
+  "generatedAt": "fixed",
+  "towers": 4,
+  "units": 800,
+  "fsi": 3.6942
+ },
+ "files": {
+  "csv": "53b5066bae25c330",
+  "geojson": "e31a5e4649f5a439",
+  "dxf": "ad3f78d6e075dae3"
+ }
+}

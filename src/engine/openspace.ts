@@ -1,5 +1,6 @@
 import { difference, intersect } from './clip';
-import { rectPoly, regionArea, regionCentroid, type Rect, type Region } from './geometry';
+import { rectPoly, regionArea, regionCentroid, rotate, type Pt, type Rect, type Region } from './geometry';
+import { compassFrame } from './compass';
 import { netLayoutArea } from './areas';
 import type { Prepared, WorkBlock } from './layout';
 import type { OpenParcel } from './types';
@@ -7,8 +8,12 @@ import type { OpenParcel } from './types';
 type Use = OpenParcel['use'];
 
 /** Carve a strip of at least `target` m² from the road end of a block. */
-function carve(b: WorkBlock, target: number): { strip: Region; rest: Region; len: number; atEnd: boolean } | null {
-  const atEnd = b.endRoad[1] || !b.endRoad[0];
+function carve(
+  b: WorkBlock,
+  target: number,
+  end?: boolean,
+): { strip: Region; rest: Region; len: number; atEnd: boolean } | null {
+  const atEnd = end ?? (b.endRoad[1] || !b.endRoad[0]);
   const [xa, xb] = b.fill;
   const maxLen = xb - xa;
   const h = b.rect.y1 - b.rect.y0;
@@ -25,8 +30,24 @@ function carve(b: WorkBlock, target: number): { strip: Region; rest: Region; len
 }
 
 function order(prep: Prepared, blocks: WorkBlock[], theta: number): WorkBlock[] {
-  const placement = prep.params.mode === 'rules' ? prep.params.open.placement : 'central';
+  const chosenPlacement = prep.params.open.placement;
+  const placement = prep.params.mode === 'rules' || chosenPlacement === 'vastu' ? chosenPlacement : 'central';
   const byDist = [...blocks].sort((a, b) => a.dist - b.dist || a.id - b.id);
+  if (placement === 'vastu') {
+    const at = compassOf(prep, theta);
+    const key = (b: WorkBlock) => {
+      const c = at(regionCentroid(b.region));
+      // The south-west third is a last resort, whatever else is full.
+      const touchesSW = b.region.flat().some((q) => {
+        const v = at(q);
+        return v.x < -1 / 3 - 1e-6 && v.y < -1 / 3 - 1e-6;
+      });
+      // A strip below the smallest legal park is used only after every full-size block.
+      return c.x + c.y - (touchesSW ? 10 : 0) - (b.area < prep.params.open.minPocket ? 5 : 0);
+    };
+    const k = new Map(blocks.map((b) => [b, key(b)]));
+    return [...blocks].sort((a, b) => k.get(b)! - k.get(a)! || a.id - b.id);
+  }
   if (placement === 'distributed' && byDist.length > 2) {
     const chosen: WorkBlock[] = [byDist[0]];
     const rest = byDist.slice(1);
@@ -64,9 +85,19 @@ function order(prep: Prepared, blocks: WorkBlock[], theta: number): WorkBlock[] 
   return byDist;
 }
 
+/** Point in the block frame → position on the site by true compass: x is −1 west to 1 east, y is −1 south to 1 north. */
+function compassOf(prep: Prepared, theta: number): (p: Pt) => Pt {
+  const f = compassFrame(prep.parcel, prep.params.site.northOffset);
+  return (p) => {
+    const q = rotate({ x: p.x - prep.origin.x, y: p.y - prep.origin.y }, theta);
+    return f({ x: q.x + prep.origin.x, y: q.y + prep.origin.y });
+  };
+}
+
 /** Mark open-space blocks (mutates blocks). Returns open parcels in the rotated frame. */
 export function assignOpen(prep: Prepared, blocks: WorkBlock[], _depth: number, theta: number): OpenParcel[] {
   const p = prep.params;
+  const vastu = p.open.placement === 'vastu';
   const out: OpenParcel[] = [];
   const push = (use: Use, region: Region, area: number) =>
     out.push({ id: `${use}-${out.length + 1}`, use, region, area });
@@ -105,8 +136,25 @@ export function assignOpen(prep: Prepared, blocks: WorkBlock[], _depth: number, 
   const parkRegions = new Map<number, Region>(parks.map((b) => [b.id, b.region]));
 
   if (utilT > 0) {
-    const host = parks[parks.length - 1] ?? order(prep, blocks, theta).find((b) => b.use === 'plots');
-    const c = host && carve(host, utilT);
+    let host = parks[parks.length - 1] ?? order(prep, blocks, theta).find((b) => b.use === 'plots');
+    let end: boolean | undefined;
+    if (vastu && parks.length) {
+      // Heavy utilities take the road end of a park that is furthest from the north-east.
+      const at = compassOf(prep, theta);
+      const ends = parks
+        .flatMap((b) =>
+          ([false, true] as const)
+            .filter((e) => b.endRoad[e ? 1 : 0])
+            .map((e) => ({ b, e, c: at({ x: e ? b.rect.x1 : b.rect.x0, y: (b.rect.y0 + b.rect.y1) / 2 }) })),
+        )
+        .filter(({ b }) => b.area > utilT);
+      const best = ends.sort((p, q) => p.c.x + p.c.y - (q.c.x + q.c.y))[0];
+      if (best) {
+        host = best.b;
+        end = best.e;
+      }
+    }
+    const c = host && carve(host, utilT, end);
     if (host && c) {
       push('util', c.strip, regionArea(c.strip));
       if (host.use === 'park') parkRegions.set(host.id, c.rest);
@@ -121,7 +169,15 @@ export function assignOpen(prep: Prepared, blocks: WorkBlock[], _depth: number, 
     push('park', r, regionArea(r));
   }
   if (siT > 0) {
-    const host = order(prep, blocks, theta).find((b) => b.use === 'plots');
+    const at = compassOf(prep, theta);
+    const west = (b: WorkBlock) => {
+      const c = at(regionCentroid(b.region));
+      return c.y - c.x;
+    };
+    // A clubhouse is a heavy building: north-west or west, away from the north-east.
+    const host = vastu
+      ? blocks.filter((b) => b.use === 'plots').sort((a, b) => west(b) - west(a) || a.id - b.id)[0]
+      : order(prep, blocks, theta).find((b) => b.use === 'plots');
     const c = host && carve(host, siT);
     if (host && c) {
       push('social', c.strip, regionArea(c.strip));

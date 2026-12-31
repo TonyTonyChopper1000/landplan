@@ -3,16 +3,20 @@ import { useProject, setParam } from '@/state/project';
 import { useUi } from '@/state/ui';
 import { rotateGrid } from '@/state/actions';
 import { plotPrice } from '@/engine/finance';
-import { SQYD } from '@/engine/geometry';
 import type { Plot, PlotStatus } from '@/engine/types';
-import { Button, Caps, NumberInput, Badge } from '@/components/ui/controls';
+import { Badge, Button, IconButton, NumberInput, Select } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
-import { area as fmtArea, fmtInt, money } from '@/lib/format';
+import { area as fmtArea, facingName, fmt2, fmtInt, rupees, money } from '@/lib/format';
+import { houseBlocked, plotKey } from '@/house/link';
+import { len } from '@/house/drawing';
 import { t } from '@/i18n';
+import { useHouses } from '@/state/scenarios';
 import { bandColor } from './style';
+import { designHouse, openHouse } from './houses';
 
 export const STATUSES: PlotStatus[] = ['Available', 'Held', 'Booked', 'Sold', 'Mortgaged'];
-export const statusOf = (p: Plot, inv: Record<number, { status?: PlotStatus }>): PlotStatus => inv[p.no]?.status ?? (p.mortgaged ? 'Mortgaged' : 'Available');
+export const statusOf = (p: Plot, inv: Record<number, { status?: PlotStatus }>): PlotStatus =>
+  inv[p.no]?.status ?? (p.mortgaged ? 'Mortgaged' : 'Available');
 
 function setStatus(nos: number[], status: PlotStatus) {
   const inv = { ...useProject.getState().params.inventory };
@@ -20,63 +24,107 @@ function setStatus(nos: number[], status: PlotStatus) {
   setParam('inventory', inv);
 }
 
+const Rows = ({ rows }: { rows: [string, string][] }) => (
+  <dl className="num text-[14px]">
+    {rows.map(([k, v]) => (
+      <div key={k} className="flex justify-between gap-4 border-b border-line py-2 last:border-0">
+        <dt className="text-muted">{k}</dt>
+        <dd className="text-right">{v}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+function HouseBlock({ p }: { p: Plot }) {
+  const layout = useDerived((s) => s.layout);
+  const houses = useHouses();
+  if (!layout) return null;
+  const key = plotKey(p);
+  const house = houses.find((h) => h.link?.plotKey === key && !h.review);
+  const why = houseBlocked(layout, p);
+  if (house)
+    return (
+      <div className="rounded-lg bg-sunken p-3 text-[14px]">
+        <p className="font-medium">{house.name}</p>
+        <p className="num mt-0.5 text-muted">
+          {house.plan
+            ? `${house.brief.bedrooms} bedrooms on ${house.plan.floors.length} ${house.plan.floors.length === 1 ? 'floor' : 'floors'}`
+            : 'No plan yet'}
+        </p>
+        <Button variant="primary" className="mt-3 w-full" onClick={() => openHouse(house.id)}>
+          Open house
+        </Button>
+      </div>
+    );
+  return (
+    <div>
+      <Button variant="primary" className="w-full" reason={why} onClick={() => designHouse(p)}>
+        <Icon name="home" /> Design house on this plot
+      </Button>
+      {why && <p className="mt-2 text-[13px] text-muted">{why}</p>}
+    </div>
+  );
+}
+
 function PlotCard({ p }: { p: Plot }) {
   const params = useProject((s) => s.params);
   const units = useUi((s) => s.units);
   const inv = params.inventory[p.no];
-  const status = statusOf(p, params.inventory);
   return (
-    <div className="space-y-3">
-      <div className="flex items-baseline justify-between">
-        <h3 className="mono text-2xl font-semibold">
-          <span className="text-lane-dim">#</span>
-          {p.no}
-        </h3>
-        <span className="flex items-center gap-1.5 text-[11px] text-lane-dim">
-          <i className="h-2.5 w-2.5 rounded-[1px]" style={{ background: bandColor(p) }} />
-          {p.sizeSqYd} sq yd nominal
-        </span>
-      </div>
-      <div className="flex flex-wrap gap-1">
-        <Badge tone="blue">{p.facing} facing</Badge>
-        {p.corner && <Badge tone="signal">Corner +{Math.round(params.money.corner * 100)}%</Badge>}
-        {p.irregular && <Badge tone="unk">Irregular −{Math.round(params.money.irregular * 100)}%</Badge>}
-        {p.mortgaged && <Badge tone="signal">Mortgaged</Badge>}
-      </div>
-      <dl className="num grid grid-cols-2 gap-x-3 gap-y-1.5 text-[12px]">
-        <dt className="text-lane-dim">Area</dt>
-        <dd className="text-right">{fmtArea(p.area, units)}</dd>
-        <dt className="text-lane-dim">m²</dt>
-        <dd className="text-right">{p.area.toFixed(2)}</dd>
-        <dt className="text-lane-dim">Width × depth</dt>
-        <dd className="text-right">
-          {p.width.toFixed(2)} × {p.depth.toFixed(2)} m
-        </dd>
-        <dt className="text-lane-dim">Multiplier</dt>
-        <dd className="text-right">×{p.multiplier.toFixed(3)}</dd>
-        <dt className="text-lane-dim">Price</dt>
-        <dd className="text-right text-signal-ink">{money(plotPrice(p, params))}</dd>
-      </dl>
+    <div className="space-y-4">
       <div>
-        <Caps className="pb-1">Status</Caps>
-        <div className="flex flex-wrap gap-1">
-          {STATUSES.map((s) => (
-            <Button key={s} size="sm" variant={status === s ? 'blue' : 'outline'} aria-pressed={status === s} onClick={() => setStatus([p.no], s)}>
-              {s}
-            </Button>
-          ))}
+        <div className="flex items-center gap-2.5">
+          <i
+            aria-hidden
+            className="h-4 w-4 rounded-sm border border-line-strong"
+            style={{ background: `color-mix(in srgb, ${bandColor(p)} 45%, var(--paper))` }}
+          />
+          <h3 className="num text-[22px] font-bold">Plot {p.no}</h3>
         </div>
+        <p className="num mt-1 text-[14px] text-muted">
+          {len(p.width, 'ft')} × {len(p.depth, 'ft')}, {facingName(p.facing).toLowerCase()} facing
+        </p>
+        {(p.corner || p.irregular || p.mortgaged) && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {p.corner && <Badge>Corner, {Math.round(params.money.corner * 100)}% more</Badge>}
+            {p.irregular && <Badge>Irregular, {Math.round(params.money.irregular * 100)}% less</Badge>}
+            {p.mortgaged && <Badge tone="warn">Mortgaged</Badge>}
+          </div>
+        )}
       </div>
-      <label className="block">
-        <Caps className="pb-1">Price override (₹)</Caps>
+      <HouseBlock p={p} />
+      <Rows
+        rows={[
+          ['Area', fmtArea(p.area, units)],
+          ['In metres', `${p.width.toFixed(2)} × ${p.depth.toFixed(2)} m, ${fmt2(p.area)} m²`],
+          ['Price', rupees(plotPrice(p, params))],
+          ['Rate factor', `× ${p.multiplier.toFixed(3)}`],
+        ]}
+      />
+      <label className="block text-[14px]">
+        Status
+        <Select
+          label={`Status of plot ${p.no}`}
+          className="mt-1.5"
+          value={statusOf(p, params.inventory)}
+          onChange={(v) => setStatus([p.no], v)}
+          options={STATUSES.map((s) => ({ value: s, label: s }))}
+        />
+      </label>
+      <label className="block text-[14px]">
+        Set price
         <NumberInput
-          label="Price override"
+          label="Set price"
+          unit="₹"
+          className="mt-1.5 w-full"
           value={inv?.price ?? 0}
           step={10000}
           min={0}
-          onChange={(v) => setParam('inventory', { ...params.inventory, [p.no]: { ...inv, price: v || undefined } })}
+          onChange={(v) =>
+            setParam('inventory', { ...params.inventory, [p.no]: { ...inv, price: v || undefined } })
+          }
         />
-        <span className="text-[10.5px] text-lane-dim">0 uses rate × size × multiplier</span>
+        <span className="mt-1 block text-[13px] text-muted">Leave at 0 to use rate, area and premiums.</span>
       </label>
     </div>
   );
@@ -85,28 +133,42 @@ function PlotCard({ p }: { p: Plot }) {
 function Bulk({ plots }: { plots: Plot[] }) {
   const params = useProject((s) => s.params);
   const units = useUi((s) => s.units);
-  const area = plots.reduce((s, p) => s + p.area, 0);
-  const value = plots.reduce((s, p) => s + plotPrice(p, params), 0);
+  const same = new Set(plots.map((p) => statusOf(p, params.inventory)));
   return (
-    <div className="space-y-3">
-      <h3 className="text-lg font-semibold">
-        <span className="num">{plots.length}</span> plots selected
-      </h3>
-      <dl className="num grid grid-cols-2 gap-1.5 text-[12px]">
-        <dt className="text-lane-dim">Total area</dt>
-        <dd className="text-right">{fmtArea(area, units)}</dd>
-        <dt className="text-lane-dim">Value</dt>
-        <dd className="text-right text-signal-ink">{money(value)}</dd>
-      </dl>
-      <Caps>Set status for all</Caps>
-      <div className="flex flex-wrap gap-1">
-        {STATUSES.map((s) => (
-          <Button key={s} size="sm" variant="outline" onClick={() => setStatus(plots.map((p) => p.no), s)}>
-            {s}
-          </Button>
-        ))}
-      </div>
-      <Button size="sm" onClick={() => useUi.setState({ selected: [] })}>
+    <div className="space-y-4">
+      <h3 className="num text-[20px] font-bold">{plots.length} plots selected</h3>
+      <Rows
+        rows={[
+          [
+            'Total area',
+            fmtArea(
+              plots.reduce((s, p) => s + p.area, 0),
+              units,
+            ),
+          ],
+          ['Total price', money(plots.reduce((s, p) => s + plotPrice(p, params), 0))],
+        ]}
+      />
+      <label className="block text-[14px]">
+        Status for all of them
+        <Select
+          label="Status for all selected plots"
+          className="mt-1.5"
+          value={same.size === 1 ? [...same][0] : ('mixed' as PlotStatus)}
+          onChange={(v) =>
+            (v as string) !== 'mixed' &&
+            setStatus(
+              plots.map((p) => p.no),
+              v,
+            )
+          }
+          options={[
+            ...(same.size > 1 ? [{ value: 'mixed' as PlotStatus, label: 'Mixed' }] : []),
+            ...STATUSES.map((s) => ({ value: s, label: s })),
+          ]}
+        />
+      </label>
+      <Button variant="outline" onClick={() => useUi.setState({ selected: [] })}>
         Clear selection
       </Button>
     </div>
@@ -118,45 +180,31 @@ function LayoutSummary() {
   const grid = useProject((s) => s.params.grid);
   if (!layout) return null;
   return (
-    <div className="space-y-3">
-      <p className="text-[12px] text-lane-dim">{t('inspector.empty')}</p>
-      <Caps>Grid</Caps>
-      <dl className="num grid grid-cols-2 gap-1.5 text-[12px]">
-        <dt className="text-lane-dim">Angle θ</dt>
-        <dd className="text-right">{grid.theta}°</dd>
-        <dt className="text-lane-dim">Block length</dt>
-        <dd className="text-right">{layout.blockLen.toFixed(1)} m</dd>
-        <dt className="text-lane-dim">Offsets</dt>
-        <dd className="text-right">
-          {grid.offX.toFixed(2)} / {grid.offY.toFixed(2)}
-        </dd>
-        <dt className="text-lane-dim">Roads</dt>
-        <dd className="text-right">
-          {layout.frontage} / {layout.spine} m
-        </dd>
-        <dt className="text-lane-dim">Blocks</dt>
-        <dd className="text-right">{layout.blocks.length}</dd>
-        <dt className="text-lane-dim">Road runs</dt>
-        <dd className="text-right">{layout.roadRuns.length}</dd>
-      </dl>
-      <div className="flex gap-1">
-        <Button size="sm" variant="outline" onClick={() => rotateGrid(-5)} title="Rotate −5° ([)">
-          <Icon name="rotate" size={13} className="-scale-x-100" /> −5°
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => rotateGrid(5)} title="Rotate +5° (])">
-          <Icon name="rotate" size={13} /> +5°
-        </Button>
+    <div className="space-y-5">
+      <p className="text-[14px] text-muted">{t('inspector.empty')}</p>
+      <div>
+        <h3 className="mb-1 text-[16px] font-semibold">Road grid</h3>
+        <Rows
+          rows={[
+            ['Angle', `${grid.theta}°`],
+            ['Block length', `${layout.blockLen.toFixed(1)} m`],
+            ['Blocks', fmtInt(layout.blocks.length)],
+            ['Road widths', `${layout.frontage} m and ${layout.spine} m`],
+          ]}
+        />
+        <div className="mt-2 flex gap-2">
+          <Button size="sm" variant="outline" onClick={() => rotateGrid(-5)} title="Turn 5° left ([)">
+            Turn 5° left
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => rotateGrid(5)} title="Turn 5° right (])">
+            Turn 5° right
+          </Button>
+        </div>
       </div>
-      <Caps>Area statement</Caps>
-      <dl className="num grid grid-cols-[1fr_auto] gap-1 text-[11.5px]">
-        {layout.areaLines.filter((l) => l.m2 > 0.5).map((l) => (
-          <div key={l.key} className="contents">
-            <dt className="text-lane-dim">{l.label}</dt>
-            <dd className="text-right">{fmtInt(l.m2)} m²</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="num text-[10.5px] text-lane-dim">{fmtInt(layout.plotted / SQYD)} sq yd plotted</p>
+      <div>
+        <h3 className="mb-1 text-[16px] font-semibold">Area statement</h3>
+        <Rows rows={layout.areaLines.filter((l) => l.m2 > 0.5).map((l) => [l.label, `${fmtInt(l.m2)} m²`])} />
+      </div>
     </div>
   );
 }
@@ -164,14 +212,51 @@ function LayoutSummary() {
 export function Inspector() {
   const layout = useDerived((s) => s.layout);
   const selected = useUi((s) => s.selected);
-  const hover = useUi((s) => s.hover);
   if (!layout) return null;
   const sel = layout.plots.filter((p) => selected.includes(p.no));
-  const hov = hover !== null && !sel.length ? layout.plots.find((p) => p.no === hover) : undefined;
   return (
-    <div className="p-3">
-      <Caps className="pb-2">Inspector</Caps>
-      {sel.length === 1 ? <PlotCard p={sel[0]} /> : sel.length > 1 ? <Bulk plots={sel} /> : hov ? <PlotCard p={hov} /> : <LayoutSummary />}
+    <div className="p-4">
+      {sel.length === 1 ? (
+        <PlotCard key={sel[0].no} p={sel[0]} />
+      ) : sel.length > 1 ? (
+        <Bulk plots={sel} />
+      ) : (
+        <LayoutSummary />
+      )}
     </div>
+  );
+}
+
+/** The desktop panel: appears with a selection, or stays when pinned. */
+export function InspectorPanel() {
+  const { selected, pinned } = useUi();
+  if (!selected.length && !pinned) return null;
+  return (
+    <aside
+      className="flex w-[304px] shrink-0 flex-col border-l border-line bg-surface"
+      aria-label="Inspector"
+    >
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-line pr-1.5 pl-4">
+        <span className="font-display text-[16px] font-semibold">
+          {selected.length ? 'Selection' : 'Layout'}
+        </span>
+        <span className="flex">
+          <IconButton
+            icon={pinned ? 'unpin' : 'pin'}
+            label={pinned ? 'Unpin this panel' : 'Keep this panel open'}
+            pressed={pinned}
+            onClick={() => useUi.setState({ pinned: !pinned })}
+          />
+          <IconButton
+            icon="close"
+            label="Close inspector"
+            onClick={() => useUi.setState({ selected: [], pinned: false })}
+          />
+        </span>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <Inspector />
+      </div>
+    </aside>
   );
 }

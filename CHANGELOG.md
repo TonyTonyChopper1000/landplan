@@ -9,6 +9,24 @@
 - Tools call the same `/v1` routes in-process, so agent results match the web app and REST API exactly; each
   result carries provenance (engine and rules versions, input hash, seed). API keys apply; no new dependencies.
 
+## House planner: furnishing, new 3D and a guided tour
+- Every room comes furnished, with the same pieces in the plan, the drawings, 3D and the walkthrough. 56 pieces and 21 textures made for the planner in Blender.
+- **Furnish**: four looks, floor finishes, and a catalogue to add, drag, turn, copy and remove pieces in the plan or in 3D.
+- New house model: real openings, frames, curtains, stairs, garden, gate and street, by day or in the evening.
+- **Walk** climbs the stairs, so two and three floor houses are one walk. **Take the tour** visits every room and can be saved as a video.
+- **You are here** shows your place, direction and view on the floor plan, small or side by side.
+- Plans: long narrow bathrooms and stores are split into useful rooms, with dressing rooms and pantries.
+- An open slot for your own Blender models (`npm run kit:add`, see `docs/BLENDER.md`).
+
+## Redesign, house planner and Vastu
+- New look across the homepage, projects, Studio, reports, viewer and guide, from one colour and type source (`DESIGN.md`). Light by default, dark kept.
+- White and sky blue throughout: website, Studio, 3D, charts and printed sheets.
+- Homepage: a full-screen sky with a real-time 3D sample you can turn, zoom and pick plots in, with live 3D models further down.
+- **House planner**: up to three plans for a site or a chosen plot, editable walls and openings, 3D cutaway and walkthrough, PDF, SVG and DXF drawings. Houses are stored beside the land settings, and buyers see one only when you include it.
+- **Vastu**: new projects place parks from the north-east and keep them out of the south-west. Feasibility reports nine Vastu points apart from the rule checks. House plans prefer the usual room directions. Saved projects are unchanged until you choose it.
+- Every source the rules cite is listed under Regulations and in the guide.
+- Fixed: apartments above ten floors could not be saved online.
+
 ## Real land boundary and satellite plan
 - New-project wizard: **Land boundary** — keep a standard shape, or trace the corners on satellite imagery,
   jump to pasted coordinates, or import KML / GeoJSON / DXF. The layout is generated on the exact boundary.

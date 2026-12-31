@@ -7,19 +7,26 @@ import { mkdirSync } from 'node:fs';
 const URL = process.env.APP_URL ?? 'http://localhost:4173/studio';
 const OUT = process.env.SHOTS ?? 'shots';
 mkdirSync(OUT, { recursive: true });
-const TABS = ['Studio', '3D', 'Schedule', 'Feasibility', 'Financials', 'Regulations', 'Compare'];
+const TABS = ['Plan', '3D', 'Schedule', 'Feasibility', 'Financials', 'Regulations', 'Compare'];
 const errors = [];
 
 async function run(width, height, tag) {
-  const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Number(process.env.DSF ?? 1) });
+  const browser = await chromium.launch({
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  });
+  const page = await browser.newPage({
+    viewport: { width, height },
+    deviceScaleFactor: Number(process.env.DSF ?? 1),
+  });
   page.on('pageerror', (e) => errors.push(`${tag}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${tag} console: ${m.text()}`));
   await page.goto(URL);
   await page.waitForTimeout(1200);
   for (const t of TABS) {
     const tab = page.getByRole('tab', { name: new RegExp(`^${t}`) });
-    await tab.click();
+    // Phones use a view picker in place of tabs.
+    if ((await tab.count()) && (await tab.isVisible())) await tab.click();
+    else await page.keyboard.press(String(TABS.indexOf(t) + 1));
     await page.waitForTimeout(t === '3D' ? 3500 : 700);
     await page.screenshot({ path: `${OUT}/${tag}-${t.toLowerCase()}.png` });
   }

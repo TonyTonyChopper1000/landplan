@@ -43,8 +43,8 @@ export function ParcelEditor({ s, toWorld }: { s: number; toWorld: (x: number, y
             cx={m.x}
             cy={-m.y}
             r={r * 0.7}
-            fill="var(--asphalt)"
-            stroke="var(--blueprint)"
+            fill="var(--ground)"
+            stroke="var(--info)"
             strokeWidth={1}
             vectorEffect="non-scaling-stroke"
             className="cursor-copy"
@@ -66,8 +66,8 @@ export function ParcelEditor({ s, toWorld }: { s: number; toWorld: (x: number, y
           y={-q.y - r}
           width={2 * r}
           height={2 * r}
-          fill="var(--signal)"
-          stroke="var(--asphalt)"
+          fill="var(--action)"
+          stroke="var(--ground)"
           strokeWidth={1}
           vectorEffect="non-scaling-stroke"
           className="cursor-move"
@@ -95,16 +95,19 @@ export function DraftShape({ kind, pts, cursor }: { kind: ConstraintKind; pts: P
   return (
     <g pointerEvents="none">
       <polyline
-        points={all.map((q) => `${q.x},${-q.y}`).join(' ') + (kind === 'lake' && all.length > 2 ? ` ${all[0].x},${-all[0].y}` : '')}
-        fill={kind === 'lake' ? 'var(--blueprint)' : 'none'}
+        points={
+          all.map((q) => `${q.x},${-q.y}`).join(' ') +
+          (kind === 'lake' && all.length > 2 ? ` ${all[0].x},${-all[0].y}` : '')
+        }
+        fill={kind === 'lake' ? 'var(--info)' : 'none'}
         fillOpacity={0.15}
-        stroke="var(--blueprint)"
+        stroke="var(--info)"
         strokeWidth={1.5}
         strokeDasharray="5 4"
         vectorEffect="non-scaling-stroke"
       />
       {pts.map((q, i) => (
-        <circle key={i} cx={q.x} cy={-q.y} r={3} fill="var(--blueprint)" vectorEffect="non-scaling-stroke" />
+        <circle key={i} cx={q.x} cy={-q.y} r={3} fill="var(--info)" vectorEffect="non-scaling-stroke" />
       ))}
     </g>
   );

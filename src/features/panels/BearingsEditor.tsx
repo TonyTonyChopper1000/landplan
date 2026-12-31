@@ -1,6 +1,6 @@
 import { useProject, setSection } from '@/state/project';
 import { bearingsFromPolygon, polygonFromBearings, traverseMisclose, centre } from '@/engine/parcel';
-import { Button, NumberInput } from '@/components/ui/controls';
+import { Button, cx, IconButton, NumberInput } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
 
 export function BearingsEditor() {
@@ -12,30 +12,54 @@ export function BearingsEditor() {
   };
   const err = traverseMisclose(rows);
   return (
-    <div className="space-y-1">
-      <div className="caps grid grid-cols-[24px_1fr_1fr_24px] gap-1 text-[10px] text-lane-dim">
-        <span>#</span>
-        <span>Bearing °</span>
-        <span>Distance m</span>
-        <span />
+    <div className="mt-2">
+      <div className="grid grid-cols-[20px_1fr_1fr_36px] items-center gap-1.5 text-[13px] text-muted">
+        <span className="sr-only">Side</span>
+        <span className="col-start-2 text-right">Bearing, °</span>
+        <span className="text-right">Length, m</span>
       </div>
       {rows.map((r, i) => (
-        <div key={i} className="grid grid-cols-[24px_1fr_1fr_24px] items-center gap-1">
-          <span className="num text-[11px] text-lane-dim">{i + 1}</span>
-          <NumberInput label={`Bearing ${i + 1}`} value={r.bearing} step={0.01} min={0} max={360} onChange={(v) => commit(rows.map((x, j) => (j === i ? { ...x, bearing: v } : x)))} />
-          <NumberInput label={`Distance ${i + 1}`} value={r.distance} step={0.01} min={0} onChange={(v) => commit(rows.map((x, j) => (j === i ? { ...x, distance: v } : x)))} />
-          <button type="button" aria-label={`Delete leg ${i + 1}`} className="text-lane-dim hover:text-brake-ink" onClick={() => commit(rows.filter((_, j) => j !== i))}>
-            <Icon name="close" size={12} />
-          </button>
+        <div key={i} className="mt-1 grid grid-cols-[20px_1fr_1fr_36px] items-center gap-1.5">
+          <span className="num text-[13px] text-muted">{i + 1}</span>
+          <NumberInput
+            label={`Bearing of side ${i + 1} in degrees`}
+            value={r.bearing}
+            step={0.01}
+            min={0}
+            max={360}
+            onChange={(v) => commit(rows.map((x, j) => (j === i ? { ...x, bearing: v } : x)))}
+          />
+          <NumberInput
+            label={`Length of side ${i + 1} in metres`}
+            value={r.distance}
+            step={0.01}
+            min={0}
+            onChange={(v) => commit(rows.map((x, j) => (j === i ? { ...x, distance: v } : x)))}
+          />
+          <IconButton
+            icon="close"
+            size={16}
+            label={`Remove side ${i + 1}`}
+            onClick={() => commit(rows.filter((_, j) => j !== i))}
+          />
         </div>
       ))}
-      <div className="flex items-center justify-between pt-1">
-        <Button size="sm" variant="outline" onClick={() => commit([...rows, { bearing: 0, distance: 50 }])}>
-          <Icon name="plus" size={12} /> Add leg
-        </Button>
-        <span className={`num text-[11px] ${err > 0.5 ? 'text-brake-ink' : 'text-lane-dim'}`}>misclose {err.toFixed(2)} m</span>
-      </div>
-      <p className="text-[11px] text-lane-dim">Whole-circle bearings clockwise from north. The last leg closes the traverse.</p>
+      <Button
+        size="sm"
+        variant="outline"
+        className="mt-2"
+        onClick={() => commit([...rows, { bearing: 0, distance: 50 }])}
+      >
+        <Icon name="plus" size={16} /> Add a side
+      </Button>
+      <p className={cx('num mt-2 text-[13px]', err > 0.5 ? 'text-fail-ink' : 'text-muted')} role="status">
+        {err > 0.5
+          ? `The sides miss each other by ${err.toFixed(2)} m. Check the last entries.`
+          : `The boundary closes to within ${err.toFixed(2)} m.`}
+      </p>
+      <p className="mt-1 text-[13px] text-muted">
+        Bearings run clockwise from north, 0 to 360°. The last side returns to the start.
+      </p>
     </div>
   );
 }

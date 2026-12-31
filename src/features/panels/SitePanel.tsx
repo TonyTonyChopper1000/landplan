@@ -6,11 +6,13 @@ import { reconcile } from '@/engine/reconcile';
 import { authorityOptions } from '@/rules/profiles';
 import { ACRE, GUNTA, area as polyArea } from '@/engine/geometry';
 import type { Authority, PresetId } from '@/engine/types';
-import { Button, Caps, Field, NumberInput, Row, Segmented, Select } from '@/components/ui/controls';
+import { Button, Caps, cx, Field, NumberInput, Row, Segmented, Select } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
 import { fmtInt } from '@/lib/format';
 import { BearingsEditor } from './BearingsEditor';
 import { ImportParcel } from './ImportParcel';
+
+const text = 'ctl mt-1 h-9 w-full rounded border border-line-strong bg-surface px-2.5 text-[14px]';
 
 export function SitePanel() {
   const site = useProject((s) => s.params.site);
@@ -22,145 +24,230 @@ export function SitePanel() {
     setSection('site', { source: 'drawn' });
     useUi.setState({ tool: 'parcel', tab: 'studio' });
   };
+  const r = reconcile(a, site.recordAcres, site.recordGuntas);
   return (
-    <div className="space-y-2">
+    <div>
+      <p className="num text-[14px]">
+        <span className="text-[18px] font-semibold">{(a / ACRE).toFixed(2)} acres</span>
+        <span className="block text-[13px] text-muted">
+          {fmtInt(a)} m², or {(a / GUNTA).toFixed(1)} guntas
+        </span>
+      </p>
+      <Caps className="mt-4 mb-1.5">Boundary</Caps>
       <Segmented
-        label="Engine mode"
-        value={mode}
-        onChange={(v) => setParam('mode', v)}
-        options={[
-          { value: 'parity', label: 'v1 parity' },
-          { value: 'rules', label: 'Rule-aware' },
-        ]}
-      />
-      <Button variant="blue" className="w-full" onClick={go105}>
-        <Icon name="shield" size={14} /> Apply GO 105 standards
-      </Button>
-      <div className="rounded-[4px] border border-line bg-asphalt p-2">
-        <Caps>Live parcel area</Caps>
-        <div className="num mt-1 grid grid-cols-3 gap-1 text-[12px]">
-          <span>
-            {(a / ACRE).toFixed(3)}
-            <span className="text-lane-dim"> ac</span>
-          </span>
-          <span>
-            {fmtInt(a)}
-            <span className="text-lane-dim"> m²</span>
-          </span>
-          <span>
-            {(a / GUNTA).toFixed(1)}
-            <span className="text-lane-dim"> gn</span>
-          </span>
-        </div>
-      </div>
-      <Caps className="pt-1">Parcel source</Caps>
-      <Segmented
-        label="Parcel source"
+        size="sm"
+        label="Boundary"
         value={site.source}
         onChange={(v) => {
-          if (v !== 'preset' && !site.polygon) setSection('site', { polygon: presetParcel(site.preset, site.acres) });
+          if (v !== 'preset' && !site.polygon)
+            setSection('site', { polygon: presetParcel(site.preset, site.acres) });
           setSection('site', { source: v });
           if (v === 'drawn') useUi.setState({ tool: 'parcel' });
         }}
         options={[
-          { value: 'preset', label: 'Preset' },
+          { value: 'preset', label: 'Shape' },
           { value: 'drawn', label: 'Draw' },
-          { value: 'table', label: 'Bearings' },
-          { value: 'import', label: 'Import' },
+          { value: 'table', label: 'Survey' },
+          { value: 'import', label: 'File' },
         ]}
+        className="[&>button]:px-1.5"
       />
       {site.source === 'preset' && (
         <>
-          <div className="grid grid-cols-5 gap-1 pt-1">
+          <div className="mt-2 grid grid-cols-5 gap-1.5" role="group" aria-label="Standard shapes">
             {(Object.keys(PRESETS) as PresetId[]).map((id) => {
               const pts = PRESETS[id];
-              const xs = pts.map((q) => q[0]);
-              const ys = pts.map((q) => q[1]);
-              const w = Math.max(...xs);
-              const h = Math.max(...ys);
+              const w = Math.max(...pts.map((q) => q[0]));
+              const h = Math.max(...pts.map((q) => q[1]));
+              const on = site.preset === id;
               return (
                 <button
                   key={id}
                   type="button"
-                  aria-pressed={site.preset === id}
+                  aria-pressed={on}
                   title={PRESET_LABELS[id]}
+                  aria-label={PRESET_LABELS[id]}
                   onClick={() => setSection('site', { preset: id })}
-                  className={`flex aspect-square items-center justify-center rounded-[4px] border ${site.preset === id ? 'border-signal bg-signal/10' : 'border-line hover:border-lane-dim'}`}
+                  className={cx(
+                    'flex aspect-square items-center justify-center rounded border',
+                    on ? 'border-action bg-tint' : 'border-line hover:bg-sunken',
+                  )}
                 >
-                  <svg viewBox={`-0.1 -0.1 ${w + 0.2} ${h + 0.2}`} className="h-7 w-7">
+                  <svg viewBox={`-0.1 -0.1 ${w + 0.2} ${h + 0.2}`} className="h-7 w-7" aria-hidden>
                     <polygon
                       points={pts.map(([x, y]) => `${x},${h - y}`).join(' ')}
                       fill="none"
-                      stroke={site.preset === id ? 'var(--signal)' : 'var(--blueprint)'}
-                      strokeWidth={0.06}
+                      stroke={on ? 'var(--action)' : 'var(--muted)'}
+                      strokeWidth={0.07}
+                      strokeLinejoin="round"
                     />
                   </svg>
-                  <span className="sr-only">{PRESET_LABELS[id]}</span>
                 </button>
               );
             })}
           </div>
-          <Field label="Extent" unit="ac" value={site.acres} min={1} max={120} step={0.5} onChange={(v) => setSection('site', { acres: v })} />
+          <Field
+            label="Land area"
+            unit="acres"
+            value={site.acres}
+            min={1}
+            max={120}
+            step={0.5}
+            onChange={(v) => setSection('site', { acres: v })}
+          />
         </>
       )}
       {site.source === 'drawn' && (
-        <div className="space-y-1.5 text-[12px] text-lane-dim">
-          <p>Drag vertices on the plan. Click an edge midpoint to add a vertex; Alt-click a vertex to delete it. Vertices snap to 1 m.</p>
-          <div className="flex gap-1.5">
+        <div className="mt-2 space-y-2">
+          <div className="flex flex-wrap gap-1.5">
             <Button variant="outline" size="sm" onClick={startDraw}>
-              <Icon name="edit" size={13} /> Edit on plan
+              <Icon name="edit" size={16} /> Edit on plan
             </Button>
-            <Button variant="outline" size="sm" onClick={() => useUi.setState({ mapTrace: true, tab: 'studio' })}>
-              <Icon name="map" size={13} /> Trace on map
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => useUi.setState({ mapTrace: true, tab: 'studio' })}
+            >
+              <Icon name="map" size={16} /> Trace on map
             </Button>
           </div>
+          <p className="text-[13px] text-muted">
+            Drag a corner to move it. Click the middle of an edge to add one, or Alt-click a corner to remove
+            it. Corners snap to 1 m.
+          </p>
         </div>
       )}
       {site.source === 'table' && <BearingsEditor />}
       {site.source === 'import' && <ImportParcel />}
-      <Field label="North offset" unit="°" value={site.northOffset} min={-180} max={180} step={1} onChange={(v) => setSection('site', { northOffset: v })} />
-      <Caps className="pt-1">Authority profile</Caps>
+      <Field
+        label="Rotate north"
+        unit="°"
+        value={site.northOffset}
+        min={-180}
+        max={180}
+        step={1}
+        onChange={(v) => setSection('site', { northOffset: v })}
+      />
+
+      <Caps className="mt-4 mb-1.5">Authority</Caps>
       <Select
-        label="Authority profile"
+        label="Authority"
+        className="w-full"
         value={site.authority}
         onChange={(v) => setSection('site', { authority: v as Authority })}
         options={authorityOptions()}
       />
-      <Field label="Existing approach road" unit="m" value={site.approachExisting} min={0} max={60} step={0.5} onChange={(v) => setSection('site', { approachExisting: v })} />
-      <Field label="Master-plan road width" unit="m" value={site.approachMP} min={0} max={60} step={0.5} onChange={(v) => setSection('site', { approachMP: v })} />
-      <Row label="Approach-road edge">
+      <Button variant="outline" className="mt-2 w-full" onClick={go105}>
+        <Icon name="shield" /> Apply GO 105 standards
+      </Button>
+      <p className="mt-1.5 text-[13px] text-muted">
+        Sets roads, open space, plot minimums and mortgage to the GO Ms 105 values. You can undo it.
+      </p>
+
+      <Caps className="mt-4 mb-1.5">Layout method</Caps>
+      <Segmented
+        size="sm"
+        label="Layout method"
+        value={mode}
+        onChange={(v) => setParam('mode', v)}
+        options={[
+          { value: 'rules', label: 'Follows rules' },
+          { value: 'parity', label: 'Basic' },
+        ]}
+      />
+      <p className="mt-1.5 text-[13px] text-muted">
+        {mode === 'rules'
+          ? 'Applies minimum plot width, corner splays, wider roads on long runs and mixed depths while placing plots.'
+          : 'The original method. It repeats older studies exactly, but ignores minimum width, corner splays and wider roads on long runs.'}
+      </p>
+
+      <Caps className="mt-4">Approach road</Caps>
+      <Field
+        label="Width today"
+        unit="m"
+        value={site.approachExisting}
+        min={0}
+        max={60}
+        step={0.5}
+        onChange={(v) => setSection('site', { approachExisting: v })}
+      />
+      <Field
+        label="Master plan width"
+        unit="m"
+        value={site.approachMP}
+        min={0}
+        max={60}
+        step={0.5}
+        onChange={(v) => setSection('site', { approachMP: v })}
+      />
+      <Row label="Which side it is on">
         <Select
-          label="Approach-road edge"
+          label="Which side the approach road is on"
           value={site.approachEdge === null ? 'auto' : String(site.approachEdge)}
           onChange={(v) => setSection('site', { approachEdge: v === 'auto' ? null : Number(v) })}
-          options={[{ value: 'auto', label: 'South-most (auto)' }, ...parcelFor({ ...useProject.getState().params }).map((_, i) => ({ value: String(i), label: `Edge ${i + 1}` }))]}
+          options={[
+            { value: 'auto', label: 'South side' },
+            ...parcelFor({ ...useProject.getState().params }).map((_, i) => ({
+              value: String(i),
+              label: `Edge ${i + 1}`,
+            })),
+          ]}
         />
       </Row>
-      <Field label="Road-affected strip" unit="m²" value={site.roadAffected} min={0} max={10000} step={10} onChange={(v) => setSection('site', { roadAffected: v })} />
-      <Caps className="pt-1">Record area (title)</Caps>
+      <Field
+        label="Land lost to road widening"
+        unit="m²"
+        value={site.roadAffected}
+        min={0}
+        max={10000}
+        step={10}
+        onChange={(v) => setSection('site', { roadAffected: v })}
+      />
+
+      <Caps className="mt-4 mb-1.5">Title record</Caps>
       <div className="grid grid-cols-2 gap-2">
-        <NumberInput label="Record acres" unit="ac" value={site.recordAcres} min={0} step={1} onChange={(v) => setSection('site', { recordAcres: v })} />
-        <NumberInput label="Record guntas" unit="gn" value={site.recordGuntas} min={0} max={39.99} step={1} onChange={(v) => setSection('site', { recordGuntas: v })} />
+        <NumberInput
+          label="Area on record"
+          unit="acres"
+          value={site.recordAcres}
+          min={0}
+          step={1}
+          onChange={(v) => setSection('site', { recordAcres: v })}
+        />
+        <NumberInput
+          label="Area on record"
+          unit="guntas"
+          value={site.recordGuntas}
+          min={0}
+          max={39.99}
+          step={1}
+          onChange={(v) => setSection('site', { recordGuntas: v })}
+        />
       </div>
-      {(() => {
-        const r = reconcile(a, site.recordAcres, site.recordGuntas);
-        return r.areaMismatchPct === null ? null : (
-          <p className={`num text-[11px] ${r.warning ? 'text-brake-ink' : 'text-lane-dim'}`}>
-            Drawn vs record: {r.areaMismatchPct >= 0 ? '+' : ''}
-            {r.areaMismatchPct.toFixed(2)}% {r.warning ? '— exceeds 2% tolerance' : '— within tolerance'}
-          </p>
-        );
-      })()}
-      <div className="grid grid-cols-2 gap-2 pt-1">
-        <label className="text-[11px] text-lane-dim">
-          Survey nos.
-          <input className="mt-1 h-7 w-full rounded-[4px] border border-line bg-asphalt px-2 text-[12px] text-lane outline-none focus:border-signal" value={site.surveyNos} onChange={(e) => setSection('site', { surveyNos: e.target.value })} placeholder="e.g. 112/A, 113" />
-        </label>
-        <label className="text-[11px] text-lane-dim">
-          Revision
-          <input className="mono mt-1 h-7 w-full rounded-[4px] border border-line bg-asphalt px-2 text-[12px] text-lane outline-none focus:border-signal" value={site.revision} onChange={(e) => setSection('site', { revision: e.target.value })} />
-        </label>
-      </div>
+      {r.areaMismatchPct !== null && (
+        <p className={cx('num mt-1.5 text-[13px]', r.warning ? 'text-fail-ink' : 'text-muted')} role="status">
+          {Math.abs(r.areaMismatchPct) < 0.005
+            ? 'The boundary matches the record.'
+            : `The boundary is ${Math.abs(r.areaMismatchPct).toFixed(2)}% ${r.areaMismatchPct >= 0 ? 'larger' : 'smaller'} than the record${r.warning ? ', more than the 2% allowed. Check the survey.' : ', within the 2% allowed.'}`}
+        </p>
+      )}
+      <label className="mt-3 block text-[14px]">
+        Survey numbers
+        <input
+          className={text}
+          value={site.surveyNos}
+          onChange={(e) => setSection('site', { surveyNos: e.target.value })}
+          placeholder="112/A, 113"
+        />
+      </label>
+      <label className="mt-3 block text-[14px]">
+        Drawing revision
+        <input
+          className={text}
+          value={site.revision}
+          onChange={(e) => setSection('site', { revision: e.target.value })}
+        />
+      </label>
     </div>
   );
 }

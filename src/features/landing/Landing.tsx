@@ -1,331 +1,799 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
-import { link } from '@/router';
-import { RULES, CONFLICT_GROUPS } from '@/rules/regulations';
-import { ACRE } from '@/engine/geometry';
-import { finance } from '@/engine/finance';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Badge, cx, Field, Figure, LinkButton, Segmented, Toggle } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
-import { Ticker } from '@/components/ui/Ticker';
-import { useUi } from '@/state/ui';
-import { toggleTheme } from '@/state/actions';
-import { TypeGlyph } from '@/features/projects/TypeGlyph';
-import { TYPE_INFO, type ProjectType } from '@/features/projects/types';
-import { Wordmark } from '@/features/projects/PageChrome';
-import { crore } from '@/lib/format';
-import { useHeroLayouts } from './HeroPlan';
-import { IsoTable } from './IsoTable';
-import { BuildStory } from './BuildStory';
-import { Bento } from './Bento';
+import { runChecks, tally } from '@/engine/checks';
+import { finance, plotPrice } from '@/engine/finance';
+import { SQYD, FT } from '@/engine/geometry';
+import { generate } from '@/engine/layout';
+import type { Layout, Params, Plot, PresetId, ProjectType } from '@/engine/types';
+import { StatusChip } from '@/features/feasibility/StatusChip';
+import { SiteFooter, SiteHeader, useHashScroll } from '@/features/projects/PageChrome';
+import {
+  DEV_TYPES,
+  defaultDetails,
+  HOUSE_INFO,
+  kindInfo,
+  paramsFor,
+  type ProjectKind,
+} from '@/features/projects/types';
+import { checkState } from '@/lib/checkState';
+import { facingName, fmtInt, money, pct, rupees } from '@/lib/format';
+import { link } from '@/router';
+import { HouseAxo } from '@/scene/axo';
+import { RULES } from '@/rules/regulations';
+import { sampleParams } from '@/state/sample';
+import '@/styles/landing.css';
+import { Model3D } from './Model3D';
+import { PlanFigure } from './PlanFigure';
+import { SAMPLE_PLOT, sampleLayout, useSampleHouse } from './sample';
+import { FlatPlan, SampleStage } from './SampleStage';
 
-function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
-  const reduce = useReducedMotion();
+function Section({
+  id,
+  title,
+  children,
+  intro,
+  className,
+}: {
+  id?: string;
+  title: string;
+  intro?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <motion.div className={className} initial={reduce ? false : { opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.6, delay, ease: [0.2, 0.8, 0.2, 1] }}>
-      {children}
-    </motion.div>
-  );
-}
-
-function Cta({ to, children, ghost }: { to: string; children: ReactNode; ghost?: boolean }) {
-  return (
-    <a
-      {...link(to)}
-      className={
-        ghost
-          ? 'inline-flex h-13 items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-6 text-[15px] backdrop-blur-md transition-colors hover:bg-white/[0.08]'
-          : 'group relative inline-flex h-13 items-center gap-2 overflow-hidden rounded-full bg-signal px-7 text-[15px] font-semibold text-[#140800] shadow-[0_0_0_1px_rgba(255,107,26,.6),0_18px_60px_-12px_rgba(255,107,26,.85)] transition-transform hover:-translate-y-0.5'
-      }
+    <section
+      id={id}
+      className={cx('mx-auto max-w-[1560px] scroll-mt-20 px-4 py-20 md:px-8 md:py-36', className)}
     >
-      {!ghost && <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 group-hover:translate-x-full" />}
-      <span className="relative flex items-center gap-2">{children}</span>
-    </a>
+      <h2 className="huge reveal max-w-[16ch]">{title}</h2>
+      {intro && (
+        <p className="reveal mt-6 max-w-[54ch] text-[clamp(17px,1.4vw,21px)] leading-relaxed text-muted">
+          {intro}
+        </p>
+      )}
+      <div className="mt-10 md:mt-16">{children}</div>
+    </section>
   );
 }
 
-function Chip({ className, label, children, delay }: { className: string; label: string; children: ReactNode; delay: number }) {
-  const reduce = useReducedMotion();
+type StepKey = 'boundary' | 'roads' | 'plots' | 'checks';
+const SHAPES: { value: PresetId; label: string }[] = [
+  { value: 'trap', label: 'Tapered' },
+  { value: 'rect', label: 'Rectangle' },
+  { value: 'L', label: 'L-shaped' },
+  { value: 'irr', label: 'Irregular' },
+];
+
+const FULL = { trace: 1, ground: 1, plots: 1, mass: 1 };
+/** What the model shows at each step of the walkthrough. */
+const SHOW = {
+  boundary: { trace: 1, ground: 0, plots: 0, mass: 0 },
+  roads: { trace: 1, ground: 1, plots: 0, mass: 0 },
+  plots: FULL,
+  checks: FULL,
+};
+
+/** Every control here changes real parameters and the drawing is regenerated by the layout engine. */
+function Walkthrough() {
+  const [p, setP] = useState<Params>(sampleParams);
+  const [step, setStep] = useState<StepKey>('boundary');
+  const shown = useDeferredValue(p);
+  const layout = useMemo(() => generate(shown), [shown]);
+  const checks = useMemo(() => runChecks(layout), [layout]);
+  const s = checkState(tally(checks));
+  const patch = <K extends 'site' | 'roads' | 'open' | 'plots'>(k: K, v: Partial<Params[K]>) =>
+    setP((q) => ({ ...q, [k]: { ...q[k], ...v } }));
+  const worst = [...checks].sort((a, b) => rank(a.status) - rank(b.status)).slice(0, 3);
   return (
-    <motion.div
-      initial={reduce ? false : { opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ delay, duration: 0.5 }}
-      className={`float-y absolute hidden rounded-[14px] border border-white/10 bg-asphalt/60 px-4 py-3 shadow-2xl backdrop-blur-xl lg:block ${className}`}
-      style={{ animationDelay: `${delay}s` }}
+    <div className="lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+      <figure className="story-model sticky top-16 z-10 lg:order-2 lg:h-[calc(100svh-4rem)]">
+        <Model3D
+          bare
+          label={`3D model of the site with ${layout.plots.length} plots`}
+          scene={{ kind: 'site', layout, show: SHOW[step], bands: true }}
+          fallback={
+            <PlanFigure
+              layout={layout}
+              emphasis={step === 'checks' ? 'all' : step}
+              className="h-full w-full"
+            />
+          }
+          className="h-[42svh] lg:h-full"
+        />
+        <figcaption className="num flex flex-wrap gap-x-5 gap-y-0 px-4 py-2 text-[15px] lg:absolute lg:bottom-6 lg:left-4 lg:p-0 lg:text-[17px]">
+          <Figure watch={layout.plots.length}>{layout.plots.length} plots</Figure>
+          <Figure watch={pct((layout.plotted / layout.gross) * 100)}>
+            {pct((layout.plotted / layout.gross) * 100)} saleable
+          </Figure>
+          <Figure watch={s.label}>{s.label}</Figure>
+          <span className="w-full text-[14px] text-muted max-lg:hidden">
+            Sample figures and example houses
+          </span>
+        </figcaption>
+      </figure>
+      <div className="px-4 md:px-8 lg:pr-6">
+        <Step k="boundary" title="Draw the edge" onEnter={setStep} on={step === 'boundary'}>
+          <>
+            <p className="mb-4 text-[16px]">
+              Start from a standard shape, trace the land on a map, or import a survey file. The plan refits
+              to it.
+            </p>
+            <Segmented
+              label="Site shape"
+              value={p.site.preset as 'trap'}
+              onChange={(v) => patch('site', { preset: v })}
+              options={SHAPES as { value: 'trap'; label: string }[]}
+              size="sm"
+              className="mb-3 max-w-full overflow-x-auto"
+            />
+            <Field
+              label="Site area"
+              value={p.site.acres}
+              min={2.5}
+              max={8}
+              step={0.5}
+              unit="ac"
+              onChange={(v) => patch('site', { acres: v })}
+            />
+          </>
+        </Step>
+        <Step k="roads" title="Cut the roads" onEnter={setStep} on={step === 'roads'}>
+          <>
+            <p className="mb-4 text-[16px]">
+              Road widths and park share take land from plots. You see the trade straight away.
+            </p>
+            <Field
+              label="Internal road width"
+              value={p.roads.frontage}
+              min={9}
+              max={18}
+              step={0.1}
+              unit="m"
+              onChange={(v) => patch('roads', { frontage: v })}
+            />
+            <Field
+              label="Park share"
+              value={p.open.park}
+              min={5}
+              max={20}
+              unit="%"
+              onChange={(v) => patch('open', { park: v, total: v + p.open.util + p.open.social })}
+            />
+          </>
+        </Step>
+        <Step k="plots" title="Fit the plots" onEnter={setStep} on={step === 'plots'}>
+          <>
+            <p className="mb-4 text-[16px]">
+              Choose the sizes you want to sell. Each row is packed to fit them.
+            </p>
+            <Field
+              label="Plot depth"
+              value={p.plots.depthFt}
+              min={40}
+              max={90}
+              step={5}
+              unit="ft"
+              onChange={(v) => patch('plots', { depthFt: v })}
+            />
+            {p.plots.sizes.slice(0, 3).map((q, k) => (
+              <Toggle
+                key={q.sqyd}
+                label={`${q.sqyd} sq yd plots`}
+                checked={q.on}
+                onChange={(on) =>
+                  on || p.plots.sizes.filter((x) => x.on).length > 1
+                    ? patch('plots', { sizes: p.plots.sizes.map((x, n) => (n === k ? { ...x, on } : x)) })
+                    : undefined
+                }
+              />
+            ))}
+          </>
+        </Step>
+        <Step k="checks" title="Check the rules" onEnter={setStep} on={step === 'checks'}>
+          <>
+            <p className="mb-4 text-[16px]">
+              Each check names its rule and shows what was measured. Anything the plan cannot answer stays
+              marked as not checked.
+            </p>
+            <ul className="space-y-3">
+              {worst.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-start gap-x-3 gap-y-1">
+                  <StatusChip status={c.status} />
+                  <span className="min-w-0 flex-1 basis-52 text-[15px]">
+                    {c.title}
+                    <span className="num block text-[13px] text-muted">
+                      {c.status === 'na' || c.status === 'not-checked'
+                        ? c.note
+                        : `Measured ${c.actual}. Needed ${c.required}.`}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        </Step>
+      </div>
+    </div>
+  );
+}
+
+/** One screen of the scroll story. The model follows whichever step is in the middle of the window. */
+function Step({
+  k,
+  title,
+  on,
+  onEnter,
+  children,
+}: {
+  k: StepKey;
+  title: string;
+  on: boolean;
+  onEnter: (k: StepKey) => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1024px)').matches;
+    const o = new IntersectionObserver(([e]) => e.isIntersecting && onEnter(k), {
+      rootMargin: wide ? '-50% 0px -49% 0px' : '-72% 0px -27% 0px',
+    });
+    if (ref.current) o.observe(ref.current);
+    return () => o.disconnect();
+  }, [k, onEnter]);
+  return (
+    <div
+      ref={ref}
+      aria-current={on ? 'step' : undefined}
+      className="flex min-h-[62svh] flex-col justify-center py-8 lg:min-h-[86svh]"
     >
-      <div className="caps text-[9.5px] text-lane-dim">{label}</div>
-      <div className="mt-0.5 text-[22px] leading-tight font-semibold">{children}</div>
-    </motion.div>
+      <h3 className="mb-5 text-[clamp(32px,4vw,60px)] leading-[1] font-bold tracking-[-0.035em]">{title}</h3>
+      <div className="max-w-[460px]">{children}</div>
+    </div>
+  );
+}
+const rank = (s: string) =>
+  ['fail', 'conflict', 'warn', 'not-checked', 'na', 'overridden', 'pass'].indexOf(s);
+
+/** The same parcel at every grid angle; the engine keeps the best. */
+function Grid() {
+  const [best, setBest] = useState(true);
+  const { from, to, tried } = useMemo(() => {
+    const p = paramsFor('plots', 'Optimizer example', {
+      ...defaultDetails('plots'),
+      vastu: true,
+      shape: 'irr',
+      acres: 8,
+    });
+    const all = Array.from({ length: 12 }, (_, k) => generate({ ...p, grid: { ...p.grid, theta: k * 7.5 } }));
+    return {
+      from: all.reduce((a, b) => (b.plotted < a.plotted ? b : a)),
+      to: all.reduce((a, b) => (b.plotted > a.plotted ? b : a)),
+      tried: all.length,
+    };
+  }, []);
+  const l = best ? to : from;
+  return (
+    <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-20">
+      <Model3D
+        label={`3D model of the road grid at ${l.theta} degrees`}
+        scene={{ kind: 'site', layout: l, show: FULL, bands: true }}
+        fallback={<PlanFigure layout={l} emphasis="all" className="h-full w-full" />}
+        className="h-[min(78svh,760px)] max-md:h-[380px]"
+      />
+      <div>
+        <h3 className="text-[clamp(28px,3vw,44px)] leading-[1.04] font-bold tracking-[-0.03em]">
+          Try other road grids before you commit
+        </h3>
+        <p className="mt-3 text-[16px] leading-relaxed text-muted">
+          The optimizer turns and shifts the road grid, then compares the plotted area of each result. You can
+          inspect any candidate and go back to where you started.
+        </p>
+        <Segmented
+          label="Compare grids"
+          className="mt-6 max-w-[360px]"
+          value={best ? 'b' : 'a'}
+          onChange={(v) => setBest(v === 'b')}
+          options={[
+            { value: 'a', label: `Grid at ${from.theta}°` },
+            { value: 'b', label: `Best of ${tried}, ${to.theta}°` },
+          ]}
+        />
+        <dl className="num mt-6 grid max-w-[360px] grid-cols-2 gap-y-2 text-[16px]">
+          <dt className="text-muted">Plots</dt>
+          <dd className="text-right">
+            <Figure watch={l.plots.length}>{l.plots.length}</Figure>
+          </dd>
+          <dt className="text-muted">Plotted area</dt>
+          <dd className="text-right">
+            <Figure watch={l.plotted}>{fmtInt(l.plotted / SQYD)} sq yd</Figure>
+          </dd>
+        </dl>
+      </div>
+    </div>
   );
 }
 
-function SectionHead({ kicker, title, sub }: { kicker: string; title: ReactNode; sub?: string }) {
+function Lake() {
+  const [on, setOn] = useState(true);
+  const layout = useMemo(() => {
+    const p = paramsFor('plots', 'Constraint example', {
+      ...defaultDetails('plots'),
+      vastu: true,
+      shape: 'rect',
+      acres: 7,
+    });
+    const lake = {
+      id: 'lake',
+      kind: 'lake' as const,
+      lakeHa: 12,
+      pts: [
+        { x: 58, y: 40 },
+        { x: 110, y: 20 },
+        { x: 120, y: 80 },
+        { x: 70, y: 86 },
+      ],
+    };
+    return generate({ ...p, constraints: on ? [lake] : [] });
+  }, [on]);
+  const b = layout.buffers.reduce((s, q) => s + q.area, 0);
   return (
-    <Reveal className="max-w-[760px]">
-      <div className="caps text-[11px] text-signal">{kicker}</div>
-      <h2 className="mt-3 text-[clamp(34px,5vw,68px)] leading-[0.98] font-semibold tracking-[-0.035em]">{title}</h2>
-      {sub && <p className="mt-4 text-[16px] leading-relaxed text-lane-dim">{sub}</p>}
-    </Reveal>
+    <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-20">
+      <div className="max-lg:order-2">
+        <h3 className="text-[clamp(28px,3vw,44px)] leading-[1.04] font-bold tracking-[-0.03em]">
+          Keep plots out of buffers
+        </h3>
+        <p className="mt-3 text-[16px] leading-relaxed text-muted">
+          Draw a lake, stream, power line, railway or monument. The buffer each one needs is cut from the land
+          before any plot is placed.
+        </p>
+        <div className="mt-4 max-w-[360px]">
+          <Toggle label="Lake at the corner" checked={on} onChange={setOn} />
+        </div>
+        <p className="num mt-3 text-[16px]">
+          <Figure watch={layout.plots.length}>{layout.plots.length} plots</Figure>
+          {on && <span className="text-muted">, {fmtInt(b)} m² kept clear</span>}
+        </p>
+      </div>
+      <Model3D
+        label={on ? '3D model with a lake and its buffer kept clear' : '3D model without the lake'}
+        scene={{ kind: 'site', layout, show: FULL, bands: true }}
+        fallback={<PlanFigure layout={layout} emphasis="all" className="h-full w-full" />}
+        className="h-[min(78svh,760px)] max-md:h-[380px]"
+      />
+    </div>
+  );
+}
+
+function Money() {
+  const layout = sampleLayout();
+  const fin = finance(layout);
+  const p = layout.params;
+  const bySize = useMemo(() => {
+    const m = new Map<string, { n: number; v: number }>();
+    for (const q of layout.plots) {
+      const k = q.irregular ? 'Irregular' : `${q.sizeSqYd} sq yd`;
+      const e = m.get(k) ?? { n: 0, v: 0 };
+      m.set(k, { n: e.n + 1, v: e.v + plotPrice(q, p) });
+    }
+    return [...m].sort((a, b) => b[1].v - a[1].v);
+  }, [layout, p]);
+  const max = Math.max(...bySize.map(([, e]) => e.v));
+  // Start on the dearest plot nearest the viewer, so its block and price are in plain sight.
+  const [no, setNo] = useState(
+    () =>
+      [...layout.plots].sort((a, b) => plotPrice(b, p) - plotPrice(a, p) || a.centroid.y - b.centroid.y)[0]
+        .no,
+  );
+  const picked = layout.plots.find((q) => q.no === no)!;
+  // Height is in proportion to price. The shade runs from the cheapest plot to the dearest.
+  const { height, shade } = useMemo(() => {
+    const all = layout.plots.map((q) => plotPrice(q, p));
+    const top = Math.max(...all);
+    const low = Math.min(...all);
+    return {
+      height: (q: Plot) => (plotPrice(q, p) / top) * 24,
+      shade: (q: Plot) => (plotPrice(q, p) - low) / (top - low || 1),
+    };
+  }, [layout, p]);
+  return (
+    <div>
+      <figure className="-mt-8 mb-16 md:-mt-28 md:mb-24">
+        <Model3D
+          label="3D model with each plot raised by its price"
+          scene={{
+            kind: 'site',
+            layout,
+            show: FULL,
+            shade,
+            height,
+            selected: no,
+            tag: `Plot ${no}, ${money(plotPrice(picked, p))}`,
+            onPick: setNo,
+          }}
+          fallback={<PlanFigure layout={layout} emphasis="all" className="h-full w-full" />}
+          bare
+          className="h-[min(84svh,860px)] max-md:h-[420px]"
+        />
+        <figcaption className="num mt-3 text-[clamp(16px,1.4vw,20px)]" aria-live="polite">
+          Plot {no}, {facingName(picked.facing).toLowerCase()} facing, {fmtInt(picked.area / SQYD)} sq yd,{' '}
+          {rupees(plotPrice(picked, p))}.<span> Taller blocks cost more. Tap a plot to see its price.</span>
+        </figcaption>
+      </figure>
+      <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
+        <div className="min-w-0">
+          <h3 className="text-[26px] font-bold">Plot schedule</h3>
+          <div className="mt-4 overflow-x-auto">
+            <table className="num w-full text-[15px]">
+              <thead>
+                <tr className="border-b border-line-strong text-left text-[14px] text-ink">
+                  <th className="py-2 pr-4 font-medium">Plot</th>
+                  <th className="py-2 pr-4 font-medium">Size</th>
+                  <th className="py-2 pr-4 font-medium">Facing</th>
+                  <th className="py-2 text-right font-medium max-sm:hidden">Area, sq yd</th>
+                  <th className="py-2 pl-4 text-right font-medium">Price</th>
+                </tr>
+              </thead>
+              <tbody>
+                {layout.plots.slice(1, 7).map((q) => (
+                  <tr key={q.no} className="border-b border-line">
+                    <td className="py-2.5 pr-4">{q.no}</td>
+                    <td className="py-2.5 pr-4">
+                      {(q.width / FT).toFixed(0)} × {(q.depth / FT).toFixed(0)} ft
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      {facingName(q.facing)}
+                      {q.corner && ', corner'}
+                    </td>
+                    <td className="py-2.5 text-right max-sm:hidden">{fmtInt(q.area / SQYD)}</td>
+                    <td className="py-2.5 pl-4 text-right">{rupees(plotPrice(q, p))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div className="min-w-0">
+          <h3 className="text-[26px] font-bold">Projected revenue by plot size</h3>
+          <ul className="mt-5 space-y-4">
+            {bySize.map(([k, e]) => (
+              <li key={k} className="num text-[15px]">
+                <div className="flex justify-between gap-4">
+                  <span>
+                    {k}, {e.n} {e.n === 1 ? 'plot' : 'plots'}
+                  </span>
+                  <span>{money(e.v)}</span>
+                </div>
+                <div className="mt-1.5 h-3 rounded-sm bg-sunken">
+                  <div className="h-3 rounded-sm bg-chart-1" style={{ width: `${(e.v / max) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="num mt-5 text-[15px] text-muted">
+            Sample total {money(fin.revenue)} at {rupees(p.money.baseRate)} per sq yd plus facing and corner
+            premiums. Costs, cash flow and IRR use the same plots.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HouseOptions() {
+  const { house } = useSampleHouse(SAMPLE_PLOT);
+  const [i, setI] = useState(0);
+  const [view, setView] = useState<'open' | 'whole' | 'plans'>('open');
+  if (!house)
+    return (
+      <div className="skeleton h-[420px] rounded-lg" role="status" aria-label="Solving the sample house" />
+    );
+  const o = house.options[i] ?? house.options[0];
+  return (
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-14">
+      <div>
+        <div role="radiogroup" aria-label="Plan option" className="space-y-2">
+          {house.options.map((q, k) => (
+            <button
+              key={q.id}
+              type="button"
+              role="radio"
+              aria-checked={k === i}
+              onClick={() => setI(k)}
+              className={cx(
+                'ctl block w-full rounded-[20px] border px-5 py-4 text-left transition-colors duration-150',
+                k === i ? 'border-action bg-tint' : 'border-line hover:bg-sunken',
+              )}
+            >
+              <span className="flex items-center justify-between text-[17px] font-semibold">
+                {q.title}
+                {k === i && <Icon name="check" className="text-action-ink" />}
+              </span>
+              <span className="num block text-[14px] text-muted">{q.tradeoffs.slice(0, 2).join('. ')}</span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-5 text-[15px] leading-relaxed text-muted">
+          All three fit the setbacks of plot {SAMPLE_PLOT} in the sample. Choose one, then move walls, doors
+          and windows, or lock the rooms you like and rearrange the rest.
+        </p>
+        <LinkButton to="/projects/new?type=house" variant="primary" className="mt-5">
+          Design a house
+        </LinkButton>
+      </div>
+      <div className="min-w-0">
+        <Segmented
+          label="House view"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'open', label: 'Floors apart' },
+            { value: 'whole', label: 'Together' },
+            { value: 'plans', label: 'Floor plans' },
+          ]}
+          className="mb-3"
+        />
+        {view === 'plans' ? (
+          <div className="drawing-ground grid gap-6 rounded-lg p-4 sm:grid-cols-2 sm:p-6">
+            {o.floors.map((f) => (
+              <figure key={f.level}>
+                <FlatPlan
+                  house={{ ...house, plan: o }}
+                  floor={f.level}
+                  dimensions={false}
+                  className="h-[min(56svh,460px)] w-full max-sm:h-[380px]"
+                />
+                <figcaption className="mt-2 text-center text-[14px] text-muted">{f.name}</figcaption>
+              </figure>
+            ))}
+          </div>
+        ) : (
+          <Model3D
+            label={`3D model of ${o.title}, ${o.floors.length} floors`}
+            scene={{ kind: 'house', plan: o, open: view === 'open' }}
+            fallback={<HouseAxo plan={o} theme="light" className="h-full w-full" />}
+            className="h-[min(80svh,780px)] max-md:h-[420px]"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Types() {
+  const [k, setK] = useState<ProjectKind>('villas');
+  const info = kindInfo(k);
+  const layout = useMemo<Layout | null>(
+    () =>
+      k === 'house'
+        ? null
+        : generate(
+            paramsFor(k as ProjectType, info.title, { ...defaultDetails(k as ProjectType), vastu: true }),
+          ),
+    [k, info.title],
+  );
+  const { house } = useSampleHouse(SAMPLE_PLOT);
+  return (
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
+      <div>
+        <div role="radiogroup" aria-label="Project type">
+          {([...DEV_TYPES, 'house'] as ProjectKind[]).map((t) => {
+            const q = kindInfo(t);
+            return (
+              <button
+                key={t}
+                type="button"
+                role="radio"
+                aria-checked={t === k}
+                onClick={() => setK(t)}
+                className={cx(
+                  'ctl block w-full border-b border-line py-4 text-left',
+                  t === k ? 'text-ink' : 'text-muted hover:text-ink',
+                )}
+              >
+                <span className="flex items-center justify-between gap-3 font-display text-[clamp(28px,3.7vw,58px)] leading-[1.04] font-bold tracking-[-0.035em]">
+                  {q.title}
+                  {t === k && <Icon name="check" className="text-action-ink" />}
+                </span>
+                {t === k && (
+                  <span className="mt-1.5 block max-w-[52ch] text-[16px] leading-relaxed text-muted">
+                    {q.blurb}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <LinkButton to={`/projects/new?type=${k}`} variant="primary" size="lg" className="mt-6">
+          {k === 'house'
+            ? 'Design a house'
+            : `Plan ${k === 'plots' ? 'residential plots' : info.title.toLowerCase()}`}
+        </LinkButton>
+      </div>
+      <figure className="min-w-0">
+        {layout ? (
+          <Model3D
+            label={`3D model of ${info.title.toLowerCase()}`}
+            scene={{ kind: 'site', layout, show: FULL, bands: k === 'plots' || k === 'villas' }}
+            fallback={<PlanFigure layout={layout} emphasis="all" className="h-full w-full" />}
+            className="h-[min(76svh,760px)] max-md:h-[360px]"
+          />
+        ) : house ? (
+          <Model3D
+            label="3D model of the sample house"
+            scene={{ kind: 'house', plan: house.plan!, open: false }}
+            fallback={<HouseAxo plan={house.plan!} theme="light" className="h-full w-full" />}
+            className="h-[min(76svh,760px)] max-md:h-[360px]"
+          />
+        ) : (
+          <div className="skeleton h-[400px] rounded" />
+        )}
+        <figcaption className="mt-3 text-[14px] text-muted">
+          {layout
+            ? `Default ${info.title.toLowerCase()} on a ${fmtInt(layout.params.site.acres)}-acre site.`
+            : 'The sample house on two floors.'}{' '}
+          {info.bullets.join('. ')}.
+        </figcaption>
+      </figure>
+    </div>
+  );
+}
+
+function RulesExample() {
+  const checks = useMemo(() => runChecks(sampleLayout()), []);
+  const pick = ['chk-frontage', 'chk-os-total', 'chk-mortgage', 'chk-plot-min', 'chk-buffer-lake']
+    .map((id) => checks.find((c) => c.id === id))
+    .filter((c) => !!c);
+  const s = checkState(tally(checks));
+  return (
+    <div>
+      <div className="overflow-hidden rounded-[28px] border border-line bg-surface">
+        {pick.map((c) => {
+          const r = RULES.find((q) => q.id === c.ruleIds[0]);
+          return (
+            <div
+              key={c.id}
+              className="grid gap-x-6 gap-y-1 border-b border-line px-4 py-4 last:border-0 sm:grid-cols-[150px_minmax(0,1fr)] sm:px-5 lg:grid-cols-[150px_minmax(0,1.2fr)_minmax(0,1fr)]"
+            >
+              <div>
+                <StatusChip status={c.status} />
+              </div>
+              <div>
+                <div className="text-[16px] font-medium">{c.title}</div>
+                {r && (
+                  <a
+                    href={r.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[14px] text-action-ink underline underline-offset-4"
+                  >
+                    {r.reference}
+                  </a>
+                )}
+              </div>
+              <div className="num text-[15px] text-muted max-lg:sm:col-start-2">
+                {c.status === 'na' ? c.note : `Measured ${c.actual}. Needed ${c.required}.`}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-4 flex flex-wrap items-center gap-2 text-[15px] text-muted">
+        Overall state of this sample:
+        <Badge tone={s.tone} icon={s.icon}>
+          {s.label}
+        </Badge>
+      </p>
+    </div>
   );
 }
 
 export function Landing() {
-  const layouts = useHeroLayouts();
-  const [i, setI] = useState(0);
-  const reduce = useReducedMotion();
-  const theme = useUi((s) => s.theme);
-  const { scrollY } = useScroll();
-  const tableY = useTransform(scrollY, [0, 800], [0, reduce ? 0 : 220]);
-  const tableO = useTransform(scrollY, [0, 700], [1, 0.15]);
-  useEffect(() => {
-    if (reduce) return;
-    const t = window.setInterval(() => setI((x) => (x + 1) % layouts.length), 6500);
-    return () => window.clearInterval(t);
-  }, [layouts.length, reduce]);
-  const scene = layouts[i];
-  const fin = finance(scene);
-  const refs = [...new Set(RULES.map((r) => r.reference).filter((r) => r !== '—'))];
+  useHashScroll();
   return (
-    <div className="min-h-full overflow-x-clip bg-asphalt">
-      <header className="fixed inset-x-0 top-0 z-50">
-        <div className="mx-auto mt-3 flex h-12 max-w-[1180px] items-center gap-4 rounded-full border border-white/10 bg-asphalt/55 px-4 shadow-2xl backdrop-blur-xl md:mx-auto max-[1220px]:mx-3">
-          <Wordmark />
-          <nav className="ml-4 hidden gap-5 text-[13px] text-lane-dim md:flex">
-            <a href="#build" className="hover:text-lane">How it works</a>
-            <a href="#product" className="hover:text-lane">Product</a>
-            <a href="#types" className="hover:text-lane">Project types</a>
-            <a href="#rules" className="hover:text-lane">Rules</a>
-            <a {...link('/docs')} className="hover:text-lane">Docs</a>
-          </nav>
-          <div className="flex-1" />
-          <button type="button" onClick={toggleTheme} aria-label="Toggle theme" className="rounded-full p-2 text-lane-dim hover:text-lane">
-            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
-          </button>
-          <a {...link('/projects')} className="hidden text-[13px] text-lane-dim hover:text-lane sm:inline">
-            Projects
-          </a>
-          <a {...link('/projects/new')} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-lane px-3.5 text-[12.5px] font-semibold text-asphalt">
-            Start free <Icon name="chevron" size={12} />
-          </a>
+    <div className="flex min-h-full flex-col bg-ground">
+      <SiteHeader over />
+      <main id="main">
+        <section className="sky relative -mt-16 overflow-hidden pt-16 lg:h-[max(700px,100svh)]">
+          <div className="cloud cloud-a" aria-hidden />
+          <div className="cloud cloud-b" aria-hidden />
+          <SampleHero />
+        </section>
+        <section id="how" className="scroll-mt-16">
+          <div className="mx-auto max-w-[1560px] px-4 pt-20 pb-6 md:px-8 md:pt-36">
+            <h2 className="huge reveal max-w-[16ch]">Change one thing and the whole plan answers</h2>
+            <p className="reveal mt-6 max-w-[54ch] text-[clamp(17px,1.4vw,21px)] leading-relaxed text-muted">
+              Scroll through a small site. These controls run the same layout engine as the Studio.
+            </p>
+          </div>
+          <div className="mx-auto max-w-[1920px]">
+            <Walkthrough />
+          </div>
+        </section>
+        <Section title="Fit more in without breaking the site">
+          <div className="space-y-20 md:space-y-36">
+            <Grid />
+            <Lake />
+          </div>
+        </Section>
+        <div className="sky-band">
+          <Section title="Every plot has a price, and it adds up">
+            <Money />
+          </Section>
         </div>
-      </header>
-
-      {/* HERO */}
-      <section className="noise relative isolate flex min-h-[100svh] flex-col items-center overflow-hidden pt-28 text-center">
-        <div className="absolute inset-0 -z-20 bg-[radial-gradient(ellipse_80%_60%_at_50%_0%,rgba(63,193,217,.16),transparent_60%),radial-gradient(ellipse_60%_50%_at_50%_100%,rgba(255,107,26,.18),transparent_70%)]" />
-        <div className="drafting-grid absolute inset-0 -z-20 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_45%,black,transparent)]" />
-        <motion.div style={{ y: tableY, opacity: tableO }} className="absolute inset-x-0 top-[43%] bottom-[-38%] -z-10 max-md:top-[56%]">
-          <IsoTable layout={scene} sceneKey={i} />
-        </motion.div>
-        <div className="absolute inset-x-0 bottom-0 -z-10 h-56 bg-gradient-to-b from-transparent to-[var(--asphalt)]" />
-
-        <motion.a
-          {...link('/projects/new?type=villas')}
-          initial={reduce ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] py-1 pr-3 pl-1 text-[12.5px] text-lane-dim backdrop-blur-md hover:text-lane"
+        <Section title="Then plan the house that goes on it" intro={HOUSE_INFO.blurb}>
+          <HouseOptions />
+        </Section>
+        <div className="bg-sunken">
+          <Section id="types" title="What are you planning?">
+            <Types />
+          </Section>
+        </div>
+        <Section
+          id="rules"
+          title="Checks that show their source"
+          intro="Each rule links to the order or guidance it comes from. Where two sources disagree, you choose which to follow and the plan records why."
         >
-          <span className="rounded-full bg-signal/15 px-2 py-0.5 text-[11px] font-semibold text-signal-ink">New</span>
-          Gated villas & farm plots, with live 3D massing
-          <Icon name="chevron" size={12} className="transition-transform group-hover:translate-x-0.5" />
-        </motion.a>
-        <h1 className="mt-7 px-4 text-[clamp(48px,10vw,148px)] leading-[0.86] font-semibold tracking-[-0.055em]">
-          <motion.span className="block" initial={reduce ? false : { opacity: 0, y: 40, filter: 'blur(12px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.8, delay: 0.05 }}>
-            Plot the whole site
-          </motion.span>
-          <motion.span className="sheen block pb-2" initial={reduce ? false : { opacity: 0, y: 40, filter: 'blur(12px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} transition={{ duration: 0.8, delay: 0.2 }}>
-            in one click.
-          </motion.span>
-        </h1>
-        <motion.p initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-6 max-w-[56ch] px-4 text-[clamp(15px,1.6vw,19px)] leading-relaxed text-lane-dim">
-          The layout studio for Telangana ventures. Roads, plots, parks and buffers generated, checked against cited GOs and priced — before your surveyor has finished the boundary.
-        </motion.p>
-        <motion.div initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65 }} className="mt-9 flex flex-wrap justify-center gap-3 px-4">
-          <Cta to="/projects/new">
-            <Icon name="bolt" size={17} /> Generate my layout
-          </Cta>
-          <Cta to="/studio" ghost>
-            <Icon name="grid" size={16} /> Try the studio
-          </Cta>
-        </motion.div>
-        <motion.p initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.9 }} className="mono mt-5 px-4 text-[11px] text-lane-dim">
-          HMDA · DTCP · GO Ms 105<span className="hidden sm:inline"> &nbsp;·&nbsp; no sign-up &nbsp;·&nbsp; runs in your browser</span>
-        </motion.p>
-
-        <Chip className="top-[40%] left-[6%]" label="Plots on this parcel" delay={1.1}>
-          <Ticker value={scene.plots.length} format={(n) => String(Math.round(n))} />
-        </Chip>
-        <Chip className="top-[58%] left-[12%]" label="Saleable" delay={1.3}>
-          <span className="text-blueprint">
-            <Ticker value={(scene.plotted / scene.gross) * 100} format={(n) => `${n.toFixed(1)}%`} />
-          </span>
-        </Chip>
-        <Chip className="top-[42%] right-[6%]" label="Revenue at ₹32k/yd²" delay={1.2}>
-          <span className="text-signal-ink">
-            <Ticker value={fin.revenue} format={crore} />
-          </span>
-        </Chip>
-        <Chip className="top-[60%] right-[11%]" label="Extent" delay={1.4}>
-          <Ticker value={scene.gross / ACRE} format={(n) => `${n.toFixed(1)} ac`} />
-        </Chip>
-        <div className="flex-1" />
-        <div className="mono mb-6 flex items-center gap-2 text-[10.5px] text-lane-dim">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sign-green opacity-70" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-sign-green" />
-          </span>
-          live layout engine · scene {i + 1}/{layouts.length}
-        </div>
-      </section>
-
-      {/* MARQUEE */}
-      <div className="relative overflow-hidden border-y border-line bg-asphalt-2 py-4" aria-hidden>
-        <div className={`flex w-max gap-12 whitespace-nowrap ${reduce ? '' : 'marquee'}`}>
-          {[...refs, ...refs].map((r, k) => (
-            <span key={k} className="mono text-[12.5px] text-lane-dim">
-              <span className="text-signal">§</span> {r}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      {/* BUILD STORY */}
-      <div id="build" className="scroll-mt-20">
-        <BuildStory layout={layouts[0]} />
-      </div>
-
-      {/* BENTO */}
-      <section id="product" className="mx-auto max-w-[1240px] scroll-mt-20 px-4 py-28 md:px-6">
-        <SectionHead kicker="Product" title={<>An instrument,<br />not a dashboard template.</>} sub="Everything after the layout is computed from the same geometry — so the 3D, the money and the compliance never disagree with the plan." />
-        <div className="mt-14">
-          <Bento layout={layouts[0]} rotated={layouts[3]} />
-        </div>
-      </section>
-
-      {/* TYPES */}
-      <section id="types" className="relative scroll-mt-20 overflow-hidden border-y border-line bg-asphalt-2">
-        <div className="mx-auto max-w-[1240px] px-4 py-28 md:px-6">
-          <SectionHead kicker="Project types" title="One engine. Three kinds of venture." />
-          <div className="mt-14 grid gap-4 md:grid-cols-3">
-            {(Object.keys(TYPE_INFO) as ProjectType[]).map((t, k) => {
-              const info = TYPE_INFO[t];
-              return (
-                <Reveal key={t} delay={k * 0.08}>
-                  <a {...link(`/projects/new?type=${t}`)} className="group noise relative flex h-full flex-col overflow-hidden rounded-[18px] border border-line bg-asphalt p-7 transition-all duration-300 hover:-translate-y-1.5" style={{ ['--c' as string]: info.accent }}>
-                    <div className="pointer-events-none absolute -top-20 -right-20 h-56 w-56 rounded-full opacity-25 blur-3xl transition-opacity duration-500 group-hover:opacity-60" style={{ background: info.accent }} />
-                    <div className="absolute inset-0 rounded-[18px] border border-transparent transition-colors group-hover:border-[color:var(--c)]" />
-                    <TypeGlyph type={t} size={96} />
-                    <span className="caps mt-7 text-[10.5px]" style={{ color: info.accent }}>
-                      {info.tag}
-                    </span>
-                    <span className="mt-1.5 text-[26px] leading-tight font-semibold tracking-tight">{info.title}</span>
-                    <span className="mt-3 text-[14px] leading-relaxed text-lane-dim">{info.blurb}</span>
-                    <ul className="mt-6 space-y-2 text-[13.5px]">
-                      {info.bullets.map((b) => (
-                        <li key={b} className="flex items-center gap-2.5">
-                          <span className="flex h-4 w-4 items-center justify-center rounded-full" style={{ background: `color-mix(in srgb, ${info.accent} 22%, transparent)` }}>
-                            <Icon name="check" size={10} />
-                          </span>
-                          {b}
-                        </li>
-                      ))}
-                    </ul>
-                    <span className="mt-auto flex items-center gap-2 pt-8 text-[14px] font-semibold">
-                      Start this project
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full border border-line transition-all group-hover:border-[color:var(--c)] group-hover:bg-[color:var(--c)] group-hover:text-asphalt">
-                        <Icon name="chevron" size={13} />
-                      </span>
-                    </span>
-                  </a>
-                </Reveal>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* RULES */}
-      <section id="rules" className="mx-auto grid max-w-[1240px] scroll-mt-20 gap-14 px-4 py-28 md:grid-cols-[1fr_1.1fr] md:px-6">
-        <Reveal>
-          <div className="caps text-[11px] text-signal">Compliance you can cite</div>
-          <h2 className="mt-2 text-[clamp(34px,5vw,68px)] leading-[0.98] font-semibold tracking-[-0.035em]">No green tick without a source.</h2>
-          <p className="mt-4 max-w-[46ch] text-[15px] leading-relaxed text-lane-dim">
-            {RULES.length} rules from GO 105, GO 168, HMDA guidance and the AMASR Act, each with its reference, source link and last-verified date. Where sources disagree — {Object.values(CONFLICT_GROUPS).map((g) => g.title.replace(/^(Mortgage|Open)/, (w) => w.toLowerCase())).join(", ")} — you pick, and the choice is kept with a note.
-          </p>
-          <div className="mt-8">
-            <Cta to="/projects/new">Run the checks on your land</Cta>
-          </div>
-        </Reveal>
-        <Reveal delay={0.1}>
-          <div className="noise relative overflow-hidden rounded-[14px] border border-line bg-asphalt-2 shadow-[0_40px_120px_-40px_rgba(63,193,217,.35)]">
-            {[
-              { s: 'Pass', tone: 'var(--sign-green-ink)', t: 'Public-purpose reservation ≥ 10% of net', r: 'OS-10 · GO Ms 105 (2021)', a: '10.62% of 68,797 m²' },
-              { s: 'Pass', tone: 'var(--sign-green-ink)', t: 'Junction splays cut per table', r: 'RD-TABLE · Rule 5(3) Table I', a: '3 m legs at 22 junctions' },
-              { s: 'Conflict', tone: 'var(--blueprint)', t: 'Mortgage share of plotted area', r: 'MG-15 ⇄ MG-25', a: 'GO 105 FAQ says 15%; HMDA FAQs say 25%' },
-              { s: 'Fail', tone: 'var(--brake-ink)', t: 'Lake FTL buffer', r: 'BF-LAKE-L · GO 168 (2012)', a: '30 m from FTL — 3 plots inside' },
-              { s: 'Verify', tone: 'var(--signal-ink)', t: 'Minimum open-space pocket', r: 'OS-450 · HMDA guidance', a: 'smallest pocket 612 m²' },
-            ].map((c, i) => (
-              <motion.div key={c.t} initial={reduce ? false : { opacity: 0, x: 16 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: 0.15 + i * 0.08 }} className="grid grid-cols-[86px_1fr] gap-3 border-b border-line px-4 py-3.5 last:border-0">
-                <span className="mono h-fit rounded-[3px] border px-1.5 py-0.5 text-center text-[10.5px]" style={{ color: c.tone, borderColor: c.tone }}>
-                  {c.s}
-                </span>
-                <div>
-                  <div className="text-[13.5px] font-medium">{c.t}</div>
-                  <div className="mono mt-0.5 text-[11px] text-blueprint">{c.r}</div>
-                  <div className="mono mt-1 text-[11.5px] text-lane-dim">{c.a}</div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-          <p className="mt-2 text-[11px] text-lane-dim">Example rows. Your project shows its own measured values.</p>
-        </Reveal>
-      </section>
-
-      {/* FINAL CTA */}
-      <section className="noise relative isolate overflow-hidden border-t border-line">
-        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_60%_70%_at_50%_100%,rgba(255,107,26,.25),transparent_70%)]" />
-        <div className="pointer-events-none absolute top-1/2 left-1/2 -z-10 -translate-x-1/2 -translate-y-1/2" aria-hidden>
-          {[520, 760, 1000].map((d, k) => (
-            <div key={d} className={reduce ? 'absolute rounded-full border border-white/[0.06]' : 'spin-slow absolute rounded-full border border-dashed border-white/[0.07]'} style={{ width: d, height: d, left: -d / 2, top: -d / 2, animationDuration: `${60 + k * 30}s` }}>
-              <span className="absolute top-0 left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ background: k === 1 ? 'var(--signal)' : 'var(--blueprint)' }} />
-            </div>
-          ))}
-        </div>
-        <div className="mx-auto flex max-w-[1240px] flex-col items-center px-4 py-36 text-center md:px-6">
-          <Reveal>
-            <h2 className="text-[clamp(44px,8vw,120px)] leading-[0.9] font-semibold tracking-[-0.05em]">
-              Your next venture,
+          <RulesExample />
+        </Section>
+        <section className="sky-end">
+          <div className="mx-auto flex min-h-[84svh] max-w-[1560px] flex-col justify-end px-4 py-16 md:px-8 md:py-20">
+            <h2 className="giant reveal">
+              Start with
               <br />
-              <span className="sheen">drafted in seconds.</span>
+              the land you have
             </h2>
-          </Reveal>
-          <Reveal delay={0.15} className="mt-10 flex flex-wrap justify-center gap-3">
-            <Cta to="/projects/new">
-              <Icon name="bolt" size={17} /> Generate my layout
-            </Cta>
-            <Cta to="/projects" ghost>
-              My projects
-            </Cta>
-          </Reveal>
-        </div>
-        <div className="text-outline pointer-events-none -mb-[2.2vw] text-center text-[19vw] leading-none font-semibold tracking-[-0.06em] select-none" aria-hidden>
-          LandPlan
-        </div>
-      </section>
-
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-[11.5px] text-lane-dim md:px-6">
-          <Wordmark />
-          <span>Yield study only — not a submission drawing. Rules change by GO; verify against the current text.</span>
-          <span className="flex gap-4">
-            <a {...link('/docs')} className="hover:text-lane">
-              User guide
-            </a>
-            <a href="/v1/docs" className="hover:text-lane">
-              API docs
-            </a>
-          </span>
-        </div>
-      </footer>
+            <div className="mt-10 flex flex-wrap gap-3">
+              <LinkButton to="/projects/new" variant="primary" size="lg" className="pill">
+                Plan a site
+              </LinkButton>
+              <LinkButton to="/projects/new?type=house" size="lg" className="pill">
+                Design a house
+              </LinkButton>
+              <LinkButton to="/projects" size="lg" className="pill">
+                Open my projects
+              </LinkButton>
+            </div>
+          </div>
+        </section>
+      </main>
+      <SiteFooter />
     </div>
+  );
+}
+
+/** The words and the model share one sky. The model stands in front of the headline's lower edge. */
+function SampleHero() {
+  return (
+    <>
+      <div className="relative z-10 mx-auto max-w-[1560px] px-4 pt-6 md:px-8 lg:pointer-events-none lg:flex lg:h-full lg:flex-col lg:justify-between lg:pt-[3.2svh] lg:pb-9">
+        <h1 className="giant">
+          Plan the land.
+          <br />
+          Design the home.
+        </h1>
+        <div className="mt-5 lg:pointer-events-auto lg:mt-0 lg:w-[19rem]">
+          <p className="max-w-[46ch] text-[18px] leading-[1.45] text-ink">
+            Lay out roads and plots, check feasibility, then turn a chosen plot into a house you can explore
+            in 3D.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            <LinkButton to="/projects/new" variant="primary" size="lg" className="pill">
+              Plan a site
+            </LinkButton>
+            <LinkButton to="/projects/new?type=house" size="lg" className="pill">
+              Design a house
+            </LinkButton>
+          </div>
+          <a
+            {...link('/studio?sample=1')}
+            className="ctl mt-3 inline-flex items-center text-[16px] font-medium text-ink underline underline-offset-4"
+          >
+            Explore sample
+          </a>
+        </div>
+      </div>
+      <SampleStage />
+    </>
   );
 }

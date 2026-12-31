@@ -1,52 +1,65 @@
-// Sales-viewer overlay: editorial title, light panel, cameras, Find-a-plot, Refine sheet,
-// plot card, mobile-first toolbar, sheets, compass, legend and attributions.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { runChecks, tally } from '@/engine/checks';
+// Controls around the render: one camera group, one side panel for everything else, and a card for the chosen plot.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button, cx, IconButton, Notice, Segmented } from '@/components/ui/controls';
+import { Icon } from '@/components/ui/Icon';
+import { Sheet as SidePanel } from '@/components/ui/overlays';
 import { plotPrice } from '@/engine/finance';
-import { DIRS, type Dir8, type PlotStatus } from '@/engine/types';
-import { area as fmtArea, money } from '@/lib/format';
-import { TYPE_INFO, type ProjectDetails } from '@/features/projects/types';
+import { area as fmtArea, facingName, metres, money } from '@/lib/format';
 import { useUi } from '@/state/ui';
-import { useWorkspace } from '@/state/workspace';
-import { istDate, sunPosition } from '../../sun';
 import type { Built } from '../build';
-import { defaultRoadName } from '../kit/ctx';
-import { filterActive, matches, statusOf } from '../Plots';
-import { useSun } from '../Stage';
 import { walkInput } from '../Cameras';
-import type { RenderProps } from '../RenderView';
-import { EMPTY_FILTER, presetMinutes, STATUS_COLOURS, STATUS_LABEL, todayDoy, useRender, type CameraMode, type Filter, type LightPreset, type Sheet } from '../store';
-import { ESRI_ATTRIBUTION } from '../context/Ground';
 import { googleAttribution } from '../context/GoogleTiles';
-import { placeTowers } from '@/engine/towers';
-import { brochure, captureStill, download, recordFilm, stampLine, type StampInfo } from './exports';
+import { ESRI_ATTRIBUTION } from '../context/Ground';
+import { filterActive, statusOf } from '../Plots';
+import type { RenderProps } from '../RenderView';
+import { STATUS_COLOURS, useRender, type CameraMode, type Sheet } from '../store';
+import type { StampInfo } from './exports';
+import { AboutTab, PlotsTab, ShareTab, ViewTab } from './Tabs';
+import { registry } from './registry';
 
-const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
-const compassWord = (az: number) => COMPASS[Math.round(az / 45) % 8];
-const fmtTime = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m % 60)).padStart(2, '0')}`;
-const STATUSES: PlotStatus[] = ['Available', 'Booked', 'Sold', 'Held', 'Mortgaged'];
+const CAMERAS: { value: CameraMode; label: string }[] = [
+  { value: 'aerial', label: 'Aerial' },
+  { value: 'arrival', label: 'Arrival' },
+  { value: 'plan', label: 'Plan' },
+  { value: 'walk', label: 'Walk' },
+];
+const TABS: { value: Exclude<Sheet, null>; label: string }[] = [
+  { value: 'plots', label: 'Plots' },
+  { value: 'view', label: 'View' },
+  { value: 'share', label: 'Share' },
+  { value: 'about', label: 'About' },
+];
 
-function I({ d, size = 18 }: { d: string; size?: number }) {
+/** Opens the side panel. The buyer page puts these in its header; Studio floats them on the scene. */
+export function Actions() {
+  const sheet = useRender((s) => s.sheet);
+  const filter = useRender((s) => s.filter);
+  const set = useRender((s) => s.set);
+  const go = (x: Exclude<Sheet, null>) => set({ sheet: sheet === x ? null : x });
+  const on = filterActive(filter);
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={d} />
-    </svg>
+    <div className="flex items-center gap-1">
+      <Button
+        variant={on ? 'outline' : 'ghost'}
+        aria-expanded={sheet === 'plots'}
+        onClick={() => go('plots')}
+      >
+        <Icon name="search" />
+        <span className="max-sm:sr-only">{on ? 'Plots filtered' : 'Find a plot'}</span>
+      </Button>
+      <Button aria-expanded={sheet === 'view'} onClick={() => go('view')}>
+        <Icon name="tune" />
+        <span className="max-sm:sr-only">View</span>
+      </Button>
+      <Button aria-expanded={sheet === 'share'} onClick={() => go('share')}>
+        <Icon name="share" />
+        <span className="max-sm:sr-only">Share</span>
+      </Button>
+    </div>
   );
 }
-const ICONS = {
-  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
-  layers: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5',
-  filter: 'M4 5h16M7 12h10M10 19h4',
-  recenter: 'M12 3v3M12 18v3M3 12h3M18 12h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-  share: 'M16 6l-4-4-4 4M12 2v13M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
-  gallery: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5',
-  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
-  info: 'M12 8h.01M11 12h1v5h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
-  close: 'M6 6l12 12M18 6L6 18',
-  play: 'M7 4l13 8-13 8z',
-  sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
-  moon: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
-};
+
+export type Place = { lat: number; lon: number; geo: boolean };
 
 export function Overlay({
   built,
@@ -57,6 +70,8 @@ export function Overlay({
   geo,
   googleAvailable,
   onRenameRoad,
+  stale,
+  onUpdate,
 }: {
   built: Built;
   props: RenderProps;
@@ -66,583 +81,279 @@ export function Overlay({
   geo: boolean;
   googleAvailable: boolean;
   onRenameRoad: (id: string, t: string) => void;
+  stale: boolean;
+  onUpdate: () => void;
 }) {
   const s = useRender();
   const units = useUi((u) => u.units);
-  const sun = useSun(lat, lon);
   const { ctx } = built;
   const params = ctx.layout.params;
   const d = props.details;
-  const plots = ctx.layout.plots;
-  const farmUnits = ctx.type === 'farm' ? 'acre' : units;
-  const sel = plots.find((p) => p.no === s.selected) ?? null;
-  const [gAttr, setGAttr] = useState(googleAttribution.text);
+  const sel = ctx.layout.plots.find((p) => p.no === s.selected) ?? null;
+  const [google, setGoogle] = useState(googleAttribution.text);
   useEffect(() => {
-    const f = () => setGAttr(googleAttribution.text);
+    const f = () => setGoogle(googleAttribution.text);
     googleAttribution.listeners.add(f);
     return () => void googleAttribution.listeners.delete(f);
   }, []);
-  const attribution = context === '3d' && googleAvailable ? `Google${gAttr ? ` · ${gAttr}` : ''}` : context === 'satellite' && geo ? ESRI_ATTRIBUTION : '';
-  const stamp: StampInfo = { name: props.name || 'LandPlan project', lpNumber: d.lpNumber, authority: d.authority, attribution };
-  const subtitle = [TYPE_INFO[ctx.type].title, d.village || d.location, d.authority].filter(Boolean).join(' · ');
-  const brand = d.brandColour && /^#[0-9a-f]{6}$/i.test(d.brandColour) ? d.brandColour : undefined;
+  const attribution =
+    context === '3d' && googleAvailable
+      ? `Google${google ? `, ${google}` : ''}`
+      : context === 'satellite' && geo
+        ? ESRI_ATTRIBUTION
+        : '';
+  const stamp: StampInfo = {
+    name: props.name || 'LandPlan project',
+    lpNumber: d.lpNumber,
+    authority: d.authority,
+    attribution,
+  };
   const shareBase = props.projectId ? `${window.location.origin}/view/${props.projectId}` : '';
-  const [toast, setToast] = useState<string | null>(null);
-  const [lightOpen, setLightOpen] = useState(false);
-  const statusCounts = useMemo(() => {
-    const c: Partial<Record<PlotStatus, number>> = {};
-    for (const p of plots) {
-      const st = statusOf(p, params.inventory);
-      c[st] = (c[st] ?? 0) + 1;
-    }
-    return c;
-  }, [plots, params]);
-  const say = (t: string) => {
-    setToast(t);
-    setTimeout(() => setToast(null), 2200);
-  };
-  const [busy, setBusy] = useState<string | null>(null);
-  const run = async (label: string, f: () => Promise<unknown>) => {
-    setBusy(label);
-    try {
-      await f();
-    } catch (e) {
-      say((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const setPreset = (p: Exclude<LightPreset, 'custom'>) => s.set({ preset: p, minutes: presetMinutes(p, s.day, (dd, mm) => sunPosition(istDate(dd, mm), lat, lon).elevation) });
-  const sheet = (x: Sheet) => {
-    setLightOpen(false);
-    s.set({ sheet: s.sheet === x ? null : x });
-  };
-  const find = (raw: string) => {
-    const no = Number(raw.replace(/\D/g, ''));
-    if (!plots.some((p) => p.no === no)) return say(`No plot № ${raw}`);
-    s.set({ selected: no, focus: { no, k: Date.now() }, sheet: null });
-  };
+  const present = useMemo(() => {
+    const c = new Set(ctx.layout.plots.map((p) => statusOf(p, params.inventory)));
+    return (['Available', 'Booked', 'Sold', 'Held', 'Mortgaged'] as const).filter((k) => c.has(k));
+  }, [ctx, params]);
+  const farm = ctx.type === 'farm' ? 'acre' : units;
+  const house = sel && props.houses?.find((h) => h.link?.plotNo === sel.no);
 
   if (s.filming)
     return (
-      <div className="rv-film-ui">
-        <button className="rv-chip" onClick={() => s.set({ filming: false })}>
-          Stop film
-        </button>
+      <div className="absolute top-3 right-3">
+        <Button variant="outline" onClick={() => s.set({ filming: false })}>
+          Stop the film
+        </Button>
       </div>
     );
 
-  const nightLabel = sun.elevation < -0.5 ? `Sun ${Math.abs(sun.elevation).toFixed(0)}° below the horizon · Lights on` : `Sun ${sun.elevation.toFixed(0)}° up · ${compassWord(sun.azimuth)}`;
-
   return (
-    <div className="rv-ui" style={brand ? ({ '--rv-brand': brand } as React.CSSProperties) : undefined}>
-      {/* Editorial title */}
-      <header className="rv-title">
-        <h1 className="rv-serif">{props.name || 'Untitled project'}</h1>
-        <div className="rv-sub">{subtitle}</div>
-      </header>
+    <>
+      {!props.publicView && (
+        <div className="absolute top-3 left-3 rounded border border-line bg-surface p-0.5">
+          <Actions />
+        </div>
+      )}
+      {stale && (
+        <Notice
+          tone="warn"
+          className="absolute top-16 left-3 max-w-[min(380px,calc(100%-80px))]"
+          action={
+            <Button size="sm" variant="outline" onClick={onUpdate}>
+              Update the render
+            </Button>
+          }
+        >
+          The layout has changed since this was built.
+        </Notice>
+      )}
 
-      {/* Left menu */}
-      <nav className={`rv-menu ${s.camera === 'walk' || sel ? 'rv-hide' : ''}`} aria-label="Viewer sections">
-        {(['plots', 'amenities', 'film'] as const).map((m) => (
-          <button
-            key={m}
-            className={s.menu === m ? 'on' : ''}
-            onClick={() => {
-              if (m === 'film') s.set({ filming: true, menu: null, selected: null });
-              else s.set({ menu: s.menu === m ? null : m });
-            }}
+      <div
+        className="absolute top-3 right-3 flex flex-col rounded border border-line bg-surface p-0.5"
+        role="group"
+        aria-label="Camera controls"
+      >
+        <button
+          type="button"
+          onClick={() => registry.nudge((s.heading * Math.PI) / 180, 1)}
+          className="ctl flex h-9 w-9 items-center justify-center rounded hover:bg-sunken"
+          title="Turn north up"
+          aria-label={`Facing ${Math.round(((s.heading % 360) + 360) % 360)}°. Turn north up`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            style={{ transform: `rotate(${-s.heading}deg)` }}
+            aria-hidden
           >
-            {m === 'plots' ? (ctx.type === 'apartments' ? 'Towers' : 'Plots') : m === 'amenities' ? 'Amenities' : 'Film'}
-          </button>
-        ))}
-        {s.menu === 'amenities' && (
-          <ul className="rv-menu-list">
-            {ctx.gardens.map((g, i) => (
-              <li key={i}>
-                <b>{g.name}</b>
-                <span>{g.items.map((x) => x.toLowerCase()).join(', ')}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {s.menu === 'plots' && (ctx.type === 'apartments' ? <TowersSummary built={built} /> : <PlotsSummary built={built} />)}
-      </nav>
-
-      {/* Light: a compact chip that opens the full panel */}
-      {!lightOpen ? (
-        <button className="rv-light-chip" onClick={() => setLightOpen(true)} aria-expanded={false} aria-label="Light and time of day">
-          <I d={sun.elevation < -0.5 ? ICONS.moon : ICONS.sun} size={16} />
-          <span>
-            {s.preset === 'custom' ? 'Custom' : s.preset[0].toUpperCase() + s.preset.slice(1)} · {fmtTime(s.minutes)}
-          </span>
-        </button>
-      ) : (
-        <section className="rv-light" aria-label="Light">
-          <div className="rv-light-head">
-            <b>Light</b>
-            <button className="rv-x" onClick={() => setLightOpen(false)} aria-label="Close light panel">
-              <I d={ICONS.close} size={14} />
-            </button>
-          </div>
-          <div className="rv-seg">
-            {(['morning', 'noon', 'golden', 'night'] as const).map((p) => (
-              <button key={p} className={s.preset === p ? 'on' : ''} onClick={() => setPreset(p)}>
-                {p[0].toUpperCase() + p.slice(1)}
-              </button>
-            ))}
-          </div>
-          <label className="rv-slider">
-            <span>
-              {s.day === todayDoy() ? 'Today' : istDate(s.day, 720).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })} · {fmtTime(s.minutes)}
-            </span>
-            <input type="range" min={300} max={1260} step={5} value={s.minutes} onChange={(e) => s.set({ minutes: Number(e.target.value), preset: 'custom' })} aria-label="Time of day" />
-            <input type="range" min={1} max={365} step={1} value={s.day} onChange={(e) => s.set({ day: Number(e.target.value), preset: 'custom' })} aria-label="Day of year" className="rv-day" />
-          </label>
-          <div className="rv-readout">{nightLabel}</div>
-        </section>
-      )}
-
-      {/* Legend: only the statuses this project actually has */}
-      {s.layers.status && plots.length > 0 && (
-        <div className="rv-legend">
-          {STATUSES.filter((k) => statusCounts[k]).map((k) => (
-            <span key={k}>
-              <i style={{ background: STATUS_COLOURS[k] }} />
-              {STATUS_LABEL[k]}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Cameras */}
-      <div className="rv-cams" role="group" aria-label="Camera">
-        {(['aerial', 'arrival', 'plan', 'walk'] as CameraMode[]).map((c) => (
-          <button key={c} className={s.camera === c ? 'on' : ''} onClick={() => s.set({ camera: c })}>
-            {c[0].toUpperCase() + c.slice(1)}
-          </button>
-        ))}
-      </div>
-
-      {/* Toolbar */}
-      <div className="rv-toolbar" role="toolbar" aria-label="Viewer tools">
-        {(
-          [
-            ['search', 'Find a plot', () => sheet('search')],
-            ['layers', 'Layers', () => sheet('layers')],
-            ['filter', 'Filter', () => sheet('filter')],
-            ['recenter', 'Recenter', () => s.set({ camera: 'aerial', selected: null, focus: null, recenter: Date.now() })],
-            ['share', 'Share', () => sheet('share')],
-            ['gallery', 'Gallery', () => sheet('gallery')],
-            ['download', 'Download', () => sheet('download')],
-            ['info', 'Info', () => sheet('info')],
-          ] as [keyof typeof ICONS, string, () => void][]
-        ).map(([k, label, f]) => (
-          <button key={k} onClick={f} aria-label={label} title={label} className={s.sheet === k || (k === 'filter' && filterActive(s.filter)) ? 'on' : ''}>
-            <I d={ICONS[k]} />
-            <span>{label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Compass */}
-      <div className="rv-compass" aria-label={`Heading ${Math.round(((s.heading % 360) + 360) % 360)}°`}>
-        <div style={{ transform: `rotate(${-s.heading}deg)` }}>
-          <span className="n">N</span>
-          <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden>
-            <path d="M20 4 L25 20 L20 17 L15 20 Z" fill="#e5484d" />
-            <path d="M20 36 L25 20 L20 23 L15 20 Z" fill="#f2f2ee" />
+            <path d="M12 2.5 16 12H8z" fill="var(--accent)" />
+            <path d="M12 21.5 16 12H8z" fill="var(--line-strong)" />
           </svg>
-        </div>
+        </button>
+        <IconButton icon="zoomin" label="Zoom in" onClick={() => registry.nudge(0, 1.3)} />
+        <IconButton icon="zoomout" label="Zoom out" onClick={() => registry.nudge(0, 1 / 1.3)} />
+        <IconButton
+          icon="undo"
+          label="Turn left"
+          onClick={() => registry.nudge(-0.35, 1)}
+          className="max-sm:hidden"
+        />
+        <IconButton
+          icon="redo"
+          label="Turn right"
+          onClick={() => registry.nudge(0.35, 1)}
+          className="max-sm:hidden"
+        />
+        <IconButton
+          icon="fit"
+          label="Show the whole site"
+          onClick={() => s.set({ camera: 'aerial', selected: null, focus: null, recenter: Date.now() })}
+        />
       </div>
 
-
-      {/* Attribution */}
-      {attribution && (
-        <div className="rv-attr">
-          {context === '3d' && <b className="rv-glogo">Google</b>}
-          {context === '3d' ? gAttr : attribution}
-        </div>
-      )}
-
-      {/* Walk joystick */}
-      {s.camera === 'walk' && <WalkPad />}
-
-      {/* Plot card */}
-      {sel && (
-        <article className="rv-card" aria-label={`Plot ${sel.no}`}>
-          <button className="rv-x" onClick={() => s.set({ selected: null })} aria-label="Close">
-            <I d={ICONS.close} size={16} />
-          </button>
-          {(() => {
-            const st = statusOf(sel, params.inventory);
-            return (
-              <>
-                <div className="rv-pill" style={{ background: STATUS_COLOURS[st] }}>
-                  {STATUS_LABEL[st].toUpperCase()}
-                </div>
-                <div className="rv-card-no">
-                  <span>Plot</span> {sel.no}
-                </div>
-                <dl>
-                  <div>
-                    <dt>Size</dt>
-                    <dd>
-                      {sel.width.toFixed(1)} × {sel.depth.toFixed(1)} m
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Area</dt>
-                    <dd>
-                      {fmtArea(sel.area, farmUnits)}
-                      {farmUnits !== 'm2' && <small> · {Math.round(sel.area)} m²</small>}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Facing</dt>
-                    <dd>
-                      {sel.facing}
-                      {sel.corner ? ' · Corner' : ''}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Price</dt>
-                    <dd>{money(plotPrice(sel, params))}</dd>
-                  </div>
-                </dl>
-                <div className="rv-card-actions">
-                  <button
-                    className="rv-chip"
-                    onClick={() => {
-                      const url = shareBase ? `${shareBase}?plot=${sel.no}` : window.location.href;
-                      if (navigator.share) navigator.share({ title: `${props.name} · Plot ${sel.no}`, url }).catch(() => undefined);
-                      else navigator.clipboard?.writeText(url).then(() => say('Link copied'));
-                    }}
-                  >
-                    Share this plot
-                  </button>
-                </div>
-              </>
-            );
-          })()}
-        </article>
-      )}
-
-      {/* Sheets */}
-      {s.sheet && (
-        <div className="rv-sheet" role="dialog" aria-label={s.sheet}>
-          <div className="rv-sheet-head">
-            <b>{{ filter: 'Refine', layers: 'Layers', info: 'Project info', gallery: 'Gallery', share: 'Share', download: 'Download', search: 'Find a plot' }[s.sheet]}</b>
-            <button className="rv-x" onClick={() => s.set({ sheet: null })} aria-label="Close">
-              <I d={ICONS.close} size={16} />
-            </button>
-          </div>
-          {s.sheet === 'filter' && <FilterSheet built={built} />}
-          {s.sheet === 'search' && (
-            <form
-              className="rv-search"
-              onSubmit={(e) => {
-                e.preventDefault();
-                find(new FormData(e.currentTarget).get('no') as string);
-              }}
-            >
-              <input name="no" autoFocus inputMode="numeric" placeholder="Plot number" aria-label="Plot number" />
-              <button className="rv-cta">Go</button>
-            </form>
-          )}
-          {s.sheet === 'layers' && <LayersSheet built={built} geo={geo} googleAvailable={googleAvailable} editable={!props.publicView} onRenameRoad={onRenameRoad} />}
-          {s.sheet === 'info' && <InfoSheet built={built} props={props} />}
-          {s.sheet === 'gallery' && (
-            <div className="rv-gallery">
-              {s.gallery.length === 0 && <p className="rv-muted">Stills and films you export appear here.</p>}
-              {s.gallery.map((g) => (
-                <button key={g.url} onClick={() => download(g.url, g.name)} title={`Download ${g.name}`}>
-                  {g.name.endsWith('.webm') ? <video src={g.url} muted /> : <img src={g.url} alt={g.name} />}
-                </button>
-              ))}
-            </div>
-          )}
-          {s.sheet === 'share' && (
-            <div className="rv-share">
-              {shareBase ? (
-                <>
-                  <Row label="Viewer link" value={shareBase + (sel ? `?plot=${sel.no}` : '')} onCopy={say} />
-                  <Row label="Embed code" value={`<iframe src="${shareBase}" width="100%" height="560" style="border:0" allow="fullscreen" loading="lazy" title="${props.name}"></iframe>`} onCopy={say} area />
-                </>
-              ) : (
-                <p className="rv-muted">Save this layout as a project to get a public viewer link and embed code.</p>
-              )}
-            </div>
-          )}
-          {s.sheet === 'download' && (
-            <div className="rv-dl">
-              <div className="rv-muted">Stamp: {stampLine(stamp)}</div>
-              <div className="rv-row">
-                {([1, 2, '4k'] as const).map((k) => (
-                  <button key={k} className="rv-chip" disabled={!!busy} onClick={() => run('Rendering still', async () => {
-                      const r = await captureStill(k, stamp);
-                      download(r.url, r.name);
-                    })}>
-                    PNG {k === '4k' ? '4K' : `${k}×`}
-                  </button>
-                ))}
+      <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-col items-center gap-2">
+        {sel && (
+          <article
+            aria-label={`Plot ${sel.no}`}
+            className="pointer-events-auto w-full max-w-[340px] self-start rounded-lg border border-line bg-surface p-4 max-sm:max-w-none"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="font-display text-[22px] leading-tight font-semibold">Plot {sel.no}</h2>
+                <p className="mt-0.5 flex items-center gap-1.5 text-[14px]">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ background: STATUS_COLOURS[statusOf(sel, params.inventory)] }}
+                  />
+                  {statusOf(sel, params.inventory)}
+                </p>
               </div>
-              <button className="rv-chip" disabled={!!busy} onClick={() => run('Recording film', async () => {
-                const r = await recordFilm(stamp);
-                if (r) download(r.url, r.name);
-              })}>
-                Record film (28 s, 1080p WebM)
-              </button>
-              <button className="rv-chip" disabled={!!busy} onClick={() => run('Building brochure', () => brochure(built, stamp, subtitle))}>
-                PDF brochure (view + schedule)
-              </button>
-              {busy && <div className="rv-muted">{busy}…</div>}
+              <IconButton
+                icon="close"
+                label="Close plot details"
+                onClick={() => s.set({ selected: null })}
+                className="-mt-1 -mr-1"
+              />
             </div>
-          )}
-        </div>
-      )}
-      {toast && <div className="rv-toast">{toast}</div>}
-    </div>
-  );
-}
-
-function Row({ label, value, onCopy, area }: { label: string; value: string; onCopy: (t: string) => void; area?: boolean }) {
-  return (
-    <label className="rv-copy">
-      <span>{label}</span>
-      {area ? <textarea readOnly value={value} rows={3} /> : <input readOnly value={value} />}
-      <button className="rv-chip" onClick={(e) => (e.preventDefault(), navigator.clipboard?.writeText(value).then(() => onCopy('Copied')))}>
-        Copy
-      </button>
-    </label>
-  );
-}
-
-function TowersSummary({ built }: { built: Built }) {
-  const L = built.ctx.layout;
-  const spec = L.params.towers;
-  const towers = useMemo(() => placeTowers(L, spec), [L, spec]);
-  const per = spec.mix.reduce((s, m) => s + m.perFloor, 0);
-  return (
-    <ul className="rv-menu-list">
-      {towers.map((t) => (
-        <li key={t.id}>
-          <b>{t.name}</b>
-          <span>
-            {t.floors} floors · {t.floors * per} flats ({spec.mix.map((m) => `${m.perFloor * t.floors} × ${m.name}`).join(', ')})
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function PlotsSummary({ built }: { built: Built }) {
-  const params = built.ctx.layout.params;
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const p of built.ctx.layout.plots) {
-      const st = statusOf(p, params.inventory);
-      c[st] = (c[st] ?? 0) + 1;
-    }
-    return c;
-  }, [built, params]);
-  return (
-    <ul className="rv-menu-list">
-      {STATUSES.filter((k) => counts[k]).map((k) => (
-        <li key={k}>
-          <b style={{ color: STATUS_COLOURS[k] }}>{counts[k]}</b> <span>{STATUS_LABEL[k].toLowerCase()}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function FilterSheet({ built }: { built: Built }) {
-  const current = useRender((s) => s.filter);
-  const set = useRender((s) => s.set);
-  const [f, setF] = useState<Filter>(current);
-  const plots = built.ctx.layout.plots;
-  const params = built.ctx.layout.params;
-  const prices = useMemo(() => plots.map((p) => plotPrice(p, params)), [plots, params]);
-  const lo = Math.floor(Math.min(...prices) / 1e5);
-  const hi = Math.ceil(Math.max(...prices) / 1e5);
-  const n = plots.filter((p) => matches(f, p, built)).length;
-  const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
-  const budget = f.budget ?? [lo * 1e5, hi * 1e5];
-  return (
-    <div className="rv-filter">
-      <Group label="Status">
-        {STATUSES.map((k) => (
-          <label key={k} className="rv-check">
-            <input type="checkbox" checked={f.status.includes(k)} onChange={() => setF({ ...f, status: toggle(f.status, k) })} />
-            <i style={{ background: STATUS_COLOURS[k] }} />
-            {STATUS_LABEL[k]}
-          </label>
-        ))}
-      </Group>
-      <Group label="Budget (₹ lakh)">
-        <div className="rv-range">
-          <input type="number" aria-label="Minimum budget in lakh" value={Math.round(budget[0] / 1e5)} min={lo} max={hi} onChange={(e) => setF({ ...f, budget: [Number(e.target.value) * 1e5, budget[1]] })} />
-          <span>–</span>
-          <input type="number" aria-label="Maximum budget in lakh" value={Math.round(budget[1] / 1e5)} min={lo} max={hi} onChange={(e) => setF({ ...f, budget: [budget[0], Number(e.target.value) * 1e5] })} />
-        </div>
-      </Group>
-      <Group label="Size">
-        {(['all', 'small', 'medium', 'large', 'custom'] as const).map((k) => (
-          <button key={k} className={`rv-chip ${f.size === k ? 'on' : ''}`} onClick={() => setF({ ...f, size: k })}>
-            {k[0].toUpperCase() + k.slice(1)}
-          </button>
-        ))}
-        {f.size === 'custom' && (
-          <div className="rv-range">
-            <input type="number" aria-label="Minimum area m²" placeholder="min m²" value={f.custom[0] || ''} onChange={(e) => setF({ ...f, custom: [Number(e.target.value), f.custom[1]] })} />
-            <span>–</span>
-            <input type="number" aria-label="Maximum area m²" placeholder="max m²" value={f.custom[1] || ''} onChange={(e) => setF({ ...f, custom: [f.custom[0], Number(e.target.value)] })} />
-          </div>
+            <dl className="num mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[14px]">
+              {(
+                [
+                  ['Size', `${sel.width.toFixed(1)} × ${metres(sel.depth)}`],
+                  ['Area', fmtArea(sel.area, farm)],
+                  ['Facing', `${facingName(sel.facing)}${sel.corner ? ', corner' : ''}`],
+                  ['Price', money(plotPrice(sel, params))],
+                ] as const
+              ).map(([k, v]) => (
+                <div key={k}>
+                  <dt className="text-[13px] text-muted">{k}</dt>
+                  <dd className="font-medium">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {house && props.onOpenHouse && (
+                <Button variant="primary" onClick={() => props.onOpenHouse!(house)}>
+                  Look inside the house
+                </Button>
+              )}
+              <CopyLink
+                url={shareBase ? `${shareBase}?plot=${sel.no}` : null}
+                title={`${props.name}, plot ${sel.no}`}
+              />
+            </div>
+          </article>
         )}
-      </Group>
-      <Group label="Facing">
-        {DIRS.map((k: Dir8) => (
-          <button key={k} className={`rv-chip sm ${f.facing.includes(k) ? 'on' : ''}`} onClick={() => setF({ ...f, facing: toggle(f.facing, k) })}>
-            {k}
-          </button>
-        ))}
-      </Group>
-      <Group label={`Road frontage ≥ ${f.frontage} m`}>
-        <input type="range" min={0} max={Math.ceil(Math.max(...plots.map((p) => p.width)))} step={0.5} value={f.frontage} onChange={(e) => setF({ ...f, frontage: Number(e.target.value) })} aria-label="Minimum road frontage" />
-      </Group>
-      <label className="rv-check">
-        <input type="checkbox" checked={f.cornerOnly} onChange={(e) => setF({ ...f, cornerOnly: e.target.checked })} /> Corner plots only
-      </label>
-      <div className="rv-sheet-foot">
-        <button className="rv-chip" onClick={() => (setF(EMPTY_FILTER), set({ filter: EMPTY_FILTER }))}>
-          Reset
-        </button>
-        <button className="rv-cta" onClick={() => set({ filter: { ...f, budget: f.budget }, sheet: null })}>
-          Apply · {n} plots
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <fieldset className="rv-group">
-      <legend>{label}</legend>
-      <div>{children}</div>
-    </fieldset>
-  );
-}
-
-function LayersSheet({ built, geo, googleAvailable, editable, onRenameRoad }: { built: Built; geo: boolean; googleAvailable: boolean; editable: boolean; onRenameRoad: (id: string, t: string) => void }) {
-  const layers = useRender((s) => s.layers);
-  const quality = useRender((s) => s.quality);
-  const blocked = useRender((s) => s.ultraBlocked);
-  const set = useRender((s) => s.set);
-  const L = (k: keyof typeof layers, v: boolean | string) => set({ layers: { ...layers, [k]: v } });
-  return (
-    <div className="rv-layers">
-      {(
-        [
-          ['status', 'Status colours'],
-          ['statusFill', 'Fill plots with status colour (sales desk)'],
-          ['labels', 'Labels'],
-          ['amenities', 'Amenities'],
-          ...(built.type.ghosts ? [['future', 'Show future homes']] : []),
-        ] as [keyof typeof layers, string][]
-      ).map(([k, label]) => (
-        <label key={k} className="rv-check">
-          <input type="checkbox" checked={!!layers[k]} onChange={(e) => L(k, e.target.checked)} /> {label}
-        </label>
-      ))}
-      <Group label="Surroundings">
-        {(
-          [
-            ['satellite', 'Satellite'],
-            ['3d', '3D surroundings'],
-            ['off', 'Off'],
-          ] as const
-        ).map(([k, label]) => (
-          <button key={k} className={`rv-chip ${layers.context === k ? 'on' : ''}`} disabled={(k === '3d' && !googleAvailable) || (k === 'satellite' && !geo)} onClick={() => L('context', k)}>
-            {label}
-          </button>
-        ))}
-        {!geo && <p className="rv-muted">Imagery needs a georeferenced parcel (traced on the map or imported). Showing procedural fields.</p>}
-        {geo && !googleAvailable && <p className="rv-muted">3D surroundings need a Google Maps key (VITE_GOOGLE_MAPS_KEY).</p>}
-      </Group>
-      <Group label="Quality">
-        {(['mobile', 'high', 'ultra'] as const).map((k) => (
-          <button key={k} className={`rv-chip ${quality === k ? 'on' : ''}`} disabled={k === 'ultra' && !!blocked} onClick={() => set({ quality: k })}>
-            {k[0].toUpperCase() + k.slice(1)}
-          </button>
-        ))}
-        {blocked && <p className="rv-muted">{blocked}</p>}
-        {quality === 'ultra' && !blocked && <p className="rv-muted">Ultra path-traces a still whenever the view rests.</p>}
-      </Group>
-      {editable && built.ctx.layout.roadRuns.length > 0 && (
-        <Group label="Road names">
-          <div className="rv-roads">
-            {built.ctx.layout.roadRuns.map((r, i) => (
-              <input key={r.id} aria-label={`Name of road ${r.id}`} defaultValue={built.ctx.roadNames[r.id] ?? defaultRoadName(r, i)} onBlur={(e) => e.target.value !== (built.ctx.roadNames[r.id] ?? defaultRoadName(r, i)) && onRenameRoad(r.id, e.target.value)} />
-            ))}
+        {s.camera === 'walk' && <WalkPad />}
+        <div className="flex w-full items-end justify-center gap-3">
+          <div className="pointer-events-auto max-sm:w-full">
+            <Segmented
+              label="Camera"
+              value={s.camera}
+              options={CAMERAS}
+              onChange={(camera) => s.set({ camera })}
+              className="border border-line"
+            />
           </div>
-        </Group>
+        </div>
+      </div>
+
+      {s.layers.status && !sel && s.camera !== 'walk' && present.length > 1 && (
+        <ul
+          aria-label="Plot status colours"
+          className="absolute bottom-3 left-3 space-y-1 rounded border border-line bg-surface px-3 py-2 text-[13px] max-md:hidden"
+        >
+          {present.map((k) => (
+            <li key={k} className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: STATUS_COLOURS[k] }} />
+              {k}
+            </li>
+          ))}
+        </ul>
       )}
-    </div>
+      {(attribution || s.imageryFailed) && (
+        <p
+          className={cx(
+            'absolute right-3 bottom-3 max-w-[38%] rounded-sm bg-surface/90 px-1.5 py-0.5 text-right text-[12px] text-muted max-md:right-3 max-md:bottom-[68px] max-md:max-w-[70%]',
+          )}
+        >
+          {s.imageryFailed
+            ? 'Map imagery did not load. The surroundings are drawn as plain fields.'
+            : attribution}
+        </p>
+      )}
+
+      {s.sheet && (
+        <SidePanel
+          label="Viewer panel"
+          title={
+            { plots: 'Find a plot', view: 'View', share: 'Share and save', about: 'About this project' }[
+              s.sheet
+            ]
+          }
+          width={360}
+          onClose={() => s.set({ sheet: null })}
+        >
+          <div className="sticky top-0 z-10 border-b border-line bg-surface p-3">
+            <Segmented
+              size="sm"
+              label="Panel section"
+              value={s.sheet}
+              options={TABS}
+              onChange={(sheet) => s.set({ sheet })}
+            />
+          </div>
+          <div className="p-4">
+            {s.sheet === 'plots' && <PlotsTab built={built} units={farm} />}
+            {s.sheet === 'view' && (
+              <ViewTab
+                built={built}
+                lat={lat}
+                lon={lon}
+                geo={geo}
+                googleAvailable={googleAvailable}
+                editable={!props.publicView}
+                onRenameRoad={onRenameRoad}
+              />
+            )}
+            {s.sheet === 'share' && (
+              <ShareTab built={built} props={props} stamp={stamp} base={shareBase} plot={sel?.no} />
+            )}
+            {s.sheet === 'about' && <AboutTab built={built} props={props} />}
+          </div>
+        </SidePanel>
+      )}
+    </>
   );
 }
 
-function InfoSheet({ built, props }: { built: Built; props: RenderProps }) {
-  const L = built.ctx.layout;
-  const d = props.details;
-  const t = useMemo(() => tally(runChecks(L)), [L]);
-  const meta = useWorkspace((s) => s.meta);
-  const editable = !props.publicView && !!meta;
-  const patch = (p: Partial<ProjectDetails>) => meta && useWorkspace.setState({ meta: { ...meta, details: { ...meta.details, ...p } } });
-  const rows: [string, string][] = [
-    ['Type', TYPE_INFO[built.ctx.type].title],
-    ['Location', [d.village, d.location].filter(Boolean).join(', ') || '—'],
-    ['Authority', d.authority ?? L.params.site.authority],
-    ['Survey nos.', d.surveyNos || L.params.site.surveyNos || '—'],
-    ['LP number', d.lpNumber || 'Not yet approved'],
-    ['Gross area', fmtArea(L.gross, 'acre')],
-    ['Plots', `${L.plots.length} · ${((L.plotted / L.gross) * 100).toFixed(1)}% saleable`],
-    ['Open space', `${((L.openArea / L.gross) * 100).toFixed(1)}%`],
-  ];
+function CopyLink({ url, title }: { url: string | null; title: string }) {
+  const [done, setDone] = useState<'copied' | 'failed' | null>(null);
+  const go = async () => {
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches)
+        await navigator.share({ title, url: url! });
+      else {
+        await navigator.clipboard.writeText(url!);
+        setDone('copied');
+      }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setDone('failed');
+    }
+  };
   return (
-    <div className="rv-info">
-      <dl>
-        {rows.map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="rv-compliance">
-        <b>Compliance summary</b>
-        <span className="ok">{t.verified} verified</span>
-        <span className={t.failing ? 'bad' : ''}>{t.failing} failing</span>
-        <span>{t.conflict} need a rule choice</span>
-        <span>{t.notChecked} not checked</span>
-        <p className="rv-muted">Automated checks against {L.params.site.authority} / GO Ms 105 rules. A yield study, not a submission drawing.</p>
-      </div>
-      {editable && (
-        <Group label="Sales viewer settings">
-          <label className="rv-copy">
-            <span>LP number</span>
-            <input defaultValue={d.lpNumber ?? ''} onBlur={(e) => patch({ lpNumber: e.target.value.slice(0, 60) })} />
-          </label>
-          <label className="rv-copy">
-            <span>Brand colour</span>
-            <input type="color" defaultValue={d.brandColour ?? '#c8553d'} onChange={(e) => patch({ brandColour: e.target.value })} />
-          </label>
-        </Group>
-      )}
-    </div>
+    <Button
+      variant="outline"
+      reason={url ? undefined : 'Save this layout as a project to get a link'}
+      onClick={go}
+    >
+      <Icon name={done === 'copied' ? 'check' : 'link'} />
+      <span aria-live="polite">
+        {done === 'copied'
+          ? 'Link copied'
+          : done === 'failed'
+            ? 'Copy blocked. Open Share'
+            : 'Copy plot link'}
+      </span>
+    </Button>
   );
 }
 
@@ -650,30 +361,29 @@ function WalkPad() {
   const ref = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   useEffect(() => {
-    // Drag anywhere (outside the pad) to look around.
+    // Drag the scene to look around.
     let last: { x: number; y: number } | null = null;
-    const down = (e: PointerEvent) => {
-      if ((e.target as HTMLElement).closest('.rv-ui button, .rv-ui input, .rv-pad, .rv-sheet')) return;
-      last = { x: e.clientX, y: e.clientY };
-    };
+    const canvas = registry.gl?.domElement;
+    const down = (e: PointerEvent) => (last = { x: e.clientX, y: e.clientY });
     const move = (e: PointerEvent) => {
       if (!last) return;
       walkInput.yaw -= (e.clientX - last.x) * 0.004;
       walkInput.pitch = Math.max(-0.9, Math.min(0.9, walkInput.pitch - (e.clientY - last.y) * 0.003));
       last = { x: e.clientX, y: e.clientY };
+      registry.invalidate();
     };
     const up = () => (last = null);
-    window.addEventListener('pointerdown', down);
+    canvas?.addEventListener('pointerdown', down);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     return () => {
-      window.removeEventListener('pointerdown', down);
+      canvas?.removeEventListener('pointerdown', down);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       walkInput.x = walkInput.y = 0;
     };
   }, []);
-  const onMove = (e: React.PointerEvent) => {
+  const push = (e: React.PointerEvent) => {
     if (e.buttons === 0 && e.pointerType === 'mouse') return;
     const r = ref.current!.getBoundingClientRect();
     const x = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / (r.width / 2)));
@@ -681,15 +391,32 @@ function WalkPad() {
     walkInput.x = x;
     walkInput.y = -y;
     setKnob({ x, y });
+    registry.invalidate();
   };
   const stop = () => {
     walkInput.x = walkInput.y = 0;
     setKnob({ x: 0, y: 0 });
   };
   return (
-    <div className="rv-pad" ref={ref} onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), onMove(e))} onPointerMove={onMove} onPointerUp={stop} onPointerCancel={stop} aria-label="Walk joystick">
-      <i style={{ transform: `translate(${knob.x * 28}px, ${knob.y * 28}px)` }} />
-      <span className="rv-pad-hint">WASD / drag to look</span>
+    <div className="pointer-events-auto flex items-center gap-3 self-start">
+      <div
+        ref={ref}
+        onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), push(e))}
+        onPointerMove={push}
+        onPointerUp={stop}
+        onPointerCancel={stop}
+        role="img"
+        aria-label="Walking pad. With a keyboard, use W A S D to walk and the arrow keys to turn."
+        className="grid h-26 w-26 touch-none place-items-center rounded-full border border-line-strong bg-surface/90"
+      >
+        <span
+          className="h-10 w-10 rounded-full bg-action"
+          style={{ transform: `translate(${knob.x * 26}px, ${knob.y * 26}px)` }}
+        />
+      </div>
+      <p className="rounded bg-surface px-2.5 py-1.5 text-[13px] max-md:hidden">
+        W A S D to walk, arrow keys or drag to look
+      </p>
     </div>
   );
 }

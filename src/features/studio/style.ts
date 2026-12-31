@@ -9,10 +9,10 @@ export function bandColor(p: Pick<Plot, 'sizeSqYd' | 'irregular'>): string {
 }
 
 export const BAND_LEGEND = [
-  { label: '≤200', color: 'var(--band-1)' },
-  { label: '201–300', color: 'var(--band-2)' },
-  { label: '301–450', color: 'var(--band-3)' },
-  { label: '450+', color: 'var(--band-4)' },
+  { label: 'Up to 200', color: 'var(--band-1)' },
+  { label: '201 to 300', color: 'var(--band-2)' },
+  { label: '301 to 450', color: 'var(--band-3)' },
+  { label: 'Over 450', color: 'var(--band-4)' },
   { label: 'Irregular', color: 'var(--band-irr)' },
 ];
 
@@ -21,4 +21,4 @@ export const OPEN_FILL: Record<string, string> = {
   util: 'var(--util)',
   social: 'var(--social)',
 };
-export const OPEN_LABEL: Record<string, string> = { park: 'PARK', util: 'UTILITY', social: 'SOCIAL INFRA' };
+export const OPEN_LABEL: Record<string, string> = { park: 'Park', util: 'Utility', social: 'Social use' };

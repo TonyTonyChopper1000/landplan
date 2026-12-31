@@ -1,87 +1,90 @@
-import { useEffect, useRef, useState } from 'react';
-import { useScenarios } from '@/state/scenarios';
+import { useState } from 'react';
+import { Button } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
-import { cx } from '@/components/ui/controls';
+import { Confirm, MenuButton, Modal } from '@/components/ui/overlays';
+import { useScenarios } from '@/state/scenarios';
 
 export function ScenarioSwitcher() {
   const { scenarios, activeId, switchTo, duplicate, rename, remove } = useScenarios();
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<string | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-  const active = scenarios.find((s) => s.id === activeId);
-  useEffect(() => {
-    const h = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, []);
+  const [naming, setNaming] = useState<string | null>(null);
+  const [gone, setGone] = useState(false);
+  const active = scenarios.find((s) => s.id === activeId)!;
+  const [name, setName] = useState('');
+  const save = () => {
+    if (name.trim() && naming) rename(naming, name.trim());
+    setNaming(null);
+  };
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="flex h-8 max-w-[180px] items-center gap-1.5 rounded-[4px] border border-line px-2 text-[12px] hover:border-lane-dim"
-      >
-        <Icon name="layers" size={14} className="text-blueprint" />
-        <span className="truncate">{active?.name}</span>
-        <Icon name="chevron" size={12} className="rotate-90 text-lane-dim" />
-      </button>
-      {open && (
-        <div role="menu" className="absolute top-9 left-0 z-50 w-72 rounded-[4px] border border-line bg-asphalt-2 p-1 shadow-2xl">
-          {scenarios.map((s) => (
-            <div key={s.id} className={cx('group flex items-center gap-1 rounded-[3px] px-1', s.id === activeId && 'bg-asphalt-3')}>
-              {editing === s.id ? (
-                <input
-                  autoFocus
-                  defaultValue={s.name}
-                  aria-label="Scenario name"
-                  className="h-7 flex-1 rounded-[3px] border border-signal bg-asphalt px-2 text-[12px] outline-none"
-                  onBlur={(e) => {
-                    rename(s.id, e.target.value.trim() || s.name);
-                    setEditing(null);
-                  }}
-                  onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-                />
-              ) : (
-                <button
-                  role="menuitem"
-                  type="button"
-                  className="h-7 flex-1 truncate text-left text-[12px]"
-                  onClick={() => {
-                    switchTo(s.id);
-                    setOpen(false);
-                  }}
-                >
-                  {s.name}
-                </button>
-              )}
-              <button type="button" className="p-1 text-lane-dim hover:text-lane" title="Rename" aria-label={`Rename ${s.name}`} onClick={() => setEditing(s.id)}>
-                <Icon name="edit" size={13} />
-              </button>
-              <button type="button" className="p-1 text-lane-dim hover:text-lane" title="Duplicate" aria-label={`Duplicate ${s.name}`} onClick={() => duplicate(s.id)}>
-                <Icon name="copy" size={13} />
-              </button>
-              {scenarios.length > 1 && (
-                <button type="button" className="p-1 text-lane-dim hover:text-brake-ink" title="Delete" aria-label={`Delete ${s.name}`} onClick={() => remove(s.id)}>
-                  <Icon name="trash" size={13} />
-                </button>
-              )}
-            </div>
-          ))}
-          <button
-            type="button"
-            className="mt-1 flex h-7 w-full items-center gap-1.5 rounded-[3px] px-2 text-[12px] text-blueprint hover:bg-asphalt-3"
-            onClick={() => {
+    <>
+      <MenuButton
+        align="start"
+        label="Scenarios"
+        items={[
+          { heading: 'Scenarios' },
+          ...scenarios.map((s) => ({
+            label: s.name,
+            checked: s.id === activeId,
+            onSelect: () => s.id !== activeId && switchTo(s.id),
+          })),
+          'line',
+          {
+            label: 'New scenario from this one',
+            icon: 'plus',
+            onSelect: () => {
               const id = duplicate();
               switchTo(id);
-              setEditing(id);
-            }}
-          >
-            <Icon name="plus" size={13} /> New scenario from current
-          </button>
-        </div>
-      )}
-    </div>
+              setName(useScenarios.getState().scenarios.find((s) => s.id === id)?.name ?? '');
+              setNaming(id);
+            },
+          },
+          { label: 'Rename', icon: 'edit', onSelect: () => (setName(active.name), setNaming(activeId)) },
+          {
+            label: 'Delete',
+            icon: 'trash',
+            danger: true,
+            disabled: scenarios.length < 2 ? 'A project keeps at least one scenario' : false,
+            onSelect: () => setGone(true),
+          },
+        ]}
+      >
+        <Button aria-label={`Scenario: ${active?.name}`} className="min-w-0 !shrink !px-2 font-normal">
+          <span className="max-w-[150px] truncate">{active?.name}</span>
+          <Icon name="down" size={15} className="text-muted" />
+        </Button>
+      </MenuButton>
+      <Modal
+        open={!!naming}
+        onClose={() => setNaming(null)}
+        title="Scenario name"
+        footer={
+          <Button variant="primary" onClick={save} reason={name.trim() ? null : 'Enter a name'}>
+            Save name
+          </Button>
+        }
+      >
+        <input
+          autoFocus
+          aria-label="Scenario name"
+          value={name}
+          maxLength={80}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && save()}
+          className="ctl mt-2 h-10 w-full rounded border border-line-strong bg-surface px-3"
+        />
+      </Modal>
+      <Confirm
+        open={gone}
+        onClose={() => setGone(false)}
+        title={`Delete ${active?.name}?`}
+        confirm="Delete scenario"
+        danger
+        onConfirm={() => (remove(activeId), setGone(false))}
+      >
+        {active?.houses?.length
+          ? `Its ${active.houses.length} house ${active.houses.length === 1 ? 'plan goes' : 'plans go'} with it. `
+          : ''}
+        The other scenarios stay.
+      </Confirm>
+    </>
   );
 }

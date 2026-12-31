@@ -11,10 +11,16 @@ const base = process.env.LANDPLAN_API_URL?.replace(/\/+$/, '');
 
 const remote: ApiCall = async (method, path, body, query) => {
   const url = `${base}${path}${query ? `?${new URLSearchParams(query)}` : ''}`;
-  const res = await fetch(url, { method, headers: { 'content-type': 'application/json', ...(key ? { 'x-api-key': key } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetch(url, {
+    method,
+    headers: { 'content-type': 'application/json', ...(key ? { 'x-api-key': key } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   const contentType = res.headers.get('content-type') ?? '';
   const text = await res.text();
-  return /json/.test(contentType) && text ? { status: res.status, json: JSON.parse(text), contentType } : { status: res.status, text, contentType };
+  return /json/.test(contentType) && text
+    ? { status: res.status, json: JSON.parse(text), contentType }
+    : { status: res.status, text, contentType };
 };
 
 const call: ApiCall = base ? remote : inProcess({ headers: key ? { 'x-api-key': key } : {}, ip: 'stdio' });

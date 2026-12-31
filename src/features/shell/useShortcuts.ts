@@ -1,42 +1,28 @@
 import { useEffect } from 'react';
-import { useUi, TABS } from '@/state/ui';
-import { undo, redo } from '@/state/project';
-import { optimize, regenerate, rotateGrid } from '@/state/actions';
+import { isTyping } from '@/lib/keys';
+import { redo } from '@/state/project';
+import { commands } from './nav';
 
-export function useShortcuts() {
+/** Off while a house is open, because that editor has its own undo. */
+export function useShortcuts(on: boolean) {
   useEffect(() => {
+    if (!on) return;
     const h = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      const typing = target.closest('input, textarea, select, [contenteditable=true], [cmdk-root]');
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        useUi.setState((s) => ({ palette: !s.palette }));
-        return;
-      }
-      if (typing) return;
-      if (mod && e.key.toLowerCase() === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
-        return;
-      }
-      if (mod && e.key.toLowerCase() === 'y') {
-        e.preventDefault();
-        redo();
-        return;
-      }
-      if (mod || e.altKey) return;
       const k = e.key.toLowerCase();
-      if (k === 'g') regenerate();
-      else if (k === 'o') optimize();
-      else if (k === '[') rotateGrid(-5);
-      else if (k === ']') rotateGrid(5);
-      else if (k === 'l') useUi.setState({ tool: 'lasso' });
-      else if (k === 'v') useUi.setState({ tool: 'select' });
-      else if (/^[1-8]$/.test(k)) useUi.setState({ tab: TABS[Number(k) - 1] });
+      if (!(mod && k === 'k') && isTyping(e.target)) return;
+      if (mod && k === 'y') {
+        e.preventDefault();
+        return redo();
+      }
+      if (e.altKey) return;
+      const want = `${mod ? 'mod+' : ''}${mod && e.shiftKey ? 'shift+' : ''}${k}`;
+      const c = commands().find((x) => x.key === want);
+      if (!c) return;
+      e.preventDefault();
+      c.run();
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, []);
+  }, [on]);
 }

@@ -17,16 +17,20 @@ import { lonLatToLocal, localToLonLat } from '@/lib/geo';
 import { cornerAngles, crossingEdges, parseLocation, snapSquare } from '@/lib/coords';
 import { geocode, GEOCODE_ATTRIBUTION, type Place } from '@/lib/geocode';
 import { acres as fmtAcres } from '@/lib/format';
+import { Button, buttonClass, Notice } from '@/components/ui/controls';
+import { themes } from '@/theme/tokens';
 import { parseParcelFile } from '@/features/reports/importers';
 import type { Boundary } from './types';
 
 type LL = [number, number];
 type Mode = 'draw' | 'edit' | 'road';
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const ESRI_LABELS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
-const ESRI_ROADS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}';
-const btn = 'h-8 rounded-[4px] border border-line px-3 text-[12.5px] hover:border-signal disabled:opacity-40';
-const pill = 'h-9 rounded-full px-4 text-[13px] font-medium shadow';
+const ESRI_LABELS =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+const ESRI_ROADS =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}';
+const chip = 'bg-surface shadow-[var(--shadow-pop)]';
+const T = themes.light;
 const HIT = 12; // px
 
 function layoutGeo(l: Layout, anchor: { lat: number; lon: number }): FeatureCollection {
@@ -35,9 +39,21 @@ function layoutGeo(l: Layout, anchor: { lat: number; lon: number }): FeatureColl
   return {
     type: 'FeatureCollection',
     features: [
-      { type: 'Feature', properties: { kind: 'road' }, geometry: { type: 'Polygon', coordinates: ll(difference([l.parcel], blocks)) } },
-      ...l.open.map((o) => ({ type: 'Feature' as const, properties: { kind: 'open' }, geometry: { type: 'Polygon' as const, coordinates: ll(o.region) } })),
-      ...l.plots.map((p) => ({ type: 'Feature' as const, properties: { kind: 'plot' }, geometry: { type: 'Polygon' as const, coordinates: ll(p.region) } })),
+      {
+        type: 'Feature',
+        properties: { kind: 'road' },
+        geometry: { type: 'Polygon', coordinates: ll(difference([l.parcel], blocks)) },
+      },
+      ...l.open.map((o) => ({
+        type: 'Feature' as const,
+        properties: { kind: 'open' },
+        geometry: { type: 'Polygon' as const, coordinates: ll(o.region) },
+      })),
+      ...l.plots.map((p) => ({
+        type: 'Feature' as const,
+        properties: { kind: 'plot' },
+        geometry: { type: 'Polygon' as const, coordinates: ll(p.region) },
+      })),
     ],
   };
 }
@@ -58,11 +74,21 @@ function segDist(p: { x: number; y: number }, a: { x: number; y: number }, b: { 
   return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t);
 }
 
-export default function BoundaryMap({ value, onChange, params, titleAcres }: { value?: Boundary; onChange: (b: Boundary | undefined) => void; params?: Params; titleAcres?: number }) {
+export default function BoundaryMap({
+  value,
+  onChange,
+  params,
+}: {
+  value?: Boundary;
+  onChange: (b: Boundary | undefined) => void;
+  params?: Params;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
   const start = value?.anchor ?? { lat: 17.385, lon: 78.4867 };
-  const [pts, setPts] = useState<LL[]>(() => (value ? value.polygon.map((p) => localToLonLat(p, value.anchor)) : []));
+  const [pts, setPts] = useState<LL[]>(() =>
+    value ? value.polygon.map((p) => localToLonLat(p, value.anchor)) : [],
+  );
   const [approach, setApproach] = useState<number | null>(value?.approachEdge ?? null);
   const [mode, setMode] = useState<Mode>(value ? 'edit' : 'draw');
   const [cursor, setCursor] = useState<LL | null>(null);
@@ -75,11 +101,17 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
   const st = useRef({ pts, mode, square, approach });
   st.current = { pts, mode, square, approach };
   const drag = useRef<number | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const moved = useRef(false);
   // Where the ring came from. Any hand edit turns an import into a drawn boundary.
-  const origin = useRef<{ source: Boundary['source']; located: boolean }>({ source: value?.source ?? 'drawn', located: value?.located ?? true });
+  const origin = useRef<{ source: Boundary['source']; located: boolean }>({
+    source: value?.source ?? 'drawn',
+    located: value?.located ?? true,
+  });
   const edited = () => {
     origin.current = { source: 'drawn', located: true };
   };
+  const removeRef = useRef<(i: number) => void>(() => undefined);
   const finishRef = useRef<() => void>(() => undefined);
   const commitRef = useRef<(p: LL[], a: number | null, fit?: boolean) => void>(() => undefined);
 
@@ -87,7 +119,16 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
   const closed = mode !== 'draw' && pts.length >= 3;
   const local = useMemo(() => (pts.length >= 3 ? toLocal(pts) : null), [pts]);
   const crossing = useMemo(() => (local ? crossingEdges(local) : []), [local]);
-  const spikes = useMemo(() => (local ? cornerAngles(local).map((a, i) => [a, i] as const).filter(([a]) => a < 12).map(([, i]) => i) : []), [local]);
+  const spikes = useMemo(
+    () =>
+      local
+        ? cornerAngles(local)
+            .map((a, i) => [a, i] as const)
+            .filter(([a]) => a < 12)
+            .map(([, i]) => i)
+        : [],
+    [local],
+  );
   const edgeLens = useMemo(() => {
     if (pts.length < 2) return [];
     const L = toLocal(pts);
@@ -124,7 +165,13 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
       if (fit && vb && !r.every((p) => vb.contains(p))) {
         const lons = r.map((p) => p[0]);
         const lats = r.map((p) => p[1]);
-        map.current?.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: 50, duration: 400 });
+        map.current?.fitBounds(
+          [
+            [Math.min(...lons), Math.min(...lats)],
+            [Math.max(...lons), Math.max(...lats)],
+          ],
+          { padding: 50, duration: 400 },
+        );
       }
     },
     [onChange],
@@ -140,7 +187,9 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
     commit(pts, approach, true);
     setMode('edit');
     setCursor(null);
-    setMsg(`Boundary set: ${fmtAcres(area(toLocal(pts)))}. Drag corners to adjust, or mark the approach road edge.`);
+    setMsg(
+      `Boundary set: ${fmtAcres(area(toLocal(pts)))}. Drag corners to adjust, or mark the approach road edge.`,
+    );
   };
   finishRef.current = finish;
 
@@ -167,9 +216,21 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
       style: {
         version: 8,
         sources: {
-          sat: { type: 'raster', tiles: [ESRI], tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
+          sat: {
+            type: 'raster',
+            tiles: [ESRI],
+            tileSize: 256,
+            maxzoom: 19,
+            attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+          },
           roads: { type: 'raster', tiles: [ESRI_ROADS], tileSize: 256, maxzoom: 19 },
-          places: { type: 'raster', tiles: [ESRI_LABELS], tileSize: 256, maxzoom: 19, attribution: 'Labels © Esri' },
+          places: {
+            type: 'raster',
+            tiles: [ESRI_LABELS],
+            tileSize: 256,
+            maxzoom: 19,
+            attribution: 'Labels © Esri',
+          },
         },
         layers: [
           { id: 'sat', type: 'raster', source: 'sat' },
@@ -236,7 +297,11 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
         if (i >= 0 && hitVertex(e) < 0) {
           const a = P[i];
           const b = P[(i + 1) % P.length];
-          const next = [...P.slice(0, i + 1), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as LL, ...P.slice(i + 1)];
+          const next = [
+            ...P.slice(0, i + 1),
+            [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as LL,
+            ...P.slice(i + 1),
+          ];
           const ap = st.current.approach;
           edited();
           commitRef.current(next, ap !== null && ap > i ? ap + 1 : ap);
@@ -244,9 +309,7 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
       }
     });
     m.on('dblclick', () => st.current.mode === 'draw' && st.current.pts.length >= 3 && finishRef.current());
-    m.on('contextmenu', (e) => {
-      if (st.current.mode !== 'edit') return;
-      const i = hitVertex(e);
+    removeRef.current = (i: number) => {
       const P = st.current.pts;
       if (i < 0 || P.length <= 3) return;
       const ap = st.current.approach;
@@ -255,7 +318,9 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
         P.filter((_, k) => k !== i),
         ap === null || ap === i || ap === (i + P.length - 1) % P.length ? null : ap > i ? ap - 1 : ap,
       );
-    });
+      setPicked(null);
+    };
+    m.on('contextmenu', (e) => st.current.mode === 'edit' && removeRef.current(hitVertex(e)));
     const move = (e: MapMouseEvent) => {
       const { mode: md } = st.current;
       if (drag.current !== null) return;
@@ -279,6 +344,7 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
     const onMove = (cx: number, cy: number) => {
       if (drag.current === null) return;
       const ll = m.unproject([rel(cx, cy).x, rel(cx, cy).y]);
+      moved.current = true;
       const next = st.current.pts.slice();
       next[drag.current] = [ll.lng, ll.lat];
       st.current.pts = next;
@@ -296,8 +362,11 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
       window.removeEventListener('touchmove', tm);
       window.removeEventListener('touchend', end);
       if (drag.current === null) return;
+      const i = drag.current;
       drag.current = null;
       m.getCanvas().style.cursor = '';
+      // A press without a drag picks the corner, so touch screens can remove one too.
+      if (!moved.current) return setPicked(i);
       edited();
       commitRef.current(st.current.pts, st.current.approach);
     };
@@ -308,6 +377,7 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
       ev.stopPropagation();
       ev.preventDefault();
       drag.current = i;
+      moved.current = false;
       m.getCanvas().style.cursor = 'grabbing';
       window.addEventListener('mousemove', mm);
       window.addEventListener('mouseup', end);
@@ -315,7 +385,8 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
       window.addEventListener('touchend', end);
     };
     const md = (e: MouseEvent) => e.button === 0 && beginDrag(e.clientX, e.clientY, e);
-    const ts = (e: TouchEvent) => e.touches.length === 1 && beginDrag(e.touches[0].clientX, e.touches[0].clientY, e);
+    const ts = (e: TouchEvent) =>
+      e.touches.length === 1 && beginDrag(e.touches[0].clientX, e.touches[0].clientY, e);
     el.addEventListener('mousedown', md, true);
     el.addEventListener('touchstart', ts, { capture: true, passive: false });
     m.on('mouseout', () => setCursor(null));
@@ -352,7 +423,8 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
   useEffect(() => {
     const m = map.current;
     if (!m || !ready) return;
-    for (const id of ['ref-roads', 'ref-places']) if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', labels ? 'visible' : 'none');
+    for (const id of ['ref-roads', 'ref-places'])
+      if (m.getLayer(id)) m.setLayoutProperty(id, 'visibility', labels ? 'visible' : 'none');
   }, [labels, ready]);
 
   // --- Trace layers ------------------------------------------------------------------------
@@ -361,16 +433,59 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
     if (!m || !ready) return;
     const ring = closed ? [...pts, pts[0]] : pts;
     const features: Feature[] = [];
-    if (closed) features.push({ type: 'Feature', properties: { kind: 'fill' }, geometry: { type: 'Polygon', coordinates: [ring] } });
-    if (pts.length >= 2) features.push({ type: 'Feature', properties: { kind: 'edge' }, geometry: { type: 'LineString', coordinates: ring } });
-    if (mode === 'draw' && cursor && pts.length) features.push({ type: 'Feature', properties: { kind: 'rubber' }, geometry: { type: 'LineString', coordinates: [pts[pts.length - 1], cursor, ...(pts.length >= 2 ? [pts[0]] : [])] } });
-    if (closed && approach !== null && approach < pts.length) features.push({ type: 'Feature', properties: { kind: 'approach' }, geometry: { type: 'LineString', coordinates: [pts[approach], pts[(approach + 1) % pts.length]] } });
-    for (const i of crossing) if (pts[i]) features.push({ type: 'Feature', properties: { kind: 'bad' }, geometry: { type: 'LineString', coordinates: [pts[i], pts[(i + 1) % pts.length]] } });
-    pts.forEach((p, i) => features.push({ type: 'Feature', properties: { kind: 'vertex', first: i === 0 && mode === 'draw' ? 1 : 0, spike: spikes.includes(i) ? 1 : 0 }, geometry: { type: 'Point', coordinates: p } }));
+    if (closed)
+      features.push({
+        type: 'Feature',
+        properties: { kind: 'fill' },
+        geometry: { type: 'Polygon', coordinates: [ring] },
+      });
+    if (pts.length >= 2)
+      features.push({
+        type: 'Feature',
+        properties: { kind: 'edge' },
+        geometry: { type: 'LineString', coordinates: ring },
+      });
+    if (mode === 'draw' && cursor && pts.length)
+      features.push({
+        type: 'Feature',
+        properties: { kind: 'rubber' },
+        geometry: {
+          type: 'LineString',
+          coordinates: [pts[pts.length - 1], cursor, ...(pts.length >= 2 ? [pts[0]] : [])],
+        },
+      });
+    if (closed && approach !== null && approach < pts.length)
+      features.push({
+        type: 'Feature',
+        properties: { kind: 'approach' },
+        geometry: { type: 'LineString', coordinates: [pts[approach], pts[(approach + 1) % pts.length]] },
+      });
+    for (const i of crossing)
+      if (pts[i])
+        features.push({
+          type: 'Feature',
+          properties: { kind: 'bad' },
+          geometry: { type: 'LineString', coordinates: [pts[i], pts[(i + 1) % pts.length]] },
+        });
+    pts.forEach((p, i) =>
+      features.push({
+        type: 'Feature',
+        properties: {
+          kind: 'vertex',
+          first: i === 0 && mode === 'draw' ? 1 : 0,
+          spike: spikes.includes(i) ? 1 : 0,
+        },
+        geometry: { type: 'Point', coordinates: p },
+      }),
+    );
     if (mode === 'edit' && closed)
       pts.forEach((p, i) => {
         const q = pts[(i + 1) % pts.length];
-        features.push({ type: 'Feature', properties: { kind: 'mid' }, geometry: { type: 'Point', coordinates: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] } });
+        features.push({
+          type: 'Feature',
+          properties: { kind: 'mid' },
+          geometry: { type: 'Point', coordinates: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] },
+        });
       });
     const data: FeatureCollection = { type: 'FeatureCollection', features };
     const src = m.getSource('trace') as GeoJSONSource | undefined;
@@ -380,13 +495,61 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
     }
     const k = (v: string) => ['==', ['get', 'kind'], v] as ['==', ['get', string], string];
     m.addSource('trace', { type: 'geojson', data });
-    m.addLayer({ id: 'fill', type: 'fill', source: 'trace', filter: k('fill'), paint: { 'fill-color': '#3FC1D9', 'fill-opacity': 0.16 } });
-    m.addLayer({ id: 'line-halo', type: 'line', source: 'trace', filter: k('edge'), paint: { 'line-color': '#000000', 'line-width': 5, 'line-opacity': 0.35 } });
-    m.addLayer({ id: 'line', type: 'line', source: 'trace', filter: k('edge'), paint: { 'line-color': '#FF6B1A', 'line-width': 2.5 } });
-    m.addLayer({ id: 'rubber', type: 'line', source: 'trace', filter: k('rubber'), paint: { 'line-color': '#ffffff', 'line-width': 1.5, 'line-dasharray': [2, 2] } });
-    m.addLayer({ id: 'approach', type: 'line', source: 'trace', filter: k('approach'), paint: { 'line-color': '#f2c200', 'line-width': 7 } });
-    m.addLayer({ id: 'bad', type: 'line', source: 'trace', filter: k('bad'), paint: { 'line-color': '#ff2d2d', 'line-width': 4 } });
-    m.addLayer({ id: 'mids', type: 'circle', source: 'trace', filter: k('mid'), paint: { 'circle-radius': 4, 'circle-color': '#FF6B1A', 'circle-opacity': 0.75, 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } });
+    m.addLayer({
+      id: 'fill',
+      type: 'fill',
+      source: 'trace',
+      filter: k('fill'),
+      paint: { 'fill-color': T.halo, 'fill-opacity': 0.16 },
+    });
+    m.addLayer({
+      id: 'line-halo',
+      type: 'line',
+      source: 'trace',
+      filter: k('edge'),
+      paint: { 'line-color': T.ink, 'line-width': 5, 'line-opacity': 0.35 },
+    });
+    m.addLayer({
+      id: 'line',
+      type: 'line',
+      source: 'trace',
+      filter: k('edge'),
+      paint: { 'line-color': T.accent, 'line-width': 2.5 },
+    });
+    m.addLayer({
+      id: 'rubber',
+      type: 'line',
+      source: 'trace',
+      filter: k('rubber'),
+      paint: { 'line-color': '#ffffff', 'line-width': 1.5, 'line-dasharray': [2, 2] },
+    });
+    m.addLayer({
+      id: 'approach',
+      type: 'line',
+      source: 'trace',
+      filter: k('approach'),
+      paint: { 'line-color': T.warn, 'line-width': 7 },
+    });
+    m.addLayer({
+      id: 'bad',
+      type: 'line',
+      source: 'trace',
+      filter: k('bad'),
+      paint: { 'line-color': T.fail, 'line-width': 4 },
+    });
+    m.addLayer({
+      id: 'mids',
+      type: 'circle',
+      source: 'trace',
+      filter: k('mid'),
+      paint: {
+        'circle-radius': 4,
+        'circle-color': T.accent,
+        'circle-opacity': 0.75,
+        'circle-stroke-color': '#fff',
+        'circle-stroke-width': 1,
+      },
+    });
     m.addLayer({
       id: 'pts',
       type: 'circle',
@@ -394,8 +557,8 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
       filter: k('vertex'),
       paint: {
         'circle-radius': ['case', ['==', ['get', 'first'], 1], 7, 5.5],
-        'circle-color': ['case', ['==', ['get', 'spike'], 1], '#ff2d2d', '#ffffff'],
-        'circle-stroke-color': '#FF6B1A',
+        'circle-color': ['case', ['==', ['get', 'spike'], 1], T.fail, '#ffffff'],
+        'circle-stroke-color': T.accent,
         'circle-stroke-width': 2,
       },
     });
@@ -413,15 +576,21 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
       const a = pts[i];
       const b = pts[(i + 1) % pts.length];
       const el = document.createElement('div');
-      el.className = 'rounded bg-black/75 px-1.5 py-0.5 text-[11px] font-medium text-white pointer-events-none whitespace-nowrap';
-      el.textContent = `${fmtLen(edgeLens[i] ?? 0)}${approach === i && closed ? ' · road' : ''}`;
+      el.className =
+        'rounded-sm bg-surface text-ink px-1.5 py-0.5 text-[13px] font-medium pointer-events-none whitespace-nowrap';
+      el.textContent = `${fmtLen(edgeLens[i] ?? 0)}${approach === i && closed ? ', road' : ''}`;
       // Sit the tag beside the edge, clear of the midpoint handle.
-      markers.current.push(new Marker({ element: el, offset: [0, -16] }).setLngLat([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]).addTo(m));
+      markers.current.push(
+        new Marker({ element: el, offset: [0, -16] })
+          .setLngLat([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
+          .addTo(m),
+      );
     }
     if (mode === 'draw' && cursor && pts.length) {
       const [a, c] = toLocal([pts[pts.length - 1], cursor]);
       const el = document.createElement('div');
-      el.className = 'rounded bg-white px-1.5 py-0.5 text-[11px] font-semibold text-black pointer-events-none whitespace-nowrap shadow';
+      el.className =
+        'rounded-sm bg-ink text-ground px-1.5 py-0.5 text-[13px] font-semibold pointer-events-none whitespace-nowrap';
       el.textContent = fmtLen(Math.hypot(c.x - a.x, c.y - a.y));
       markers.current.push(new Marker({ element: el, offset: [0, -16] }).setLngLat(cursor).addTo(m));
     }
@@ -453,10 +622,46 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
     }
     m.addSource('preview', { type: 'geojson', data });
     const before = m.getLayer('fill') ? 'fill' : undefined;
-    m.addLayer({ id: 'pv-road', type: 'fill', source: 'preview', filter: ['==', ['get', 'kind'], 'road'], paint: { 'fill-color': '#2b2f36', 'fill-opacity': 0.6 } }, before);
-    m.addLayer({ id: 'pv-open', type: 'fill', source: 'preview', filter: ['==', ['get', 'kind'], 'open'], paint: { 'fill-color': '#3e9b4f', 'fill-opacity': 0.7 } }, before);
-    m.addLayer({ id: 'pv-plot', type: 'fill', source: 'preview', filter: ['==', ['get', 'kind'], 'plot'], paint: { 'fill-color': '#f2b632', 'fill-opacity': 0.55 } }, before);
-    m.addLayer({ id: 'pv-line', type: 'line', source: 'preview', filter: ['==', ['get', 'kind'], 'plot'], paint: { 'line-color': '#ffffff', 'line-width': 0.8 } }, before);
+    m.addLayer(
+      {
+        id: 'pv-road',
+        type: 'fill',
+        source: 'preview',
+        filter: ['==', ['get', 'kind'], 'road'],
+        paint: { 'fill-color': T.road, 'fill-opacity': 0.75 },
+      },
+      before,
+    );
+    m.addLayer(
+      {
+        id: 'pv-open',
+        type: 'fill',
+        source: 'preview',
+        filter: ['==', ['get', 'kind'], 'open'],
+        paint: { 'fill-color': T.park, 'fill-opacity': 0.7 },
+      },
+      before,
+    );
+    m.addLayer(
+      {
+        id: 'pv-plot',
+        type: 'fill',
+        source: 'preview',
+        filter: ['==', ['get', 'kind'], 'plot'],
+        paint: { 'fill-color': T['band-2'], 'fill-opacity': 0.55 },
+      },
+      before,
+    );
+    m.addLayer(
+      {
+        id: 'pv-line',
+        type: 'line',
+        source: 'preview',
+        filter: ['==', ['get', 'kind'], 'plot'],
+        paint: { 'line-color': '#ffffff', 'line-width': 0.8 },
+      },
+      before,
+    );
   }, [preview, value, ready]);
 
   useEffect(() => {
@@ -467,10 +672,21 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
   const [places, setPlaces] = useState<Place[] | null>(null);
   const flyTo = (p: Place) => {
     const m = map.current;
-    if (p.bbox && p.kind !== 'coordinates') m?.fitBounds([[p.bbox[0], p.bbox[1]], [p.bbox[2], p.bbox[3]]], { padding: 40, maxZoom: 17, duration: 1000 });
+    if (p.bbox && p.kind !== 'coordinates')
+      m?.fitBounds(
+        [
+          [p.bbox[0], p.bbox[1]],
+          [p.bbox[2], p.bbox[3]],
+        ],
+        { padding: 40, maxZoom: 17, duration: 1000 },
+      );
     else m?.jumpTo({ center: [p.lon, p.lat], zoom: 17 });
     setPlaces(null);
-    setMsg(p.kind === 'coordinates' ? null : `Showing ${p.name.split(',').slice(0, 3).join(',')}. Zoom in to the land and trace its corners.`);
+    setMsg(
+      p.kind === 'coordinates'
+        ? null
+        : `Showing ${p.name.split(',').slice(0, 3).join(',')}. Zoom in to the land and trace its corners.`,
+    );
   };
   /** Coordinates and map links jump straight there; anything else is an address search (Nominatim). */
   const goTo = async (raw: string) => {
@@ -480,7 +696,8 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
     setMsg('Searching…');
     try {
       const r = await geocode(raw);
-      if (!r.length) return setMsg('No match. Try the village, mandal and district, or paste coordinates or a maps link.');
+      if (!r.length)
+        return setMsg('No match. Try the village, mandal and district, or paste coordinates or a maps link.');
       if (r.length === 1) return flyTo(r[0]);
       setPlaces(r);
       setMsg(null);
@@ -494,7 +711,9 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
     navigator.geolocation.getCurrentPosition(
       (p) => {
         map.current?.jumpTo({ center: [p.coords.longitude, p.coords.latitude], zoom: 18 });
-        setMsg(`Centred on your location (±${Math.round(p.coords.accuracy)} m). Walk the corners or click them on the map.`);
+        setMsg(
+          `Centred on your location (±${Math.round(p.coords.accuracy)} m). Walk the corners or click them on the map.`,
+        );
       },
       () => setMsg('Location permission was refused or unavailable.'),
       { enableHighAccuracy: true, timeout: 12000 },
@@ -507,48 +726,59 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
       (p) => {
         if (st.current.mode !== 'draw') setMode('draw');
         addPoint([p.coords.longitude, p.coords.latitude]);
-        map.current?.easeTo({ center: [p.coords.longitude, p.coords.latitude], zoom: Math.max(map.current.getZoom(), 18) });
-        setMsg(`Corner added at your position (±${Math.round(p.coords.accuracy)} m). Walk to the next corner.`);
+        map.current?.easeTo({
+          center: [p.coords.longitude, p.coords.latitude],
+          zoom: Math.max(map.current.getZoom(), 18),
+        });
+        setMsg(
+          `Corner added at your position (±${Math.round(p.coords.accuracy)} m). Walk to the next corner.`,
+        );
       },
       () => setMsg('Location permission was refused or unavailable.'),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
     );
   };
 
-  const traced = local ? area(local) : 0;
-  const titleOff = titleAcres && titleAcres > 0 && traced ? (traced / 4046.8564224 - titleAcres) / titleAcres : 0;
-
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <form
-          className="flex gap-1.5"
+          className="relative flex min-w-0 flex-1 basis-64 gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             void goTo(String(new FormData(e.currentTarget).get('ll') ?? ''));
           }}
         >
-          <div className="relative">
-            <input name="ll" placeholder="Address, village, coordinates or maps link" aria-label="Search an address, coordinates or a maps link" className="h-8 w-[280px] rounded-[4px] border border-line bg-asphalt px-2.5 text-[12.5px] outline-none focus:border-signal" />
-            {places && (
-              <ul className="absolute top-9 left-0 z-30 max-h-64 w-[420px] max-w-[90vw] overflow-auto rounded-[4px] border border-line bg-asphalt-2 text-[12.5px] shadow-lg" role="listbox" aria-label="Address results">
-                {places.map((p, i) => (
-                  <li key={i}>
-                    <button type="button" onClick={() => flyTo(p)} className="block w-full px-3 py-2 text-left hover:bg-asphalt-3">
-                      {p.name}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <button className={btn}>Search</button>
+          <input
+            name="ll"
+            placeholder="Village, address or maps link"
+            aria-label="Search an address, coordinates or a maps link"
+            className="ctl h-10 min-w-0 flex-1 rounded border border-line-strong bg-surface px-3 text-[15px]"
+          />
+          <Button type="submit" variant="outline">
+            Search
+          </Button>
+          {places && (
+            <ul
+              className="absolute top-11 left-0 z-30 max-h-64 w-full overflow-auto rounded border border-line bg-surface text-[14px] shadow-[var(--shadow-pop)]"
+              aria-label="Address results"
+            >
+              {places.map((p, i) => (
+                <li key={i}>
+                  <button
+                    type="button"
+                    onClick={() => flyTo(p)}
+                    className="ctl block w-full px-3 py-2 text-left hover:bg-sunken"
+                  >
+                    {p.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </form>
-        <button type="button" className={btn} onClick={locate} title="Centre the map on where you are (for site visits)">
-          ◎ Locate me
-        </button>
-        <label className={`${btn} inline-flex cursor-pointer items-center`}>
-          Import KML / GeoJSON / DXF
+        <label className={buttonClass('outline', 'md', 'cursor-pointer')}>
+          Import KML, GeoJSON or DXF
           <input
             type="file"
             accept=".kml,.geojson,.json,.dxf"
@@ -576,91 +806,130 @@ export default function BoundaryMap({ value, onChange, params, titleAcres }: { v
             }}
           />
         </label>
-        <label className="inline-flex items-center gap-1.5 text-[12.5px] text-lane-dim">
-          <input type="checkbox" checked={labels} onChange={(e) => setLabels(e.target.checked)} /> Roads &amp; place names
-        </label>
-        <div className="flex-1" />
-        <button type="button" className={btn} onClick={() => (edited(), setPts([]), setApproach(null), onChange(undefined), setMsg(null), setMode('draw'))} disabled={!pts.length && !value}>
-          Clear
-        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {mode === 'draw' ? (
+          <>
+            <Button
+              size="sm"
+              variant="primary"
+              reason={
+                pts.length < 3
+                  ? `Place ${3 - pts.length} more ${pts.length === 2 ? 'corner' : 'corners'}`
+                  : null
+              }
+              onClick={finish}
+            >
+              Finish boundary
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!pts.length}
+              onClick={() => setPts((p) => p.slice(0, -1))}
+            >
+              Remove last corner
+            </Button>
+            <Button size="sm" aria-pressed={square} onClick={() => setSquare(!square)}>
+              Square corners
+            </Button>
+            <Button size="sm" onClick={cornerHere} title="On site: add a corner at your position">
+              Corner where I stand
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              aria-pressed={mode === 'road'}
+              onClick={() => setMode(mode === 'road' ? 'edit' : 'road')}
+            >
+              {mode === 'road' ? 'Cancel' : approach !== null ? 'Change approach road' : 'Mark approach road'}
+            </Button>
+            {picked !== null && pts[picked] && mode === 'edit' && (
+              <Button
+                size="sm"
+                variant="outline"
+                reason={pts.length <= 3 ? 'A boundary needs three corners' : null}
+                onClick={() => removeRef.current(picked)}
+              >
+                Remove corner {picked + 1}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              onClick={() => (
+                edited(),
+                setPts([]),
+                setApproach(null),
+                onChange(undefined),
+                setMsg(null),
+                setPicked(null),
+                setMode('draw')
+              )}
+            >
+              Draw again
+            </Button>
+          </>
+        )}
+        <Button size="sm" onClick={locate}>
+          Go to my location
+        </Button>
+        <Button size="sm" aria-pressed={labels} onClick={() => setLabels(!labels)}>
+          Place names
+        </Button>
       </div>
       <div className="relative">
-        <div ref={box} className="h-[460px] overflow-hidden rounded-[4px] border border-line" aria-label="Satellite map: click the corners of your land in order" />
-        <div className="absolute top-2 left-2 z-10 flex flex-wrap items-center gap-1.5">
-          {mode === 'draw' ? (
-            <>
-              <span className={`${pill} inline-flex items-center bg-signal text-white`}>✎ Drawing: click the corners</span>
-              {pts.length >= 3 && (
-                <button type="button" onClick={finish} className={`${pill} bg-white text-black hover:bg-white/90`}>
-                  ✓ Finish ({pts.length} corners)
-                </button>
-              )}
-              {pts.length > 0 && (
-                <button type="button" onClick={() => setPts((p) => p.slice(0, -1))} className="h-9 rounded-full bg-white/90 px-3 text-[13px] text-black shadow hover:bg-white">
-                  ↶ Undo
-                </button>
-              )}
-              <label className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/90 px-3 text-[12.5px] text-black shadow">
-                <input type="checkbox" checked={square} onChange={(e) => setSquare(e.target.checked)} /> Square corners
-              </label>
-              <button type="button" onClick={cornerHere} className="h-9 rounded-full bg-white/90 px-3 text-[12.5px] text-black shadow hover:bg-white" title="On site: add a corner at your GPS position">
-                ⌖ Corner here
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" onClick={() => setMode('edit')} className={`${pill} ${mode === 'edit' ? 'bg-signal text-white' : 'bg-white text-black'}`}>
-                ✥ Adjust corners
-              </button>
-              <button type="button" onClick={() => setMode(mode === 'road' ? 'edit' : 'road')} className={`${pill} ${mode === 'road' ? 'bg-[#f2c200] text-black' : 'bg-white text-black hover:bg-white/90'}`}>
-                {approach !== null ? 'Change approach road' : 'Mark approach road'}
-              </button>
-              <button type="button" onClick={() => (edited(), setPts([]), setApproach(null), setMode('draw'), setMsg(null))} className="h-9 rounded-full bg-white/90 px-3 text-[13px] text-black shadow hover:bg-white">
-                Redraw
-              </button>
-            </>
-          )}
-        </div>
-        {pts.length > 0 && (
-          <div className="num pointer-events-none absolute top-2 right-2 z-10 rounded-full bg-black/70 px-3 py-1.5 text-[12px] text-white">
-            {pts.length} corners{traced ? ` · ${fmtAcres(traced)}` : ''}
-            {edgeLens.length ? ` · ${fmtLen(edgeLens.reduce((s, x) => s + x, 0))} perimeter` : ''}
-          </div>
-        )}
-        {closed && (crossing.length > 0 || spikes.length > 0) && (
-          <div className="absolute top-14 left-2 z-10 max-w-[340px] rounded-[6px] bg-white p-2.5 text-[12px] text-red-700 shadow" role="alert">
-            {crossing.length > 0 ? 'Edges cross (red). Drag the out-of-order corner back into place.' : 'A very sharp corner (red dot) is usually a mis-click. Right-click it to remove.'}
-          </div>
-        )}
-        {mode !== 'draw' && value && (
-          <div className="absolute right-2 bottom-2 z-10 max-w-[330px] rounded-[6px] bg-white p-3 text-[12.5px] text-black shadow-lg" role="status">
-            <div className="text-[13.5px] font-semibold text-green-700">✓ Boundary saved</div>
-            <div className="mt-1">
-              {fmtAcres(area(value.polygon))} traced
-              {preview ? ` · ${preview.plots.length} plots fit (${((preview.plotted / preview.gross) * 100).toFixed(0)}% saleable)` : ''}
-            </div>
-            <div className="mt-1">{approach !== null ? `Approach road: edge ${approach + 1} (${fmtLen(edgeLens[approach] ?? 0)}).` : <span className="text-amber-700">No approach road marked: the south-most edge is assumed.</span>}</div>
-            {Math.abs(titleOff) > 0.02 && (
-              <div className="mt-1 text-amber-700">
-                {titleOff > 0 ? 'Larger' : 'Smaller'} than the title extent ({titleAcres!.toFixed(2)} ac) by {Math.abs(titleOff * 100).toFixed(1)}%. Check the corners or the title.
-              </div>
-            )}
-            <div className="mt-1.5 text-[11.5px] text-neutral-600">Yellow = plots, green = open space, grey = roads. Drag a corner, click an orange dot to add one, right-click a corner to remove it.</div>
-          </div>
-        )}
-        {mode === 'draw' && (
-          <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/70 px-4 py-1.5 text-center text-[12px] text-white">
-            {pts.length === 0 ? 'Zoom to your land, then click its first corner' : pts.length < 3 ? `Corner ${pts.length} placed. Click the next corner (Backspace undoes)` : 'Keep clicking corners. Click the first corner, double-click or press Enter to finish'}
-          </div>
-        )}
-        {mode === 'road' && (
-          <div className="pointer-events-none absolute bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/70 px-4 py-1.5 text-center text-[12px] text-white">Click the boundary edge that faces the approach road</div>
+        <div
+          ref={box}
+          className="h-[min(460px,60vh)] overflow-hidden rounded-md border border-line bg-sunken"
+          aria-label="Map. Click the corners of your land in order."
+        />
+        <p
+          role="status"
+          className={`${chip} pointer-events-none absolute top-2 left-2 z-10 max-w-[calc(100%-16px)] rounded px-3 py-2 text-[14px]`}
+        >
+          {mode === 'road'
+            ? 'Click the boundary edge beside the approach road.'
+            : mode === 'draw'
+              ? pts.length === 0
+                ? 'Zoom to your land, then click its first corner.'
+                : pts.length < 3
+                  ? `${pts.length} placed. Click the next corner.`
+                  : 'Click the first corner again, or press Finish boundary.'
+              : 'Drag a corner to move it. Click a midpoint to add one.'}
+        </p>
+        {failed && (
+          <p
+            className={`${chip} absolute right-2 bottom-8 left-2 z-10 rounded px-3 py-2 text-[14px]`}
+            role="alert"
+          >
+            Satellite images did not load. You can still draw on the blank map with coordinates, or import a
+            KML, GeoJSON or DXF file.
+          </p>
         )}
       </div>
-      <p className="text-[11.5px] text-lane-dim">
-        {failed ? 'Satellite tiles could not load here; import a KML or DXF instead. ' : 'Find the land, click each corner in order, then Finish. Scroll or pinch to zoom, drag to move. '}
-        {GEOCODE_ATTRIBUTION}. A traced boundary is accurate to a few metres; for exact land, import the surveyor&apos;s DGPS/DXF or KML.
-        {msg && <strong className="ml-1 text-lane">{msg}</strong>}
+      {closed && (crossing.length > 0 || spikes.length > 0) && (
+        <Notice tone="fail">
+          {crossing.length > 0
+            ? 'Two edges cross, shown in red. Move the corner that is out of order.'
+            : 'One corner is very sharp, shown in red. It is usually a mis-click. Pick it, then remove it.'}
+        </Notice>
+      )}
+      {mode !== 'draw' && value && (
+        <p className="num text-[14px]" role="status">
+          {pts.length} corners, {fmtAcres(area(value.polygon))}, {fmtLen(edgeLens.reduce((s, x) => s + x, 0))}{' '}
+          around.{preview ? ` A first layout fits ${preview.plots.length} plots.` : ''}{' '}
+          {approach !== null
+            ? `The approach road is beside edge ${approach + 1}, ${fmtLen(edgeLens[approach] ?? 0)} long.`
+            : 'No approach road marked, so the southern edge is assumed.'}
+        </p>
+      )}
+      {msg && <p className="text-[14px] font-medium">{msg}</p>}
+      <p className="text-[13px] text-muted">
+        {GEOCODE_ATTRIBUTION}. A traced boundary is accurate to a few metres. For exact land, import the
+        surveyor’s KML or DXF.
       </p>
     </div>
   );

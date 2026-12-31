@@ -22,7 +22,26 @@ export type Built = {
   dispose: () => void;
 };
 
-const NO_SHADOW_CAST = new Set(['asphalt', 'murrum', 'marking', 'markingYellow', 'zebra', 'paver', 'lawn', 'padEdge', 'water', 'pool', 'turf', 'track', 'rubber', 'kerbGrey', 'drip', 'railGlass', 'net', 'ghost']);
+const NO_SHADOW_CAST = new Set([
+  'asphalt',
+  'murrum',
+  'marking',
+  'markingYellow',
+  'zebra',
+  'paver',
+  'lawn',
+  'padEdge',
+  'water',
+  'pool',
+  'turf',
+  'track',
+  'rubber',
+  'kerbGrey',
+  'drip',
+  'railGlass',
+  'net',
+  'ghost',
+]);
 
 export async function buildScene(
   layout: Layout,
@@ -32,6 +51,7 @@ export async function buildScene(
   roadNames: Record<string, string>,
   onProgress: (p: number, label: string) => void,
   signal?: { cancelled: boolean },
+  designed?: Set<number>,
 ): Promise<Built | null> {
   const step = async (p: number, label: string) => {
     onProgress(p, label);
@@ -42,13 +62,29 @@ export async function buildScene(
   const mats = makeMaterials(tex);
   try {
     await step(0.05, 'Surfacing roads');
-    const ctx = makeCtx(layout, type, name, details, roadNames);
+    const ctx = makeCtx(layout, type, name, details, roadNames, designed);
     const B = new Buckets();
     buildSite(ctx, B);
     await step(0.3, 'Laying out gardens and amenities');
     buildAmenities(ctx, B);
-    await step(0.5, type === 'villas' ? 'Raising villas' : type === 'farm' ? 'Planting the farm' : type === 'apartments' ? 'Raising towers floor by floor' : 'Levelling plot pads');
-    const tb = type === 'villas' ? buildVillas(ctx, B, mats) : type === 'farm' ? buildFarm(ctx, B, mats) : type === 'apartments' ? buildApartments(ctx, B, mats) : buildPlots(ctx, B, mats);
+    await step(
+      0.5,
+      type === 'villas'
+        ? 'Raising villas'
+        : type === 'farm'
+          ? 'Planting the farm'
+          : type === 'apartments'
+            ? 'Raising towers floor by floor'
+            : 'Levelling plot pads',
+    );
+    const tb =
+      type === 'villas'
+        ? buildVillas(ctx, B, mats)
+        : type === 'farm'
+          ? buildFarm(ctx, B, mats)
+          : type === 'apartments'
+            ? buildApartments(ctx, B, mats)
+            : buildPlots(ctx, B, mats);
     await step(0.72, 'Merging geometry');
     const root = new THREE.Group();
     root.name = 'render-root';

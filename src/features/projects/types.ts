@@ -2,6 +2,9 @@ import { applyGo105, defaultParams } from '@/engine/defaults';
 import type { Authority, Params, PlotSize, PresetId } from '@/engine/types';
 
 export type { ProjectType } from '@/engine/types';
+import type { HouseSummary } from '@/state/sample';
+/** Everything a project can be: the four developments, or one house on its own site. */
+export type ProjectKind = ProjectType | 'house';
 import type { ProjectType } from '@/engine/types';
 import { DEFAULT_TOWERS, apartmentKpis, blocksForTowers, type TowerSpec } from '@/engine/towers';
 
@@ -29,6 +32,8 @@ export type ProjectDetails = {
   devCost: number;
   landCostPerAcre: number;
   ruleAware: boolean;
+  /** Parks start at the north-east and stay out of the south-west. */
+  vastu?: boolean;
   // type-specific
   floors?: number;
   clubhouse?: boolean;
@@ -42,6 +47,8 @@ export type ProjectDetails = {
   boundary?: Boundary;
   /** Road names shown on the 3D render, keyed by road-run id. */
   roadNames?: Record<string, string>;
+  /** House projects: headline facts for the project card. */
+  house?: HouseSummary | null;
   /** HMDA / DTCP layout permission number once approved; stamped on exports. */
   lpNumber?: string;
 };
@@ -56,6 +63,8 @@ export type ProjectSummary = {
   revenue: number;
   marginPct: number;
   failing: number;
+  /** Absent on summaries saved before checks were reported in full. */
+  checks?: { conflict: number; notChecked: number; total: number };
   gross: number;
   generatedAt: string;
 };
@@ -63,7 +72,7 @@ export type ProjectSummary = {
 export type ProjectMeta = {
   id: string;
   name: string;
-  type: ProjectType;
+  type: ProjectKind;
   details: ProjectDetails;
   summary: ProjectSummary | null;
   activeScenario: string | null;
@@ -71,36 +80,55 @@ export type ProjectMeta = {
   updatedAt: string;
 };
 
-export const TYPE_INFO: Record<ProjectType, { title: string; tag: string; blurb: string; accent: string; bullets: string[] }> = {
+export type KindInfo = { title: string; short: string; blurb: string; bullets: string[] };
+/** The one list of project types. The homepage, the wizard, project cards, the guide and reports all read it. */
+export const TYPE_INFO: Record<ProjectType, KindInfo> = {
   plots: {
     title: 'Residential plots',
-    tag: 'Open plotted layout',
-    blurb: 'Classic HMDA / DTCP plotted venture: 150–400 sq yd plots, 12 m roads, 10% public space.',
-    accent: 'var(--blueprint)',
-    bullets: ['Plot mix and facing premiums', 'Mortgage plot ranges', 'Sellable-now inventory'],
+    short: 'Plots',
+    blurb: 'An open layout of house plots with internal roads, a park and utility space.',
+    bullets: [
+      'Plot sizes, mix and facing premiums',
+      'Mortgage plots and sellable-now inventory',
+      'House plans on regular plots',
+    ],
   },
   villas: {
-    title: 'Gated villa community',
-    tag: 'Villas with built form',
-    blurb: 'Larger 240–500 sq yd villa plots with setbacks, G+1/G+2 massing and a clubhouse parcel.',
-    accent: 'var(--band-3)',
-    bullets: ['Built-up area and coverage', '3D massing and sun path', 'Clubhouse / amenity parcel'],
+    title: 'Gated villas',
+    short: 'Villas',
+    blurb: 'Larger plots sold with a house on each, plus a clubhouse and shared open space.',
+    bullets: [
+      'Built-up area and ground coverage',
+      'Massing with sun and shadow',
+      'House plans on every regular plot',
+    ],
   },
   apartments: {
     title: 'Gated apartments',
-    tag: 'High-rise towers',
-    blurb: 'Towers placed inside the layout blocks: floors, flats per floor and the BHK mix you set, with units, FSI and per-sq-ft revenue.',
-    accent: 'var(--blueprint)',
-    bullets: ['Towers × floors × flat mix', 'Units, saleable sq ft, FSI, parking', '3D towers floor by floor'],
+    short: 'Apartments',
+    blurb: 'Towers placed in the layout blocks, with floors, flats per floor and a flat mix you set.',
+    bullets: [
+      'Towers, floors and flat mix',
+      'Flats, saleable area, FSI and parking',
+      'Construction cost and sales schedule',
+    ],
   },
   farm: {
     title: 'Farm plots',
-    tag: 'Managed farmland',
-    blurb: '10–40 gunta farm plots on 9 m farm roads, priced per acre, with plantation space.',
-    accent: 'var(--sign-green)',
-    bullets: ['Plots in acres and guntas', 'Price per acre', 'Plantation / green cover'],
+    short: 'Farm plots',
+    blurb: 'Large plots in acres and guntas on farm roads, with planted green cover.',
+    bullets: ['Sizes in acres and guntas', 'Price per acre', 'Plantation shown in 3D'],
   },
 };
+export const HOUSE_INFO: KindInfo = {
+  title: 'One house',
+  short: 'House',
+  blurb: 'A floor plan for a single site. Start from its dimensions, the road side and the rooms you need.',
+  bullets: ['Three plan options to compare', 'Edit walls, doors and windows', 'Walk through it in 3D'],
+};
+export const kindInfo = (k: string): KindInfo =>
+  k === 'house' ? HOUSE_INFO : (TYPE_INFO[k as ProjectType] ?? TYPE_INFO.plots);
+export const DEV_TYPES = Object.keys(TYPE_INFO) as ProjectType[];
 
 export function defaultDetails(type: ProjectType): ProjectDetails {
   const base: ProjectDetails = {
@@ -119,7 +147,8 @@ export function defaultDetails(type: ProjectType): ProjectDetails {
     ruleAware: type !== 'farm',
   };
   if (type === 'villas') return { ...base, floors: 1, clubhouse: true };
-  if (type === 'apartments') return { ...base, towers: { ...DEFAULT_TOWERS, mix: DEFAULT_TOWERS.mix.map((m) => ({ ...m })) } };
+  if (type === 'apartments')
+    return { ...base, towers: { ...DEFAULT_TOWERS, mix: DEFAULT_TOWERS.mix.map((m) => ({ ...m })) } };
   if (type === 'farm') return { ...base, plantation: 'Mango / red sanders' };
   return base;
 }
@@ -158,7 +187,15 @@ export function paramsFor(type: ProjectType, name: string, d: ProjectDetails): P
       approachMP: d.approachMP,
       recordAcres: d.acres,
       recordGuntas: d.guntas,
-      ...(d.boundary ? { source: d.boundary.source, polygon: d.boundary.polygon, anchor: d.boundary.anchor, bearings: [], approachEdge: d.boundary.approachEdge ?? null } : {}),
+      ...(d.boundary
+        ? {
+            source: d.boundary.source,
+            polygon: d.boundary.polygon,
+            anchor: d.boundary.anchor,
+            bearings: [],
+            approachEdge: d.boundary.approachEdge ?? null,
+          }
+        : {}),
     },
     money: { ...p.money, baseRate: d.baseRate, devCost: d.devCost, landCost: d.landCostPerAcre },
   };
@@ -173,12 +210,21 @@ export function paramsFor(type: ProjectType, name: string, d: ProjectDetails): P
     };
   }
   if (type === 'apartments') {
-    const spec: TowerSpec = { ...DEFAULT_TOWERS, ...d.towers, mix: (d.towers?.mix ?? DEFAULT_TOWERS.mix).map((m) => ({ ...m })) };
+    const spec: TowerSpec = {
+      ...DEFAULT_TOWERS,
+      ...d.towers,
+      mix: (d.towers?.mix ?? DEFAULT_TOWERS.mix).map((m) => ({ ...m })),
+    };
     // Blocks sized for a row of two towers with setbacks all round: depth = tower + 2 × setback.
     p = {
       ...p,
       towers: spec,
-      plots: { ...p.plots, ...blocksForTowers(spec), sizes: p.plots.sizes.map((s) => ({ ...s, on: false })), mixedDepths: false },
+      plots: {
+        ...p.plots,
+        ...blocksForTowers(spec),
+        sizes: p.plots.sizes.map((s) => ({ ...s, on: false })),
+        mixedDepths: false,
+      },
       roads: { ...p.roads, frontage: 12, spine: 18 },
       built: { ...p.built, floors: spec.floors - 1, floorHeight: spec.floorHeight, setbacks: true },
       money: { ...p.money, mortPct: 0, velocity: spec.unitsPerMonth },
@@ -187,18 +233,31 @@ export function paramsFor(type: ProjectType, name: string, d: ProjectDetails): P
   if (type === 'farm') {
     p = {
       ...p,
-      plots: { ...p.plots, depthFt: 220, blockLen: 260, sizes: FARM_MIX.map((s) => ({ ...s })), minPlotM2: 500 },
+      plots: {
+        ...p.plots,
+        depthFt: 220,
+        blockLen: 260,
+        sizes: FARM_MIX.map((s) => ({ ...s })),
+        minPlotM2: 500,
+      },
       roads: { ...p.roads, frontage: 9, spine: 12 },
       open: { ...p.open, placement: 'distributed' },
       built: { ...p.built, floors: 0 },
       money: { ...p.money, mortPct: d.ruleAware ? p.money.mortPct : 0, velocity: 4 },
     };
   }
+  if (d.vastu) p = { ...p, open: { ...p.open, placement: 'vastu' } };
   return p;
 }
 
 /** The card / list summary of a generated layout; apartments record towers, flats and FSI. */
-export function summarize(layout: import('@/engine/types').Layout, fin: { revenue: number; marginPct: number }, failing: number, at: string): ProjectSummary {
+export function summarize(
+  layout: import('@/engine/types').Layout,
+  fin: { revenue: number; marginPct: number },
+  failing: number,
+  at: string,
+  checks?: ProjectSummary['checks'],
+): ProjectSummary {
   const apt = apartmentKpis(layout);
   return {
     plots: layout.plots.length,
@@ -208,6 +267,7 @@ export function summarize(layout: import('@/engine/types').Layout, fin: { revenu
     failing,
     gross: layout.gross,
     generatedAt: at,
+    ...(checks ? { checks } : {}),
     ...(apt ? { towers: apt.towers, units: apt.units, fsi: apt.fsi } : {}),
   };
 }

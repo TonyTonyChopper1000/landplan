@@ -2,7 +2,13 @@
 // tilt and rotate like Google Earth, with the layout overlaid and villas / towers extruded to their
 // real heights. Address search (Nominatim) and "Place project here" for standard-shape sites.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Map as MlMap, NavigationControl, ScaleControl, type GeoJSONSource, type StyleSpecification } from 'maplibre-gl';
+import {
+  Map as MlMap,
+  NavigationControl,
+  ScaleControl,
+  type GeoJSONSource,
+  type StyleSpecification,
+} from 'maplibre-gl';
 import type { Feature, FeatureCollection } from 'geojson';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '@/lib/maplibre';
@@ -14,37 +20,64 @@ import type { Layout } from '@/engine/types';
 import { localToLonLat, siteIsGeoreferenced } from '@/lib/geo';
 import { geocode, GEOCODE_ATTRIBUTION, type Place } from '@/lib/geocode';
 import { setSection } from '@/state/project';
+import { useUi } from '@/state/ui';
+import { Button, IconButton, Notice, Segmented } from '@/components/ui/controls';
+import { Icon } from '@/components/ui/Icon';
+import { themes } from '@/theme/tokens';
 
+/** Drawn over imagery and street maps, so the overlay keeps the light drawing colours in both themes. */
+const C = themes.light;
 const OSM_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const ESRI_LABELS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
-const ESRI_ROADS = 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}';
+const ESRI_LABELS =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+const ESRI_ROADS =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}';
 
 const SATELLITE: StyleSpecification = {
   version: 8,
   glyphs: GLYPHS,
   sources: {
-    sat: { type: 'raster', tiles: [ESRI], tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
+    sat: {
+      type: 'raster',
+      tiles: [ESRI],
+      tileSize: 256,
+      maxzoom: 19,
+      attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+    },
     roads: { type: 'raster', tiles: [ESRI_ROADS], tileSize: 256, maxzoom: 19 },
     places: { type: 'raster', tiles: [ESRI_LABELS], tileSize: 256, maxzoom: 19 },
   },
   layers: [
-    { id: 'bg', type: 'background', paint: { 'background-color': '#1b2027' } },
+    { id: 'bg', type: 'background', paint: { 'background-color': C.ground } },
     { id: 'sat', type: 'raster', source: 'sat' },
     { id: 'ref-roads', type: 'raster', source: 'roads', paint: { 'raster-opacity': 0.65 } },
     { id: 'ref-places', type: 'raster', source: 'places' },
   ],
 };
 
-const STATUS_FILL: Record<string, string> = { Available: '#2fae5a', Booked: '#f2b632', Sold: '#d94848', Held: '#8c939c', Mortgaged: '#6f86b0' };
+const STATUS_FILL: Record<string, string> = {
+  Available: C['st-available'],
+  Booked: C['st-booked'],
+  Sold: C['st-sold'],
+  Held: C['st-held'],
+  Mortgaged: C['st-mortgaged'],
+};
 
 /** The layout as lon/lat features, with heights for extrusion. */
 export function projectGeo(layout: Layout): FeatureCollection {
   const p = layout.params;
   const anchor = p.site.anchor;
   const ll = (r: Pt[]) => [...r, r[0]].map((q) => localToLonLat(q, anchor));
-  const poly = (reg: Region, props: Record<string, unknown>): Feature[] => reg.filter((r) => r.length >= 3).map((r) => ({ type: 'Feature', properties: props, geometry: { type: 'Polygon', coordinates: [ll(r)] } }));
+  const poly = (reg: Region, props: Record<string, unknown>): Feature[] =>
+    reg
+      .filter((r) => r.length >= 3)
+      .map((r) => ({
+        type: 'Feature',
+        properties: props,
+        geometry: { type: 'Polygon', coordinates: [ll(r)] },
+      }));
   const out: Feature[] = [];
   const blocks = union(layout.blocks.flatMap((b) => b.region));
   out.push(...poly(difference([layout.parcel], blocks), { kind: 'road' }));
@@ -53,7 +86,13 @@ export function projectGeo(layout: Layout): FeatureCollection {
   const type = p.site.projectType ?? 'plots';
   for (const q of layout.plots) {
     const st = p.inventory[q.no]?.status ?? (q.mortgaged ? 'Mortgaged' : 'Available');
-    out.push(...poly(q.region, { kind: 'plot', no: q.no, fill: type === 'farm' ? '#7d8f4a' : STATUS_FILL[st] ?? '#2fae5a' }));
+    out.push(
+      ...poly(q.region, {
+        kind: 'plot',
+        no: q.no,
+        fill: type === 'farm' ? C['band-1'] : (STATUS_FILL[st] ?? C['st-available']),
+      }),
+    );
   }
   // Built form: villas from their setbacks; towers from the engine's placement.
   const theta = (layout.theta * Math.PI) / 180;
@@ -84,7 +123,11 @@ export function projectGeo(layout: Layout): FeatureCollection {
         { x: r.x1 - f.sb.side, y: y1 },
         { x: r.x0 + f.sb.side, y: y1 },
       ].map((v) => rotate(v, theta, origin));
-      out.push({ type: 'Feature', properties: { kind: type === 'villas' ? 'villa' : 'ghost', height: h, no: q.no }, geometry: { type: 'Polygon', coordinates: [ll(ring)] } });
+      out.push({
+        type: 'Feature',
+        properties: { kind: type === 'villas' ? 'villa' : 'ghost', height: h, no: q.no },
+        geometry: { type: 'Polygon', coordinates: [ll(ring)] },
+      });
     }
   }
   if (type === 'apartments')
@@ -92,12 +135,27 @@ export function projectGeo(layout: Layout): FeatureCollection {
       const ta = (t.theta * Math.PI) / 180;
       const u = { x: Math.cos(ta), y: Math.sin(ta) };
       const v = { x: -u.y, y: u.x };
-      const P = (x: number, y: number) => ({ x: t.centre.x + u.x * x + v.x * y, y: t.centre.y + u.y * x + v.y * y });
+      const P = (x: number, y: number) => ({
+        x: t.centre.x + u.x * x + v.x * y,
+        y: t.centre.y + u.y * x + v.y * y,
+      });
       const ring = [P(-t.w / 2, -t.d / 2), P(t.w / 2, -t.d / 2), P(t.w / 2, t.d / 2), P(-t.w / 2, t.d / 2)];
-      out.push({ type: 'Feature', properties: { kind: 'tower', height: t.height + 5, name: t.name }, geometry: { type: 'Polygon', coordinates: [ll(ring)] } });
-      out.push({ type: 'Feature', properties: { kind: 'tower-label', name: `${t.name} · ${t.floors}F` }, geometry: { type: 'Point', coordinates: localToLonLat(t.centre, anchor) } });
+      out.push({
+        type: 'Feature',
+        properties: { kind: 'tower', height: t.height + 5, name: t.name },
+        geometry: { type: 'Polygon', coordinates: [ll(ring)] },
+      });
+      out.push({
+        type: 'Feature',
+        properties: { kind: 'tower-label', name: `${t.name} · ${t.floors}F` },
+        geometry: { type: 'Point', coordinates: localToLonLat(t.centre, anchor) },
+      });
     }
-  out.push({ type: 'Feature', properties: { kind: 'parcel' }, geometry: { type: 'Polygon', coordinates: [ll(layout.parcel)] } });
+  out.push({
+    type: 'Feature',
+    properties: { kind: 'parcel' },
+    geometry: { type: 'Polygon', coordinates: [ll(layout.parcel)] },
+  });
   return { type: 'FeatureCollection', features: out };
 }
 
@@ -108,20 +166,62 @@ function addProjectLayers(m: MlMap, data: FeatureCollection) {
   }
   m.addSource('project', { type: 'geojson', data });
   const k = (v: string) => ['==', ['get', 'kind'], v] as ['==', ['get', string], string];
-  m.addLayer({ id: 'p-road', type: 'fill', source: 'project', filter: k('road'), paint: { 'fill-color': '#2b2f36', 'fill-opacity': 0.85 } });
-  m.addLayer({ id: 'p-open', type: 'fill', source: 'project', filter: k('open'), paint: { 'fill-color': '#3e9b4f', 'fill-opacity': 0.85 } });
-  m.addLayer({ id: 'p-util', type: 'fill', source: 'project', filter: k('util'), paint: { 'fill-color': '#b08a3e', 'fill-opacity': 0.85 } });
-  m.addLayer({ id: 'p-buffer', type: 'fill', source: 'project', filter: k('buffer'), paint: { 'fill-color': '#3fc1d9', 'fill-opacity': 0.35 } });
-  m.addLayer({ id: 'p-plot', type: 'fill', source: 'project', filter: k('plot'), paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': 0.55 } });
-  m.addLayer({ id: 'p-plot-line', type: 'line', source: 'project', filter: k('plot'), paint: { 'line-color': '#ffffff', 'line-width': 0.6, 'line-opacity': 0.8 } });
-  m.addLayer({ id: 'p-parcel', type: 'line', source: 'project', filter: k('parcel'), paint: { 'line-color': '#ff6b1a', 'line-width': 2.5 } });
+  m.addLayer({
+    id: 'p-road',
+    type: 'fill',
+    source: 'project',
+    filter: k('road'),
+    paint: { 'fill-color': C.road, 'fill-opacity': 0.85 },
+  });
+  m.addLayer({
+    id: 'p-open',
+    type: 'fill',
+    source: 'project',
+    filter: k('open'),
+    paint: { 'fill-color': C.park, 'fill-opacity': 0.85 },
+  });
+  m.addLayer({
+    id: 'p-util',
+    type: 'fill',
+    source: 'project',
+    filter: k('util'),
+    paint: { 'fill-color': C.util, 'fill-opacity': 0.85 },
+  });
+  m.addLayer({
+    id: 'p-buffer',
+    type: 'fill',
+    source: 'project',
+    filter: k('buffer'),
+    paint: { 'fill-color': C.buffer, 'fill-opacity': 0.35 },
+  });
+  m.addLayer({
+    id: 'p-plot',
+    type: 'fill',
+    source: 'project',
+    filter: k('plot'),
+    paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': 0.55 },
+  });
+  m.addLayer({
+    id: 'p-plot-line',
+    type: 'line',
+    source: 'project',
+    filter: k('plot'),
+    paint: { 'line-color': C.ink, 'line-width': 0.6, 'line-opacity': 0.8 },
+  });
+  m.addLayer({
+    id: 'p-parcel',
+    type: 'line',
+    source: 'project',
+    filter: k('parcel'),
+    paint: { 'line-color': C.accent, 'line-width': 2.5 },
+  });
   m.addLayer({
     id: 'p-built',
     type: 'fill-extrusion',
     source: 'project',
     filter: ['in', ['get', 'kind'], ['literal', ['villa', 'tower', 'ghost']]],
     paint: {
-      'fill-extrusion-color': ['match', ['get', 'kind'], 'tower', '#e7e2d8', 'villa', '#efe6d6', '#ffffff'],
+      'fill-extrusion-color': ['match', ['get', 'kind'], 'tower', C.surface, 'villa', C.surface, '#ffffff'],
       'fill-extrusion-height': ['get', 'height'],
       'fill-extrusion-base': 0,
       'fill-extrusion-opacity': 0.92,
@@ -135,10 +235,17 @@ function addProjectLayers(m: MlMap, data: FeatureCollection) {
     type: 'symbol',
     source: 'project',
     filter: k('tower-label'),
-    layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-offset': [0, -1.2] },
-    paint: { 'text-color': '#ffffff', 'text-halo-color': '#111', 'text-halo-width': 1.4 },
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': ['Noto Sans Regular'],
+      'text-size': 12,
+      'text-offset': [0, -1.2],
+    },
+    paint: { 'text-color': C.ink, 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 },
   });
 }
+
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export default function ProjectMap({ layout }: { layout: Layout }) {
   const box = useRef<HTMLDivElement>(null);
@@ -149,6 +256,7 @@ export default function ProjectMap({ layout }: { layout: Layout }) {
   const [results, setResults] = useState<Place[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const fellBack = useRef(false);
   const [failed, setFailed] = useState(false);
   const site = layout.params.site;
   const located = siteIsGeoreferenced(site);
@@ -166,19 +274,37 @@ export default function ProjectMap({ layout }: { layout: Layout }) {
 
   useEffect(() => {
     if (!box.current) return;
-    const m = new MlMap({ container: box.current, style: OSM_STYLE, bounds, fitBoundsOptions: { padding: 80 }, pitch: 60, bearing: -20, maxPitch: 80, attributionControl: { compact: true } });
+    const m = new MlMap({
+      container: box.current,
+      style: OSM_STYLE,
+      bounds,
+      fitBoundsOptions: { padding: 80 },
+      pitch: 60,
+      bearing: -20,
+      maxPitch: 80,
+      attributionControl: { compact: true },
+    });
     m.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
     m.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
     m.on('style.load', () => addProjectLayers(m, dataRef.current));
     // If the base map cannot load, fall back to a plain background so the project still shows.
-    let fellBack = false;
     m.on('error', (e) => {
       const src = (e as unknown as { sourceId?: string }).sourceId;
-      if (src === 'project' || fellBack) return;
+      if (src === 'project' || fellBack.current) return;
       if (!m.isStyleLoaded() || !src) {
-        fellBack = true;
+        fellBack.current = true;
         setFailed(true);
-        m.setStyle({ version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#20262e' } }] });
+        m.setStyle({
+          version: 8,
+          sources: {},
+          layers: [
+            {
+              id: 'bg',
+              type: 'background',
+              paint: { 'background-color': themes[useUi.getState().theme].sunken },
+            },
+          ],
+        });
       }
     });
     map.current = m;
@@ -193,17 +319,25 @@ export default function ProjectMap({ layout }: { layout: Layout }) {
 
   const switchBase = (b: 'map' | 'satellite') => {
     setBase(b);
+    setFailed(false);
+    fellBack.current = false;
     map.current?.setStyle(b === 'map' ? OSM_STYLE : SATELLITE);
   };
   const toggleTilt = () => {
     const next = !tilt;
     setTilt(next);
-    map.current?.easeTo({ pitch: next ? 60 : 0, bearing: next ? -20 : 0, duration: 700 });
+    map.current?.easeTo({ pitch: next ? 60 : 0, bearing: next ? -20 : 0, duration: still() ? 0 : 450 });
   };
   // Tall towers need headroom above the site when tilted.
   const tall = layout.params.site.projectType === 'apartments' && tilt;
   const pad = tall ? { top: 220, bottom: 80, left: 80, right: 80 } : 80;
-  const fit = () => map.current?.fitBounds(bounds, { padding: pad, pitch: tilt ? 60 : 0, bearing: tilt ? -20 : 0, duration: 900 });
+  const fit = () =>
+    map.current?.fitBounds(bounds, {
+      padding: pad,
+      pitch: tilt ? 60 : 0,
+      bearing: tilt ? -20 : 0,
+      duration: still() ? 0 : 500,
+    });
 
   const search = async () => {
     setBusy(true);
@@ -222,24 +356,35 @@ export default function ProjectMap({ layout }: { layout: Layout }) {
   const go = (p: Place) => {
     const m = map.current;
     if (!m) return;
-    if (p.bbox && p.kind !== 'coordinates') m.fitBounds([[p.bbox[0], p.bbox[1]], [p.bbox[2], p.bbox[3]]], { padding: 40, maxZoom: 17, pitch: tilt ? 55 : 0, duration: 1400 });
-    else m.flyTo({ center: [p.lon, p.lat], zoom: 16.5, pitch: tilt ? 55 : 0, duration: 1400 });
+    if (p.bbox && p.kind !== 'coordinates')
+      m.fitBounds(
+        [
+          [p.bbox[0], p.bbox[1]],
+          [p.bbox[2], p.bbox[3]],
+        ],
+        { padding: 40, maxZoom: 17, pitch: tilt ? 55 : 0, duration: still() ? 0 : 900 },
+      );
+    else m.flyTo({ center: [p.lon, p.lat], zoom: 16.5, pitch: tilt ? 55 : 0, duration: still() ? 0 : 900 });
     setResults(null);
     setMsg(`Showing ${p.name.split(',').slice(0, 3).join(',')}.`);
   };
   const placeHere = () => {
     const c = map.current?.getCenter();
     if (!c) return;
-    setSection('site', { anchor: { lat: Math.round(c.lat * 1e6) / 1e6, lon: Math.round(c.lng * 1e6) / 1e6 } });
-    setMsg('Project placed at the map centre. Satellite context, sun path and 3D surroundings now use this location.');
+    setSection('site', {
+      anchor: { lat: Math.round(c.lat * 1e6) / 1e6, lon: Math.round(c.lng * 1e6) / 1e6 },
+    });
+    setMsg(
+      'Project placed here. Sun, satellite and 3D surroundings now use this location. Undo puts it back.',
+    );
   };
 
   return (
     <div className="relative h-full">
-      <div ref={box} className="h-full w-full" aria-label="Project on the map" />
-      <div className="absolute top-3 left-3 z-10 w-[min(380px,calc(100%-90px))] space-y-2">
+      <div ref={box} className="h-full w-full" role="region" aria-label="Project on the map" />
+      <div className="absolute top-3 left-3 z-10 w-[min(380px,calc(100%-72px))] space-y-2">
         <form
-          className="flex gap-1.5"
+          className="flex gap-1.5 rounded border border-line bg-surface p-1"
           onSubmit={(e) => {
             e.preventDefault();
             void search();
@@ -248,59 +393,107 @@ export default function ProjectMap({ layout }: { layout: Layout }) {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search an address, village or coordinates"
-            aria-label="Search an address"
-            className="h-9 min-w-0 flex-1 rounded-[4px] border border-line bg-asphalt-2/95 px-3 text-[13px] shadow backdrop-blur outline-none focus:border-signal"
+            placeholder="Village, address or coordinates"
+            aria-label="Search for a place"
+            className="ctl h-9 min-w-0 flex-1 rounded-sm bg-transparent px-2.5 text-[15px]"
           />
-          <button type="submit" disabled={busy || !q.trim()} className="h-9 rounded-[4px] bg-signal px-3 text-[13px] font-medium text-[#140800] disabled:opacity-50">
-            {busy ? '…' : 'Search'}
-          </button>
+          <Button type="submit" busy={busy} reason={q.trim() ? undefined : 'Type a place first'}>
+            <Icon name="search" /> Search
+          </Button>
         </form>
         {results && results.length > 1 && (
-          <ul className="max-h-64 overflow-auto rounded-[4px] border border-line bg-asphalt-2/95 text-[12.5px] shadow backdrop-blur" role="listbox" aria-label="Search results">
+          <ul
+            className="max-h-64 overflow-auto rounded border border-line bg-surface p-1 text-[14px]"
+            aria-label="Places found"
+          >
             {results.map((r, i) => (
               <li key={i}>
-                <button type="button" onClick={() => go(r)} className="block w-full px-3 py-2 text-left hover:bg-asphalt-3">
+                <button
+                  type="button"
+                  onClick={() => go(r)}
+                  className="ctl block w-full rounded-sm px-2.5 py-2 text-left hover:bg-sunken"
+                >
                   {r.name}
                 </button>
               </li>
             ))}
           </ul>
         )}
-        {msg && <div className="rounded-[4px] bg-asphalt-2/95 px-3 py-2 text-[12px] shadow backdrop-blur" role="status">{msg}</div>}
-        {!located && (
-          <div className="rounded-[4px] border border-signal/50 bg-asphalt-2/95 px-3 py-2 text-[12px] shadow backdrop-blur">
-            This project has no real location yet, so it is shown in Hyderabad. Search the site&apos;s address, centre the map on the land, then press <b>Place project here</b>.
-          </div>
+        {failed && (
+          <Notice
+            tone="warn"
+            action={
+              <Button size="sm" variant="outline" onClick={() => switchBase(base)}>
+                Try again
+              </Button>
+            }
+          >
+            The map could not load, so your layout is shown on a plain background.
+          </Notice>
+        )}
+        {msg && (
+          <p className="rounded border border-line bg-surface px-3 py-2 text-[14px]" role="status">
+            {msg}
+          </p>
+        )}
+        {!located && !msg && (
+          <Notice
+            tone="info"
+            action={
+              movable ? (
+                <Button size="sm" variant="outline" onClick={placeHere}>
+                  Place project here
+                </Button>
+              ) : undefined
+            }
+          >
+            This spot in Hyderabad is a placeholder.{' '}
+            {movable
+              ? 'Search for your site, centre the map on the land, then place the project.'
+              : 'Trace or import the boundary on the map to give it a real location.'}
+          </Notice>
         )}
       </div>
-      <div className="absolute bottom-8 left-1/2 z-10 flex -translate-x-1/2 flex-wrap items-center gap-1 rounded-full border border-line bg-asphalt-2/95 p-1 text-[12.5px] shadow backdrop-blur">
-        {(['map', 'satellite'] as const).map((b) => (
-          <button key={b} type="button" aria-pressed={base === b} onClick={() => switchBase(b)} className={`rounded-full px-3 py-1 ${base === b ? 'bg-lane text-asphalt' : 'text-lane-dim hover:text-lane'}`}>
-            {b === 'map' ? 'Map · 3D buildings' : 'Satellite'}
-          </button>
-        ))}
-        <span className="mx-1 h-4 w-px bg-line" />
-        <button type="button" onClick={toggleTilt} className="rounded-full px-3 py-1 text-lane-dim hover:text-lane">
-          {tilt ? '2D' : '3D tilt'}
-        </button>
-        <button type="button" onClick={fit} className="rounded-full px-3 py-1 text-lane-dim hover:text-lane">
-          Fit project
-        </button>
-        {movable && (
-          <button type="button" onClick={placeHere} className="rounded-full bg-signal/15 px-3 py-1 text-signal-ink hover:bg-signal/25" title="Move this standard-shape project to the centre of the map">
-            Place project here
-          </button>
-        )}
-      </div>
-      <div className="pointer-events-none absolute right-2 bottom-1 z-10 text-[10px] text-white/80 [text-shadow:0_1px_2px_#000]">
-        {GEOCODE_ATTRIBUTION} · Map © OpenFreeMap, OpenStreetMap contributors
-      </div>
-      {failed && (
-        <div className="absolute inset-x-0 top-1/2 z-10 mx-auto w-[min(420px,90%)] -translate-y-1/2 rounded-[6px] border border-line bg-asphalt-2 p-4 text-center text-[13px] shadow-lg">
-          The map tiles could not load (offline or blocked), so the project is shown on a plain background. Check the connection and pick a base map to retry.
-        </div>
+      {!located && !failed && (
+        <span
+          className="pointer-events-none absolute top-1/2 left-1/2 z-[5] -translate-x-1/2 -translate-y-1/2 text-accent"
+          aria-hidden
+        >
+          <Icon name="target" size={28} />
+        </span>
       )}
+      <div className="absolute inset-x-3 bottom-9 z-10 flex justify-center">
+        <div className="flex max-w-full items-center gap-1 rounded border border-line bg-surface p-1">
+          <Segmented
+            size="sm"
+            label="Base map"
+            value={base}
+            options={[
+              { value: 'map', label: 'Streets' },
+              { value: 'satellite', label: 'Satellite' },
+            ]}
+            onChange={switchBase}
+          />
+          <IconButton
+            icon="cube"
+            label={tilt ? 'Look straight down' : 'Tilt the map'}
+            pressed={tilt}
+            onClick={toggleTilt}
+          />
+          <IconButton icon="fit" label="Show the whole project" onClick={fit} />
+          {movable && located && (
+            <Button size="sm" onClick={placeHere} title="Move this project to the centre of the map">
+              Move here
+            </Button>
+          )}
+        </div>
+      </div>
+      <p className="pointer-events-none absolute right-1 bottom-1 z-10 max-w-[calc(100%-120px)] truncate rounded-sm bg-surface/90 px-1.5 text-[12px] text-muted">
+        {base === 'satellite'
+          ? 'Imagery © Esri, Maxar, Earthstar Geographics'
+          : 'Map © OpenFreeMap, OpenStreetMap contributors'}
+        . {GEOCODE_ATTRIBUTION}
+      </p>
     </div>
   );
 }

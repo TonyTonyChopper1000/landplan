@@ -1,31 +1,30 @@
-import { motion, useReducedMotion } from 'motion/react';
+import { useState } from 'react';
+import { Figure, IconButton } from '@/components/ui/controls';
+import { line, roadsTotal } from '@/engine/areas';
+import { ACRE } from '@/engine/geometry';
+import { apartmentKpis } from '@/engine/towers';
+import { checkState } from '@/lib/checkState';
+import { area as fmtArea, fmt1, fmt2, fmtInt, money, pct } from '@/lib/format';
+import { t } from '@/i18n';
 import { useDerived } from '@/state/derived';
 import { useUi } from '@/state/ui';
-import { line, roadsTotal } from '@/engine/areas';
-import { ACRE, SQYD } from '@/engine/geometry';
-import { apartmentKpis } from '@/engine/towers';
-import { Ticker } from '@/components/ui/Ticker';
-import { area as fmtArea, fmtInt } from '@/lib/format';
-import { t } from '@/i18n';
-
-const f1 = (n: number) => n.toFixed(1);
-const f2 = (n: number) => n.toFixed(2);
-const int = (n: number) => fmtInt(n);
-const cr = (n: number) => `₹${(n / 1e7).toFixed(2)}`;
 
 export const LAND_SEGMENTS = [
-  { key: 'plots', label: 'Plots', color: 'var(--blueprint)' },
+  { key: 'plots', label: 'Plots', color: 'var(--band-2)' },
   { key: 'roads', label: 'Roads', color: 'var(--road-edge)' },
-  { key: 'park', label: 'Open space', color: 'var(--sign-green)' },
-  { key: 'util', label: 'Utilities', color: 'var(--band-1)' },
-  { key: 'social', label: 'Social infra', color: 'var(--band-3)' },
-  { key: 'buffers', label: 'Buffers', color: 'color-mix(in srgb, var(--conflict) 45%, transparent)' },
-  { key: 'slivers', label: 'Slivers', color: 'var(--unk)' },
+  { key: 'park', label: 'Parks', color: 'var(--park-edge)' },
+  { key: 'util', label: 'Utilities', color: 'var(--util)' },
+  { key: 'social', label: 'Social infrastructure', color: 'var(--social)' },
+  { key: 'buffers', label: 'Buffers', color: 'var(--buffer)' },
+  { key: 'slivers', label: 'Leftover strips', color: 'var(--unknown)' },
 ] as const;
 
-/** Apartments: the land inside blocks is the tower site, not a sliver. */
-export const segmentLabel = (key: string, label: string, l: { params: { site: { projectType?: string } } }) =>
-  key === 'slivers' && l.params.site.projectType === 'apartments' ? 'Tower sites' : label;
+/** Apartments: the land inside blocks is the tower site, not leftover. */
+export const segmentLabel = (
+  key: string,
+  label: string,
+  l: { params: { site: { projectType?: string } } },
+) => (key === 'slivers' && l.params.site.projectType === 'apartments' ? 'Tower sites' : label);
 
 export function landShares(l: NonNullable<ReturnType<typeof useDerived.getState>['layout']>) {
   const v: Record<string, number> = {
@@ -42,92 +41,112 @@ export function landShares(l: NonNullable<ReturnType<typeof useDerived.getState>
 
 export function LandBar() {
   const layout = useDerived((s) => s.layout);
-  const reduce = useReducedMotion();
-  if (!layout) return <div className="skeleton h-2 rounded-[2px]" />;
+  if (!layout) return <div className="skeleton h-3 rounded" />;
   const v = landShares(layout);
   const total = layout.gross || 1;
+  const segs = LAND_SEGMENTS.filter((s) => v[s.key] > 0.5);
   return (
     <div>
-      <div className="flex h-2 overflow-hidden rounded-[2px] bg-asphalt" role="img" aria-label={LAND_SEGMENTS.map((s) => `${segmentLabel(s.key, s.label, layout)} ${((v[s.key] / total) * 100).toFixed(1)}%`).join(', ')}>
-        {LAND_SEGMENTS.map((s) => (
-          <motion.div
-            key={s.key}
-            className="h-full"
-            style={{ background: s.color }}
-            initial={false}
-            animate={{ width: `${(Math.max(0, v[s.key]) / total) * 100}%` }}
-            transition={{ duration: reduce ? 0 : 0.35, ease: [0.2, 0.8, 0.2, 1] }}
-          />
+      <div
+        className="flex h-3 gap-px overflow-hidden rounded-sm"
+        role="img"
+        aria-label={segs
+          .map((s) => `${segmentLabel(s.key, s.label, layout)} ${pct((v[s.key] / total) * 100)}`)
+          .join(', ')}
+      >
+        {segs.map((s) => (
+          <div key={s.key} style={{ background: s.color, width: `${(v[s.key] / total) * 100}%` }} />
         ))}
       </div>
-      <div className="mt-1 hidden flex-wrap gap-x-3 gap-y-0.5 md:flex">
-        {LAND_SEGMENTS.filter((s) => v[s.key] > 0.5).map((s) => (
-          <span key={s.key} className="flex items-center gap-1 text-[10.5px] text-lane-dim">
-            <i className="inline-block h-2 w-2 rounded-[1px]" style={{ background: s.color }} />
-            {segmentLabel(s.key, s.label, layout)} <span className="num text-lane">{((v[s.key] / total) * 100).toFixed(1)}%</span>
-          </span>
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+        {segs.map((s) => (
+          <li key={s.key} className="flex items-center gap-1.5">
+            <i aria-hidden className="h-2.5 w-2.5 rounded-[2px]" style={{ background: s.color }} />
+            <span className="text-muted">{segmentLabel(s.key, s.label, layout)}</span>
+            <span className="num">{pct((v[s.key] / total) * 100)}</span>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
 
-function Kpi({ label, value, format, unit, tone }: { label: string; value: number; format: (n: number) => string; unit?: string; tone?: string }) {
-  return (
-    <div className="flex min-w-[96px] shrink-0 snap-start flex-col rounded-[4px] px-2 py-1 max-md:min-w-[128px] max-md:border max-md:border-line">
-      <span className="caps text-[10px] text-lane-dim">{label}</span>
-      <span className={`text-[15px] leading-tight ${tone ?? ''}`}>
-        <Ticker value={value} format={format} />
-        {unit && <span className="ml-0.5 text-[11px] text-lane-dim">{unit}</span>}
-      </span>
-    </div>
-  );
-}
-
-export function BottomDock() {
-  const layout = useDerived((s) => s.layout);
-  const fin = useDerived((s) => s.fin);
-  const ms = useDerived((s) => s.ms);
+/** Three figures under the drawing, with the rest one press away. */
+export function CanvasSummary() {
+  const { layout, fin, tally } = useDerived();
   const units = useUi((s) => s.units);
-  if (!layout || !fin) return <div className="h-[74px] border-t border-line bg-asphalt-2" />;
+  const [open, setOpen] = useState(false);
+  if (!layout || !fin) return <div className="h-11 shrink-0 border-t border-line bg-surface" />;
   const g = layout.gross || 1;
   const v = landShares(layout);
-  const avg = layout.plots.length ? layout.plotted / layout.plots.length : 0;
   const apt = apartmentKpis(layout);
+  const s = checkState(tally);
+  const head: [string, string][] = apt
+    ? [
+        ['Flats', fmtInt(apt.units)],
+        ['FSI', fmt2(apt.fsi)],
+      ]
+    : [
+        [t('kpi.plots'), fmtInt(layout.plots.length)],
+        [t('kpi.saleable'), pct((layout.plotted / g) * 100)],
+      ];
+  // The third figure is whatever most needs attention.
+  head.push(s.key === 'fail' || s.key === 'conflict' ? ['Checks', s.label] : ['Margin', pct(fin.marginPct)]);
+  const all: [string, string][] = [
+    [t('kpi.gross'), `${fmt2(layout.gross / ACRE)} acres`],
+    ...(apt
+      ? ([
+          ['Towers', fmtInt(apt.towers)],
+          ['Saleable area', `${fmt1(apt.saleableSqft / 1e5)} lakh sq ft`],
+          ['Built-up area', `${fmtInt(apt.builtUpM2)} m²`],
+        ] as [string, string][])
+      : ([
+          [t('kpi.avg'), fmtArea(layout.plots.length ? layout.plotted / layout.plots.length : 0, units)],
+          [t('kpi.sellable'), money(fin.sellableNow)],
+          [t('kpi.mortgaged'), money(fin.mortgagedValue)],
+        ] as [string, string][])),
+    [t('kpi.roads'), pct((v.roads / g) * 100)],
+    [t('kpi.open'), pct(((v.park + v.util + v.social) / g) * 100)],
+    [t('kpi.margin'), pct(fin.marginPct)],
+  ];
   return (
-    <footer className="border-t border-line bg-asphalt-2 px-3 pt-1.5 pb-2">
-      <div className="flex snap-x snap-mandatory items-stretch gap-1 overflow-x-auto pb-1 md:gap-0 md:divide-x md:divide-line">
-        <Kpi label={t('kpi.gross')} value={layout.gross / ACRE} format={f2} unit="ac" />
-        {apt ? (
-          <>
-            <Kpi label="Towers" value={apt.towers} format={int} />
-            <Kpi label="Flats" value={apt.units} format={int} />
-            <Kpi label="FSI" value={apt.fsi} format={f2} tone="text-blueprint" />
-          </>
-        ) : (
-          <>
-            <Kpi label={t('kpi.plots')} value={layout.plots.length} format={int} />
-            <Kpi label={t('kpi.saleable')} value={(layout.plotted / g) * 100} format={f1} unit="%" tone="text-blueprint" />
-          </>
-        )}
-        <Kpi label={t('kpi.roads')} value={(v.roads / g) * 100} format={f1} unit="%" />
-        <Kpi label={t('kpi.open')} value={((v.park + v.util + v.social) / g) * 100} format={f1} unit="%" tone="text-green-ink" />
-        {apt ? (
-          <Kpi label="Saleable" value={apt.saleableSqft / 1e5} format={f1} unit="L sq ft" />
-        ) : (
-          <>
-            <Kpi label={t('kpi.avg')} value={units === 'sqyd' ? avg / SQYD : avg} format={int} unit={units === 'sqyd' ? 'yd²' : 'm²'} />
-            <Kpi label={t('kpi.sellable')} value={fin.sellableNow} format={cr} unit="Cr" tone="text-signal-ink" />
-            <Kpi label={t('kpi.mortgaged')} value={fin.mortgagedValue} format={cr} unit="Cr" />
-          </>
-        )}
-        <Kpi label={t('kpi.margin')} value={fin.marginPct} format={f1} unit="%" tone={fin.marginPct < 0 ? 'text-brake-ink' : 'text-green-ink'} />
-        <div className="ml-auto hidden flex-col items-end justify-center px-2 text-[10px] text-lane-dim xl:flex">
-          <span className="num">{ms.toFixed(1)} ms regen</span>
-          <span className="num">{apt ? `${fmtInt(apt.builtUpM2)} m² built-up` : `${fmtArea(layout.plotted, units)} plotted`}</span>
-        </div>
+    <section aria-label="Layout summary" className="shrink-0 border-t border-line bg-surface px-3">
+      <div className="flex min-h-11 items-center gap-x-5 gap-y-0.5 max-md:gap-x-3">
+        <dl className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-5 gap-y-0.5 text-[14px] max-md:gap-x-3">
+          {head.map(([k, x]) => (
+            <div key={k} className="flex items-baseline gap-1.5">
+              <dt className={k === 'Checks' ? 'sr-only' : 'text-muted'}>{k}</dt>
+              <dd className="font-semibold">
+                <Figure watch={x}>{x}</Figure>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="shrink-0 text-[13px] text-muted max-lg:hidden">{t('app.disclaimer')}</p>
+        <IconButton
+          icon="down"
+          label={open ? 'Show less' : 'Show all figures'}
+          expanded={open}
+          onClick={() => setOpen(!open)}
+          className={open ? '' : 'rotate-180'}
+        />
       </div>
-      <LandBar />
-    </footer>
+      <p className="pb-1.5 text-[12px] text-muted lg:hidden">{t('app.disclaimer')}</p>
+      {open && (
+        <div className="border-t border-line py-3">
+          <dl className="mb-4 grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-3">
+            {all.map(([k, x]) => (
+              <div key={k}>
+                <dt className="text-[13px] text-muted">{k}</dt>
+                <dd className="text-[16px] font-semibold">
+                  <Figure watch={x}>{x}</Figure>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <LandBar />
+        </div>
+      )}
+    </section>
   );
 }

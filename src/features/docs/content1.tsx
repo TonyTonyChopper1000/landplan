@@ -1,233 +1,392 @@
-import { link } from '@/router';
-import { Fig, Kbd, Note, Steps, T, type DocSection } from './parts';
+import { DEV_TYPES, TYPE_INFO, defaultDetails } from '@/features/projects/types';
+import { PROFILES } from '@/rules/profiles';
+import { keyLabel } from '@/lib/keys';
+import { A, Fig, Kbd, Note, Steps, T, type DocSection } from './parts';
 
-const A = ({ to, children }: { to: string; children: React.ReactNode }) => (
-  <a {...link(to)} className="text-blueprint underline underline-offset-2 hover:text-signal-ink">
-    {children}
-  </a>
-);
+const START = 'Get started';
+const LAND = 'Plan the land';
 
 export const SECTIONS_1: DocSection[] = [
   {
     id: 'introduction',
-    group: 'Getting started',
-    title: 'Introduction',
+    group: START,
+    title: 'What LandPlan Studio does',
     body: (
       <>
         <p>
-          LandPlan Studio turns a land parcel into a plotted layout in a few seconds. You describe the land and your rates, press Generate, and get roads, blocks, plots, parks, utilities and buffers, together with the area statement, plot schedule, compliance
-          checks and financials. It is built for residential ventures in Telangana under HMDA, DTCP and municipalities following GO Ms 105.
+          Describe a piece of land and LandPlan Studio lays out roads, plots, parks and utilities on it. It
+          measures the areas, checks the layout against the rules it has on file, and works out costs and
+          sales. Pick a plot and you can go on to design the house that stands on it, then walk through that
+          house in 3D.
+        </p>
+        <p>
+          You can stop at either half. A developer can finish a layout without opening the house planner. A
+          homeowner can plan one house without creating a development.
         </p>
         <Note tone="warn">
           <p>
-            <b>Every layout is a yield study, not a submission drawing.</b> Rules change by GO; verify each rule against the current text before relying on it.
+            <b>Layouts are yield studies and house plans are concept drawings.</b> They are not submission or
+            construction drawings. Rules change by government order, so check the current text and have a
+            qualified professional review every plan.
           </p>
         </Note>
-        <p>Everything runs in your browser, so results appear as you change a value. Projects are saved to the cloud database when one is connected, otherwise in this browser.</p>
       </>
     ),
   },
   {
     id: 'quick-start',
-    group: 'Getting started',
-    title: 'Quick start',
+    group: START,
+    title: 'Your first layout',
     body: (
       <>
         <Steps>
           <li>
-            Open <A to="/projects/new">New project</A> (or choose <b>Generate my layout</b> on the home page).
+            Open <A to="/projects/new">New project</A> and choose what you are planning.
           </li>
-          <li>Pick a project type: Residential plots, Gated villa community or Farm plots.</li>
-          <li>Enter the project name, location, survey numbers, authority, extent and approach roads.</li>
-          <li>Enter your selling rate and development cost, and keep GO 105 standards switched on.</li>
           <li>
-            Press <b>Generate layout</b>. When it finishes, the project opens on its Overview dashboard. Open <b>Studio</b> to adjust it.
+            Enter the land area and the approach road. Draw, trace or import the boundary if you have it, or
+            start with a standard shape.
+          </li>
+          <li>Set the plan, your rates and costs. Every assumption already has a value you can change.</li>
+          <li>
+            Check the summary and press <b>Save and generate</b>. The project is saved and opens on its
+            Overview.
+          </li>
+          <li>
+            Open <b>Plan</b> to adjust it, or read <b>Feasibility</b> to see what needs work.
           </li>
         </Steps>
         <p>
-          To explore without saving a project, open the <A to="/studio">scratch studio</A>.
+          To try it without saving anything, <A to="/studio?sample=1">open the sample</A>.
+        </p>
+        <Fig src="wizard-type" alt="Choosing what to plan in a new project" />
+      </>
+    ),
+  },
+  {
+    id: 'project-types',
+    group: START,
+    title: 'Project types',
+    body: (
+      <>
+        <T
+          head={['Type', 'What it is', 'Starts with']}
+          rows={DEV_TYPES.map((k) => {
+            const d = defaultDetails(k);
+            return [
+              TYPE_INFO[k].title,
+              TYPE_INFO[k].blurb,
+              `${d.acres} acres, ${d.approachExisting} m approach road${k === 'apartments' ? `, ${d.towers!.floors} floors` : ''}`,
+            ];
+          })}
+        />
+        <p>
+          <b>Apartments</b> replace the plot settings with towers: floors, flat types and how many of each go
+          on a floor, carpet area, setbacks and gaps. The schedule then lists flats, and Financials includes
+          building cost.
+        </p>
+        <p>
+          <b>A single house</b> is its own kind of project. See <A to="/docs/house">Design a house</A>.
         </p>
       </>
     ),
   },
   {
     id: 'create-project',
-    group: 'Getting started',
+    group: START,
     title: 'Creating a project',
     body: (
       <>
-        <p>The new-project wizard has four steps. Use Continue and Back to move between them; nothing is saved until you generate.</p>
-        <h3>1. Type</h3>
-        <p>Choose what you are planning. The type sets sensible defaults (plot sizes, depths, road widths, rates) and decides which details the dashboard shows. You can change every value later.</p>
-        <Fig src="wizard-type" alt="Choosing a project type" caption="Step 1: pick Residential plots, Gated villa community or Farm plots." />
-        <h3>2. Site</h3>
+        <p>
+          Four steps: Type, Site, Plan and Generate. Going back keeps what you entered, and nothing is saved
+          until the last step.
+        </p>
         <T
-          head={['Field', 'What to enter']}
+          head={['Setting', 'What to enter']}
           rows={[
-            ['Project name', 'Required. Appears on the dashboard, exports and drawing sheet.'],
-            ['Location, village', 'Mandal / district and village, for your reference.'],
-            ['Survey numbers', 'Printed in the title block of the drawing sheet.'],
-            ['Authority', 'HMDA, DTCP, Municipality (GO 105) or Custom. Decides which rules apply.'],
-            ['Extent', 'Title area in acres and guntas (1 gunta = 121 sq yd). Used for the parcel size and to reconcile with a drawn boundary.'],
-            ['Approach road', 'Existing width and master-plan width. If the existing road is narrower, the widening strip is deducted from your land.'],
-            ['Parcel shape', 'A starting shape. Draw, trace or import the exact boundary later in the Studio.'],
+            ['Land area', 'Acres and guntas from the title. One gunta is 121 sq yd.'],
+            [
+              'Boundary',
+              'A standard shape, corners traced on a map, or a GeoJSON, KML or DXF file. If the drawn area and the title differ by more than 2%, you get a warning.',
+            ],
+            [
+              'Approach road',
+              'Its width today and its master plan width. If it must widen, the strip is taken off your land.',
+            ],
+            [
+              'Authority',
+              `${Object.values(PROFILES)
+                .map((p) => p.label)
+                .join(', ')}. This decides which rules are checked.`,
+            ],
+            [
+              'Rates and costs',
+              'Prices per sq yd (per acre for farms, per sq ft for flats), development cost and land cost. Enter 0 for land you already own.',
+            ],
+            [
+              'Layout permission (LP) number',
+              'Optional. Add it only once the authority has issued it. It is printed on exports.',
+            ],
           ]}
         />
-        <Fig src="wizard-site" alt="Entering site details" caption="Step 2: land details." />
-        <h3>3. Rates and rules</h3>
         <p>
-          Enter the base selling rate (₹ per sq yd), development cost (₹ per sq yd of gross land) and land cost per acre (0 if you own it). Keep <b>Rule-aware layout (GO 105 standards)</b> on to get junction splays, the 9% park plus 1% utility split, 50 m² / 6 m minimum plots and a 15% mortgage. Villas
-          add the number of floors and a clubhouse parcel; farm plots add the plantation.
+          <b>Save and generate</b> tries many road angles and block sizes and keeps the one that plots the
+          most land. You can cancel while it runs. If saving fails, your entries stay on the page and you can
+          try again.
         </p>
-        <Fig src="wizard-plan" alt="Rates and rules step" />
-        <h3>4. Generate</h3>
-        <p>
-          The summary shows a first-pass plot count. Press <b>Generate layout</b>: the engine tries 486 grid orientations and block sizes, shows the best layout as it goes, then saves the project and opens it.
-        </p>
-        <Fig src="wizard-generate" alt="Generate step" />
+        <Fig src="wizard-site" alt="Site step with land area, roads and a live sketch" />
       </>
     ),
   },
   {
-    id: 'project-types',
-    group: 'Getting started',
-    title: 'Project types',
-    body: (
-      <T
-        head={['Type', 'Defaults', 'Dashboard details']}
-        rows={[
-          ['Residential plots', '150–400 sq yd plots, 60 ft depth, 12.2 m roads, GO 105 rules', 'Sellable-now and mortgaged value, price band, corner plots, plot mix, facing, mortgaged plot numbers'],
-          ['Gated villa community', '240–500 sq yd villas, 70 ft depth, 18 m spine road, G+1/G+2, optional clubhouse (1%)', 'Villa count, total and average built-up area (sq ft), clubhouse area, premium villas, link to 3D'],
-          ['Farm plots', '10–40 gunta plots, 9 m and 12 m farm roads, priced per acre', 'Plots by gunta band, price per acre, farm-road length, green cover, saleable acres, sell-out time'],
-        ]}
-      />
-    ),
-  },
-  {
     id: 'projects',
-    group: 'Getting started',
+    group: START,
     title: 'Your projects',
     body: (
       <>
         <p>
-          <A to="/projects">Projects</A> lists every project with its type, location, plot count, saleable percentage, revenue and whether any checks are failing. Click a card to open it. Hover a card and use the bin icon to delete it (this cannot be undone).
+          <A to="/projects">Projects</A> puts the latest one first, with search, filters and sorting for the
+          rest. The menu on each project renames or deletes it. Deleting asks first and cannot be undone.
         </p>
-        <p>The top-right corner shows where projects are saved: <b>Synced to Neon</b> (cloud database, available from any browser) or <b>Saved in this browser</b>.</p>
-        <Fig src="projects" alt="Projects list" />
+        <T
+          head={['Save state', 'Meaning']}
+          rows={[
+            [
+              'Saved online',
+              'Stored in the project database. You can open it from another browser, and buyer links work.',
+            ],
+            ['Saved on this device', 'Stored in this browser only. Clearing the browser’s data removes it.'],
+            [
+              'Save failed',
+              'The last change was not stored. Your work is still on the page. Press Retry before you leave.',
+            ],
+          ]}
+        />
+        <Fig src="projects" alt="Projects list with plan thumbnails" />
       </>
     ),
   },
   {
     id: 'overview',
-    group: 'Working on a project',
-    title: 'Overview dashboard',
+    group: LAND,
+    title: 'Overview',
     body: (
       <>
-        <p>A project opens on its Overview. It shows the headline numbers (gross area, plots, saleable %, revenue, margin), a preview of the plan, the land-use split, a compliance summary with any open issues, the finance summary and the details for the project type. Click the plan or <b>Open studio</b> to edit.</p>
-        <Fig src="overview" alt="Overview dashboard" />
+        <p>
+          A project opens here. The drawing takes you to the plan. Beside it are the checks that need
+          attention and what to do next, followed by land use, money and the facts for that project type.
+        </p>
+        <Fig src="overview" alt="Overview of a plotted project" />
       </>
     ),
   },
   {
     id: 'studio',
-    group: 'Working on a project',
-    title: 'The Studio',
+    group: LAND,
+    title: 'Drawing and editing the plan',
     body: (
       <>
-        <p>The Studio is where you shape the layout. The screen has five parts:</p>
-        <T
-          head={['Area', 'What it does']}
-          rows={[
-            ['Top bar', 'Project name, authority, scenario switcher, compliance ring, undo/redo, GO 105, Generate, Optimize, Export, share link, command palette, assistant and theme.'],
-            ['Left rail', 'Parameter panels: Site, Constraints, Plot mix, Roads, Open space, Built form, Commercials. Click an icon to open or close a panel.'],
-            ['Plan', 'The layout. Plot colours show size bands; hatched plots are mortgaged; the hatched cyan area is a statutory buffer.'],
-            ['Inspector', 'Details of the hovered or selected plot, or a summary of the layout when nothing is selected.'],
-            ['Bottom dock', 'Live KPIs and the land-use bar.'],
-          ]}
-        />
-        <Fig src="studio" alt="Studio" />
-        <h3>Changing parameters</h3>
-        <p>Drag a slider or type a value; the layout updates immediately. Each panel covers one topic:</p>
-        <T
-          head={['Panel', 'Main settings']}
-          rows={[
-            ['Site', 'Engine mode (v1 parity or rule-aware), parcel shape or source, extent, north offset, authority, approach roads, approach-road edge, road-affected strip, record area, survey numbers, revision.'],
-            ['Constraints', 'Draw lakes, nalas, HT lines, railway edges and heritage points; whether buffers count as open space.'],
-            ['Plot mix', 'Plot depth, block length, which sizes are used and how often, minimum area and width, mixed depths, width packing, plot numbering.'],
-            ['Roads', 'Frontage, spine and boundary road widths; junction splays; automatic upgrade of long roads.'],
-            ['Open space', 'Total reservation and the park / utilities / social infrastructure split, placement, minimum pocket.'],
-            ['Built form', 'Floors, floor height and setbacks for the 3D view.'],
-            ['Commercials', 'Rates, costs, mortgage share and policy, release month, sales velocity, escalation, discount rate, facing and corner premiums.'],
-          ]}
-        />
-        <h3>Moving around the plan</h3>
+        <p>
+          Settings are on the left and the drawing is in the middle. Select a plot and its details open on the
+          right. Press <Kbd>F</Kbd> to hide everything but the drawing. On a phone, Settings, Inspect and
+          Export sit in the bar at the bottom.
+        </p>
+        <Fig src="studio" alt="The plan with a plot selected" />
+        <h3>Move around</h3>
         <ul>
-          <li>Scroll to zoom; drag to pan. Use the toolbar on the right for zoom in, zoom out and fit.</li>
-          <li>Hover a plot to see its number, size, dimensions, facing and price.</li>
-          <li>Click a plot to pin it in the Inspector, where you can set its status (Available, Held, Booked, Sold, Mortgaged) and override its price.</li>
+          <li>Scroll or pinch to zoom, drag to pan, and use the fit button to see everything.</li>
+          <li>Click or tap a plot to select it. Set its status or price in the panel that opens.</li>
           <li>
-            Hold <Kbd>Shift</Kbd> and drag, or press <Kbd>L</Kbd>, to lasso several plots and change their status together.
+            To select several, hold <Kbd>Shift</Kbd> and drag around them, or press <Kbd>L</Kbd>.
           </li>
           <li>
-            Press <Kbd>[</Kbd> or <Kbd>]</Kbd> to rotate the grid by 5°, and <Kbd>G</Kbd> to replay the generate animation.
+            <Kbd>[</Kbd> and <Kbd>]</Kbd> turn the road grid by 5°.
           </li>
         </ul>
-        <h3>Drawing the exact boundary</h3>
+        <h3>Settings</h3>
+        <p>
+          Type a word into “Find a setting” to jump to it. Dragging a slider and typing a number do the same
+          thing, and either is one undo step.
+        </p>
+        <T
+          head={['Group', 'What it holds']}
+          rows={[
+            [
+              'Site',
+              'Boundary, area, north, authority, layout method, approach road, title record, survey numbers and revision',
+            ],
+            [
+              'Constraints',
+              'Lakes, nalas, high-tension lines, railways and monuments, and whether their buffers count as open space',
+            ],
+            [
+              'Plot sizes',
+              'Depth, block length, sizes and shares, smallest area and width, how rows are filled, numbering',
+            ],
+            [
+              'Roads',
+              'Road along the front, main road, road along the boundary, corner splays, wider long roads',
+            ],
+            [
+              'Open space',
+              'Total set aside, split between parks, utilities and social use, and where parks go',
+            ],
+            ['Buildings', 'Floors, floor height and setbacks for the 3D view'],
+            [
+              'Rates and costs',
+              'Prices, costs, mortgage, sales pace, price rise, discount rate, facing and corner adjustments',
+            ],
+          ]}
+        />
+        <h3>Layout method</h3>
+        <p>
+          <b>Follows rules</b> applies the minimum plot width, corner splays, wider roads on long runs and
+          mixed depths while it places plots. <b>Basic</b> is the original method. It repeats older studies
+          exactly but ignores those four. The checks run either way.
+        </p>
+        <h3>Set the exact boundary</h3>
         <ul>
           <li>
-            <b>Draw:</b> Site panel → Parcel source → Draw → Edit on plan. Drag the orange squares to move corners, click a round midpoint to add a corner, <Kbd>Alt</Kbd>-click a corner to delete it. Corners snap to 1 m.
+            <b>Draw:</b> drag corners on the plan, click the middle of an edge to add one, and Alt-click a
+            corner to remove it.
           </li>
           <li>
-            <b>Trace on satellite:</b> Site → Draw → Trace on map. Click the corners on the imagery, then <b>Use as parcel</b>.
+            <b>Trace on map:</b> click each corner on the satellite picture. This also gives the site its real
+            location.
           </li>
           <li>
-            <b>Bearings:</b> Site → Bearings. Enter each leg's whole-circle bearing and distance; the closing error is shown.
+            <b>Survey:</b> enter each side’s bearing and length. You are told how closely the sides meet.
           </li>
           <li>
-            <b>Import:</b> Site → Import. Choose a GeoJSON, KML or DXF file; the first closed polygon is used.
+            <b>File:</b> choose a GeoJSON, KML or DXF. The first closed shape is used.
           </li>
         </ul>
+        <h3>CAD tools</h3>
+        <p>
+          Turn on <b>CAD tools</b> to draw lines, shapes, text and dimensions over the plan on their own
+          layers. You can type commands and exact distances. Your drawing is included in the DXF. It does not
+          change the generated layout.
+        </p>
       </>
     ),
   },
   {
     id: 'constraints',
-    group: 'Working on a project',
+    group: LAND,
     title: 'Lakes, nalas and other constraints',
     body: (
       <>
-        <p>Constraints add statutory buffers that are removed from the land you can plot.</p>
         <Steps>
-          <li>Open the Constraints panel and choose Lake FTL, Nala, HT line, Railway edge or Heritage point.</li>
-          <li>Click points on the plan. For a lake, click the outline and press Enter or double-click to close it. For a heritage point, click once.</li>
-          <li>Adjust the details in the panel: lake area (the whole water body, which decides 30 m or 9 m), nala width, HT voltage and tower base.</li>
+          <li>Open Constraints and choose what to draw.</li>
+          <li>
+            Click along it on the plan. Press <Kbd>Enter</Kbd>, double-click or use Done to finish.{' '}
+            <Kbd>Esc</Kbd> cancels.
+          </li>
+          <li>Fill in the details the rule depends on, such as the area of the whole lake.</li>
         </Steps>
         <T
-          head={['Constraint', 'Buffer applied', 'Rule']}
+          head={['Constraint', 'What is kept clear']}
           rows={[
-            ['Lake of 10 ha or more', '30 m from FTL', 'BF-LAKE-L (GO 168)'],
-            ['Lake under 10 ha', '9 m from FTL', 'BF-LAKE-S (GO 168)'],
-            ['Nala wider than 10 m / up to 10 m', '9 m / 2 m from the edge', 'BF-NALA-W / BF-NALA-N'],
-            ['HT line', 'Tower base width plus 3 m safety', 'HT-SAFE'],
-            ['Railway', '30 m', 'BF-RAIL'],
-            ['Heritage', 'No plots within 100 m; 100–200 m flagged for NMA permission', 'HER-ASI'],
+            ['Lake of 10 hectares or more', '30 m from the full tank level'],
+            ['Lake under 10 hectares', '9 m from the full tank level'],
+            ['Nala wider than 10 m', '9 m from the edge'],
+            ['Nala up to 10 m wide', '2 m from the edge'],
+            ['High-tension line', 'Tower base width plus 3 m'],
+            ['Railway', '30 m from the boundary'],
+            [
+              'Protected monument',
+              'No plots within 100 m. From 100 to 200 m, National Monuments Authority permission is flagged',
+            ],
           ]}
         />
-        <Fig src="studio-lake" alt="A lake with its 30 m buffer" caption="A 12 ha lake drawn on the plan: plots inside the 30 m buffer are removed and the buffer appears in the area statement." />
+        <p>
+          These are the values on file for Telangana. <A to="/docs/sources">See where they come from.</A>
+        </p>
+        <Fig src="studio-lake" alt="A lake drawn on the plan with its buffer hatched" />
       </>
     ),
   },
   {
     id: 'optimizer',
-    group: 'Working on a project',
+    group: LAND,
     title: 'Optimizer',
     body: (
       <>
         <p>
-          Press <b>Optimize</b> (or <Kbd>O</Kbd>) to search 486 combinations of grid angle, block length and offsets for the most plotted area. The heatmap fills in as results arrive; the brightest cell is the best. The scatter chart compares yield with margin, coloured by failing checks. Click any cell or point to load that layout. Cancel stops the search.
+          <b>Optimize</b> (<Kbd>O</Kbd>) tries other road angles, block lengths and starting points with your
+          settings unchanged. It shows the layout that plots the most land and the one with the fewest failing
+          checks, next to what you have now.
         </p>
-        <p>Sites over 60 acres are optimised on the server, which is faster for large parcels.</p>
-        <Fig src="optimizer" alt="Optimizer drawer" />
+        <p>
+          Select any result to see it on the plan. Keep it, or go back to where you started. You can stop the
+          search at any time and still use what it found.
+        </p>
+        <Fig src="optimizer" alt="Optimizer comparing results with the current layout" />
+      </>
+    ),
+  },
+  {
+    id: 'house',
+    group: 'Design a house',
+    title: 'Design a house',
+    body: (
+      <>
+        <p>
+          Start from a plot or from nothing. On the plan, select a regular residential or villa plot and
+          choose <b>Design house on this plot</b>. For your own site, choose{' '}
+          <A to="/projects/new?type=house">One house</A> in New project. If a plot cannot take a house, the
+          button says why.
+        </p>
+        <h3>1. Describe it</h3>
+        <p>
+          Set the site size or outline, the road side, north and the setbacks. Then the floors, bedrooms,
+          baths, parking and rooms you need. Mark each room as required or preferred. The panel shows how much
+          area each floor has and how much your rooms use.
+        </p>
+        <Note>
+          <p>
+            The setbacks are ones you enter. They are not looked up for your authority, so confirm them before
+            relying on the plan.
+          </p>
+        </Note>
+        <h3>2. Generate and compare</h3>
+        <p>
+          You get up to three plans that meet everything marked required. Compare them at one scale, with what
+          each gives up. If nothing fits, you are told which requirement is the problem and a change that
+          would solve it. Nothing you asked for is dropped quietly.
+        </p>
+        <Fig src="house-compare" alt="Three house plans compared at one scale" />
+        <h3>3. Edit</h3>
+        <ul>
+          <li>Drag a wall, or select a room and type its size. Neighbouring rooms adjust.</li>
+          <li>Drag doors and windows along their walls, and rename rooms.</li>
+          <li>Lock a room or the stairs, then rearrange the rest around it.</li>
+          <li>
+            A change that breaks something, such as a bedroom with no door, is shown in red with the reason
+            and is not kept.
+          </li>
+          <li>
+            Each drag is one undo step (<Kbd>{keyLabel('mod+z')}</Kbd>).
+          </li>
+        </ul>
+        <Fig src="house-plan" alt="Editing a floor plan with a room selected" />
+        <h3>4. See it in 3D</h3>
+        <p>
+          Look from above, cut away the walls, separate the floors or walk through. Walls between you and the
+          room are hidden. The room you select stays selected between plan and 3D.
+        </p>
+        <Fig src="house-3d" alt="Furnished cutaway of a house" />
+        <h3>If the plot changes</h3>
+        <p>
+          When a new layout moves or reshapes a plot, its house is marked for review and the earlier version
+          is kept. You choose the plot it belongs to now. It is never moved to another plot because the number
+          matches.
+        </p>
+        <h3>Drawings</h3>
+        <p>
+          Export a dimensioned PDF, SVG or DXF with an area schedule. They are concept drawings and say so. An
+          architect and a structural engineer need to review them.
+        </p>
       </>
     ),
   },
