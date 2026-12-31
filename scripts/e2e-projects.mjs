@@ -59,16 +59,32 @@ const landing = async (w, h) => {
   await page.getByRole('heading', { level: 1 }).waitFor();
   ok(
     `${w}: landing headline`,
-    await page.getByRole('heading', { level: 1, name: /Plan the land/ }).isVisible(),
+    await page.getByRole('heading', { level: 1, name: /See what your land can yield/ }).isVisible(),
   );
-  for (const n of ['Plan a site', 'Design a house'])
+  for (const n of ['Plan this site', 'Design a house'])
     ok(`${w}: ${n} is on the first screen`, await page.getByRole('link', { name: n }).first().isVisible());
   ok(
     `${w}: no sideways scroll`,
     (await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) === 0,
   );
-  await page.getByRole('link', { name: 'Plan a site' }).first().click();
-  ok(`${w}: Plan a site opens the wizard`, page.url().endsWith('/projects/new'));
+  const plan = page.getByRole('img', { name: /^Site plan with/ }).first();
+  const before = await plan.getAttribute('aria-label');
+  await page.getByRole('radio', { name: 'Rectangle' }).click();
+  await page
+    .getByRole('spinbutton', { name: 'Land area' })
+    .or(page.getByLabel('Land area'))
+    .first()
+    .fill('20');
+  await page.keyboard.press('Tab');
+  await page.waitForTimeout(600);
+  ok(`${w}: changing the site redraws the plan`, (await plan.getAttribute('aria-label')) !== before);
+  await page.getByRole('link', { name: 'Plan this site' }).first().click();
+  ok(
+    `${w}: Plan this site carries the site into the wizard`,
+    page.url().endsWith('/projects/new?type=plots&shape=rect&acres=20') &&
+      (await page.locator('input').evaluateAll((els) => els.some((e) => e.value === '20'))),
+    page.url(),
+  );
   await page.context().close();
 };
 

@@ -184,18 +184,20 @@ Light is the first-visit default. A saved choice is applied before the first pai
 
 - **Manrope** 600 to 700 for headings. **Instrument Sans** 400 to 600 for everything else. A monospace only for coordinates, ids and code. All are served from the app.
 - Figures are tabular. ₹, m², yd² and ° come from the same fonts; prime marks and arrows use a small symbols subset.
-- Homepage headline 88 to 216 px, or 38 to 92 on phones and tablets. Homepage section titles up to 124 px. App page titles 28 to 36, sections 18 to 22, body 16 to 18, controls 14 to 16, notes 12 to 13.
+- Homepage headline 36 to 60 px, section titles 28 to 42. App page titles 28 to 36, sections 18 to 22, body 16 to 18, controls 14 to 16, notes 12 to 13.
 - Sentence case. No small labels above headings.
 
 ## Shape and spacing
 
-4 px base with steps of 8, 12, 16, 24, 32 and 48. Corners 8 to 12 px in the app. On the homepage, models sit straight on the page or in 28 px panels, and main buttons are round. Shadows only on things that float. No glass, glow, or gradient text. The homepage sky is the one gradient.
+4 px base with steps of 8, 12, 16, 24, 32 and 48. Corners 8 to 12 px in the app. The homepage uses rules and space instead of cards. Shadows only on things that float. No glass, glow, or gradient text. No gradients.
 
 ## Motion
 
-120 to 160 ms for press and selection, 180 to 240 ms for panels, 350 to 550 ms for the camera, eased with `cubic-bezier(0.22, 1, 0.36, 1)`. The homepage build takes about seven seconds, plays once, and can be interrupted, replayed or skipped. Below it, the site draws itself as you scroll: edge, roads, plots, checks. Section titles rise into place with the scroll. Models build when first seen and turn with the page scroll. With reduced motion every change is immediate. Scenes stop drawing when off screen.
+120 to 160 ms for press and selection, 180 to 240 ms for panels, 350 to 550 ms for the camera, eased with `cubic-bezier(0.22, 1, 0.36, 1)`. The homepage does not animate on its own; the plan answers the visitor's controls. With reduced motion every change is immediate. Scenes stop drawing when off screen.
 
 ## What the design tools changed
+
+This section records the earlier redesign. The homepage it describes has since been replaced by the yield study.
 
 Taste (`design-taste-frontend`) and Impeccable are installed for this project through `skills-lock.json`. They live in `.agents/`, which is not committed and never reaches the app bundle. Impeccable's own installer could not run because its download host is blocked here, so it was installed from its official GitHub repository instead.
 

@@ -141,18 +141,8 @@ if (process.argv[2] !== 'swap') {
   q.on('pageerror', (e) => bad.push(`no WebGL error: ${e.message}`));
   await q.goto(BASE);
   await q.waitForTimeout(3000);
-  for (const s of ['Site', 'Plot', 'Floor plan', '3D']) {
-    await q.getByRole('radio', { name: s, exact: true }).first().click();
-    await q.waitForTimeout(500);
-    if (
-      !(await q
-        .locator('main section')
-        .first()
-        .locator('svg[role=img], svg[aria-label], [role=group] svg')
-        .count())
-    )
-      bad.push(`no WebGL: ${s} shows no drawing`);
-  }
+  if (!(await q.getByRole('img', { name: /^Site plan with/ }).count()))
+    bad.push('no WebGL: no plan on the homepage');
   if (process.env.SHOTS) await q.screenshot({ path: `${process.env.SHOTS}/no-webgl.png` });
   await b2.close();
 } else await b.close();

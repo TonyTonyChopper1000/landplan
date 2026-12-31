@@ -1,12 +1,9 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Badge, cx, Field, Figure, LinkButton, Segmented, Toggle } from '@/components/ui/controls';
+import { cx, Field, LinkButton, Segmented } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
-import { runChecks, tally } from '@/engine/checks';
-import { finance, plotPrice } from '@/engine/finance';
-import { SQYD, FT } from '@/engine/geometry';
 import { generate } from '@/engine/layout';
-import type { Layout, Params, Plot, PresetId, ProjectType } from '@/engine/types';
-import { StatusChip } from '@/features/feasibility/StatusChip';
+import type { PresetId, ProjectType } from '@/engine/types';
+import { FlatPlan } from '@/features/house/FlatPlan';
 import { SiteFooter, SiteHeader, useHashScroll } from '@/features/projects/PageChrome';
 import {
   DEV_TYPES,
@@ -16,742 +13,400 @@ import {
   paramsFor,
   type ProjectKind,
 } from '@/features/projects/types';
-import { checkState } from '@/lib/checkState';
-import { facingName, fmtInt, money, pct, rupees } from '@/lib/format';
+import { fmtInt, pct } from '@/lib/format';
 import { link } from '@/router';
-import { HouseAxo } from '@/scene/axo';
-import { RULES } from '@/rules/regulations';
-import { sampleParams } from '@/state/sample';
+import { RULES_BY_ID } from '@/rules/regulations';
 import '@/styles/landing.css';
-import { Model3D } from './Model3D';
 import { PlanFigure } from './PlanFigure';
-import { SAMPLE_PLOT, sampleLayout, useSampleHouse } from './sample';
-import { FlatPlan, SampleStage } from './SampleStage';
+import { SAMPLE_PLOT, useSampleHouse } from './sample';
 
-function Section({
-  id,
-  title,
-  children,
-  intro,
-  className,
-}: {
-  id?: string;
-  title: string;
-  intro?: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) {
+const WRAP = 'mx-auto max-w-[1320px] px-4 md:px-6';
+
+/** Holds back work until the reader is close to it. */
+function Near({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (!ref.current) return;
+    const o = new IntersectionObserver(([e]) => e.isIntersecting && (setNear(true), o.disconnect()), {
+      rootMargin: '400px 0px',
+    });
+    o.observe(ref.current);
+    return () => o.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className={className}>
+      {near && children}
+    </div>
+  );
+}
+
+const study = (type: ProjectType, over: { shape?: PresetId; acres?: number } = {}) =>
+  generate(paramsFor(type, 'Study', { ...defaultDetails(type), vastu: true, ...over }));
+
+const SHAPES: { value: PresetId; label: string }[] = [
+  { value: 'rect', label: 'Rectangle' },
+  { value: 'L', label: 'L-shape' },
+  { value: 'trap', label: 'Tapered' },
+  { value: 'irr', label: 'Irregular' },
+];
+type Yield = 'plots' | 'villas';
+
+/** The visitor's own land: the real layout engine redraws the plan on every change. */
+function Hero() {
+  const [type, setType] = useState<Yield>('plots');
+  const [shape, setShape] = useState<PresetId>('L');
+  const [acres, setAcres] = useState(12);
+  const input = useMemo(() => ({ type, shape, acres }), [type, shape, acres]);
+  const shown = useDeferredValue(input);
+  const layout = useMemo(() => study(shown.type, shown), [shown]);
+  const park = layout.open.filter((o) => o.use === 'park').reduce((s, o) => s + o.area, 0);
+  const figures: [string, string][] = [
+    [shown.type === 'villas' ? 'Villa plots' : 'Plots', fmtInt(layout.plots.length)],
+    ['Saleable land', pct((layout.plotted / layout.gross) * 100)],
+    ['Park', `${fmtInt(park)} m²`],
+  ];
   return (
     <section
-      id={id}
-      className={cx('mx-auto max-w-[1560px] scroll-mt-20 px-4 py-20 md:px-8 md:py-36', className)}
-    >
-      <h2 className="huge reveal max-w-[16ch]">{title}</h2>
-      {intro && (
-        <p className="reveal mt-6 max-w-[54ch] text-[clamp(17px,1.4vw,21px)] leading-relaxed text-muted">
-          {intro}
-        </p>
+      className={cx(
+        WRAP,
+        'grid items-center gap-x-16 gap-y-10 pt-10 pb-16 md:pt-14 lg:min-h-[min(820px,calc(100svh-4rem))] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:py-10',
       )}
-      <div className="mt-10 md:mt-16">{children}</div>
+    >
+      <div>
+        <h1 className="lead">See what your land can yield before you pay for drawings</h1>
+        <p className="mt-5 max-w-[52ch] text-[18px] leading-relaxed text-muted">
+          LandPlan lays out roads, plots and parks on your site, checks them against Telangana layout rules,
+          and works out what the plots are worth.
+        </p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <LinkButton
+            to={`/projects/new?type=${type}&shape=${shape}&acres=${acres}`}
+            variant="primary"
+            size="lg"
+          >
+            Plan this site
+          </LinkButton>
+          <LinkButton to="/projects/new?type=house" size="lg">
+            Design a house
+          </LinkButton>
+        </div>
+        <div className="mt-9 max-w-[480px] border-t border-line pt-6">
+          <h2 className="text-[17px] font-semibold">Try it with your site</h2>
+          <Segmented
+            label="What to build"
+            value={type}
+            onChange={setType}
+            options={[
+              { value: 'plots', label: 'House plots' },
+              { value: 'villas', label: 'Gated villas' },
+            ]}
+            className="mt-4"
+          />
+          <Segmented label="Site shape" value={shape} onChange={setShape} options={SHAPES} className="mt-3" />
+          <div className="mt-2">
+            <Field
+              label="Land area"
+              value={acres}
+              min={3}
+              max={40}
+              step={1}
+              unit="acres"
+              onChange={setAcres}
+            />
+          </div>
+        </div>
+      </div>
+      <figure className="min-w-0">
+        <PlanFigure
+          layout={layout}
+          className="h-[min(62svh,580px)] w-full max-lg:h-[440px] max-sm:h-[300px]"
+        />
+        <figcaption>
+          <dl className="num mt-5 grid grid-cols-3 border-t border-line pt-4" aria-live="polite">
+            {figures.map(([k, v]) => (
+              <div key={k}>
+                <dt className="text-[14px] text-muted">{k}</dt>
+                <dd className="mt-0.5 font-display text-[clamp(20px,2vw,28px)] font-semibold">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-[14px] text-muted">
+            A first pass on a standard shape. Your traced or surveyed boundary will give different figures.
+          </p>
+        </figcaption>
+      </figure>
     </section>
   );
 }
 
-type StepKey = 'boundary' | 'roads' | 'plots' | 'checks';
-const SHAPES: { value: PresetId; label: string }[] = [
-  { value: 'trap', label: 'Tapered' },
-  { value: 'rect', label: 'Rectangle' },
-  { value: 'L', label: 'L-shaped' },
-  { value: 'irr', label: 'Irregular' },
+const STEPS = [
+  {
+    title: 'Set the boundary',
+    text: 'Trace the land on a map, type survey bearings, or import a KML, GeoJSON or DXF file.',
+  },
+  {
+    title: 'Choose what to sell',
+    text: 'Pick plot sizes, road widths and park share. Mark lakes, streams and power lines so their buffers stay clear.',
+  },
+  {
+    title: 'Compare layouts',
+    text: 'The optimizer tries hundreds of road grids. Keep the ones you like as scenarios and put them side by side.',
+  },
+  {
+    title: 'Check and export',
+    text: 'Resolve what fails, then hand over the plan, the schedule and the numbers behind them.',
+  },
 ];
 
-const FULL = { trace: 1, ground: 1, plots: 1, mass: 1 };
-/** What the model shows at each step of the walkthrough. */
-const SHOW = {
-  boundary: { trace: 1, ground: 0, plots: 0, mass: 0 },
-  roads: { trace: 1, ground: 1, plots: 0, mass: 0 },
-  plots: FULL,
-  checks: FULL,
-};
+const OUTPUTS = [
+  ['Layout plan', 'Roads, numbered plots, parks and utilities, drawn to scale', 'PDF, DXF, SVG, GeoJSON'],
+  ['Plot schedule', 'Size, facing, area and price for every plot', 'Excel, CSV'],
+  ['Rule checks', 'What was measured, what is required, and the order it comes from', 'PDF'],
+  ['Costs and returns', 'Development cost, revenue, cash flow and margin', 'PDF'],
+  ['3D view', 'Aerial and walking views, with a link you can send to buyers', 'PNG, video, link'],
+];
 
-/** Every control here changes real parameters and the drawing is regenerated by the layout engine. */
-function Walkthrough() {
-  const [p, setP] = useState<Params>(sampleParams);
-  const [step, setStep] = useState<StepKey>('boundary');
-  const shown = useDeferredValue(p);
-  const layout = useMemo(() => generate(shown), [shown]);
-  const checks = useMemo(() => runChecks(layout), [layout]);
-  const s = checkState(tally(checks));
-  const patch = <K extends 'site' | 'roads' | 'open' | 'plots'>(k: K, v: Partial<Params[K]>) =>
-    setP((q) => ({ ...q, [k]: { ...q[k], ...v } }));
-  const worst = [...checks].sort((a, b) => rank(a.status) - rank(b.status)).slice(0, 3);
+function House() {
+  const { house, error } = useSampleHouse(SAMPLE_PLOT);
+  if (error) return null;
+  if (!house?.plan)
+    return <div className="skeleton h-[340px] rounded" role="status" aria-label="Drawing a floor plan" />;
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <figure className="story-model sticky top-16 z-10 lg:order-2 lg:h-[calc(100svh-4rem)]">
-        <Model3D
-          bare
-          label={`3D model of the site with ${layout.plots.length} plots`}
-          scene={{ kind: 'site', layout, show: SHOW[step], bands: true }}
-          fallback={
-            <PlanFigure
-              layout={layout}
-              emphasis={step === 'checks' ? 'all' : step}
-              className="h-full w-full"
-            />
-          }
-          className="h-[42svh] lg:h-full"
-        />
-        <figcaption className="num flex flex-wrap gap-x-5 gap-y-0 px-4 py-2 text-[15px] lg:absolute lg:bottom-6 lg:left-4 lg:p-0 lg:text-[17px]">
-          <Figure watch={layout.plots.length}>{layout.plots.length} plots</Figure>
-          <Figure watch={pct((layout.plotted / layout.gross) * 100)}>
-            {pct((layout.plotted / layout.gross) * 100)} saleable
-          </Figure>
-          <Figure watch={s.label}>{s.label}</Figure>
-          <span className="w-full text-[14px] text-muted max-lg:hidden">
-            Sample figures and example houses
-          </span>
-        </figcaption>
-      </figure>
-      <div className="px-4 md:px-8 lg:pr-6">
-        <Step k="boundary" title="Draw the edge" onEnter={setStep} on={step === 'boundary'}>
-          <>
-            <p className="mb-4 text-[16px]">
-              Start from a standard shape, trace the land on a map, or import a survey file. The plan refits
-              to it.
-            </p>
-            <Segmented
-              label="Site shape"
-              value={p.site.preset as 'trap'}
-              onChange={(v) => patch('site', { preset: v })}
-              options={SHAPES as { value: 'trap'; label: string }[]}
-              size="sm"
-              className="mb-3 max-w-full overflow-x-auto"
-            />
-            <Field
-              label="Site area"
-              value={p.site.acres}
-              min={2.5}
-              max={8}
-              step={0.5}
-              unit="ac"
-              onChange={(v) => patch('site', { acres: v })}
-            />
-          </>
-        </Step>
-        <Step k="roads" title="Cut the roads" onEnter={setStep} on={step === 'roads'}>
-          <>
-            <p className="mb-4 text-[16px]">
-              Road widths and park share take land from plots. You see the trade straight away.
-            </p>
-            <Field
-              label="Internal road width"
-              value={p.roads.frontage}
-              min={9}
-              max={18}
-              step={0.1}
-              unit="m"
-              onChange={(v) => patch('roads', { frontage: v })}
-            />
-            <Field
-              label="Park share"
-              value={p.open.park}
-              min={5}
-              max={20}
-              unit="%"
-              onChange={(v) => patch('open', { park: v, total: v + p.open.util + p.open.social })}
-            />
-          </>
-        </Step>
-        <Step k="plots" title="Fit the plots" onEnter={setStep} on={step === 'plots'}>
-          <>
-            <p className="mb-4 text-[16px]">
-              Choose the sizes you want to sell. Each row is packed to fit them.
-            </p>
-            <Field
-              label="Plot depth"
-              value={p.plots.depthFt}
-              min={40}
-              max={90}
-              step={5}
-              unit="ft"
-              onChange={(v) => patch('plots', { depthFt: v })}
-            />
-            {p.plots.sizes.slice(0, 3).map((q, k) => (
-              <Toggle
-                key={q.sqyd}
-                label={`${q.sqyd} sq yd plots`}
-                checked={q.on}
-                onChange={(on) =>
-                  on || p.plots.sizes.filter((x) => x.on).length > 1
-                    ? patch('plots', { sizes: p.plots.sizes.map((x, n) => (n === k ? { ...x, on } : x)) })
-                    : undefined
-                }
-              />
-            ))}
-          </>
-        </Step>
-        <Step k="checks" title="Check the rules" onEnter={setStep} on={step === 'checks'}>
-          <>
-            <p className="mb-4 text-[16px]">
-              Each check names its rule and shows what was measured. Anything the plan cannot answer stays
-              marked as not checked.
-            </p>
-            <ul className="space-y-3">
-              {worst.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-start gap-x-3 gap-y-1">
-                  <StatusChip status={c.status} />
-                  <span className="min-w-0 flex-1 basis-52 text-[15px]">
-                    {c.title}
-                    <span className="num block text-[13px] text-muted">
-                      {c.status === 'na' || c.status === 'not-checked'
-                        ? c.note
-                        : `Measured ${c.actual}. Needed ${c.required}.`}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        </Step>
-      </div>
-    </div>
-  );
-}
-
-/** One screen of the scroll story. The model follows whichever step is in the middle of the window. */
-function Step({
-  k,
-  title,
-  on,
-  onEnter,
-  children,
-}: {
-  k: StepKey;
-  title: string;
-  on: boolean;
-  onEnter: (k: StepKey) => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const wide = window.matchMedia('(min-width: 1024px)').matches;
-    const o = new IntersectionObserver(([e]) => e.isIntersecting && onEnter(k), {
-      rootMargin: wide ? '-50% 0px -49% 0px' : '-72% 0px -27% 0px',
-    });
-    if (ref.current) o.observe(ref.current);
-    return () => o.disconnect();
-  }, [k, onEnter]);
-  return (
-    <div
-      ref={ref}
-      aria-current={on ? 'step' : undefined}
-      className="flex min-h-[62svh] flex-col justify-center py-8 lg:min-h-[86svh]"
-    >
-      <h3 className="mb-5 text-[clamp(32px,4vw,60px)] leading-[1] font-bold tracking-[-0.035em]">{title}</h3>
-      <div className="max-w-[460px]">{children}</div>
-    </div>
-  );
-}
-const rank = (s: string) =>
-  ['fail', 'conflict', 'warn', 'not-checked', 'na', 'overridden', 'pass'].indexOf(s);
-
-/** The same parcel at every grid angle; the engine keeps the best. */
-function Grid() {
-  const [best, setBest] = useState(true);
-  const { from, to, tried } = useMemo(() => {
-    const p = paramsFor('plots', 'Optimizer example', {
-      ...defaultDetails('plots'),
-      vastu: true,
-      shape: 'irr',
-      acres: 8,
-    });
-    const all = Array.from({ length: 12 }, (_, k) => generate({ ...p, grid: { ...p.grid, theta: k * 7.5 } }));
-    return {
-      from: all.reduce((a, b) => (b.plotted < a.plotted ? b : a)),
-      to: all.reduce((a, b) => (b.plotted > a.plotted ? b : a)),
-      tried: all.length,
-    };
-  }, []);
-  const l = best ? to : from;
-  return (
-    <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-20">
-      <Model3D
-        label={`3D model of the road grid at ${l.theta} degrees`}
-        scene={{ kind: 'site', layout: l, show: FULL, bands: true }}
-        fallback={<PlanFigure layout={l} emphasis="all" className="h-full w-full" />}
-        className="h-[min(78svh,760px)] max-md:h-[380px]"
-      />
-      <div>
-        <h3 className="text-[clamp(28px,3vw,44px)] leading-[1.04] font-bold tracking-[-0.03em]">
-          Try other road grids before you commit
-        </h3>
-        <p className="mt-3 text-[16px] leading-relaxed text-muted">
-          The optimizer turns and shifts the road grid, then compares the plotted area of each result. You can
-          inspect any candidate and go back to where you started.
-        </p>
-        <Segmented
-          label="Compare grids"
-          className="mt-6 max-w-[360px]"
-          value={best ? 'b' : 'a'}
-          onChange={(v) => setBest(v === 'b')}
-          options={[
-            { value: 'a', label: `Grid at ${from.theta}°` },
-            { value: 'b', label: `Best of ${tried}, ${to.theta}°` },
-          ]}
-        />
-        <dl className="num mt-6 grid max-w-[360px] grid-cols-2 gap-y-2 text-[16px]">
-          <dt className="text-muted">Plots</dt>
-          <dd className="text-right">
-            <Figure watch={l.plots.length}>{l.plots.length}</Figure>
-          </dd>
-          <dt className="text-muted">Plotted area</dt>
-          <dd className="text-right">
-            <Figure watch={l.plotted}>{fmtInt(l.plotted / SQYD)} sq yd</Figure>
-          </dd>
-        </dl>
-      </div>
-    </div>
-  );
-}
-
-function Lake() {
-  const [on, setOn] = useState(true);
-  const layout = useMemo(() => {
-    const p = paramsFor('plots', 'Constraint example', {
-      ...defaultDetails('plots'),
-      vastu: true,
-      shape: 'rect',
-      acres: 7,
-    });
-    const lake = {
-      id: 'lake',
-      kind: 'lake' as const,
-      lakeHa: 12,
-      pts: [
-        { x: 58, y: 40 },
-        { x: 110, y: 20 },
-        { x: 120, y: 80 },
-        { x: 70, y: 86 },
-      ],
-    };
-    return generate({ ...p, constraints: on ? [lake] : [] });
-  }, [on]);
-  const b = layout.buffers.reduce((s, q) => s + q.area, 0);
-  return (
-    <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-20">
-      <div className="max-lg:order-2">
-        <h3 className="text-[clamp(28px,3vw,44px)] leading-[1.04] font-bold tracking-[-0.03em]">
-          Keep plots out of buffers
-        </h3>
-        <p className="mt-3 text-[16px] leading-relaxed text-muted">
-          Draw a lake, stream, power line, railway or monument. The buffer each one needs is cut from the land
-          before any plot is placed.
-        </p>
-        <div className="mt-4 max-w-[360px]">
-          <Toggle label="Lake at the corner" checked={on} onChange={setOn} />
-        </div>
-        <p className="num mt-3 text-[16px]">
-          <Figure watch={layout.plots.length}>{layout.plots.length} plots</Figure>
-          {on && <span className="text-muted">, {fmtInt(b)} m² kept clear</span>}
-        </p>
-      </div>
-      <Model3D
-        label={on ? '3D model with a lake and its buffer kept clear' : '3D model without the lake'}
-        scene={{ kind: 'site', layout, show: FULL, bands: true }}
-        fallback={<PlanFigure layout={layout} emphasis="all" className="h-full w-full" />}
-        className="h-[min(78svh,760px)] max-md:h-[380px]"
-      />
-    </div>
-  );
-}
-
-function Money() {
-  const layout = sampleLayout();
-  const fin = finance(layout);
-  const p = layout.params;
-  const bySize = useMemo(() => {
-    const m = new Map<string, { n: number; v: number }>();
-    for (const q of layout.plots) {
-      const k = q.irregular ? 'Irregular' : `${q.sizeSqYd} sq yd`;
-      const e = m.get(k) ?? { n: 0, v: 0 };
-      m.set(k, { n: e.n + 1, v: e.v + plotPrice(q, p) });
-    }
-    return [...m].sort((a, b) => b[1].v - a[1].v);
-  }, [layout, p]);
-  const max = Math.max(...bySize.map(([, e]) => e.v));
-  // Start on the dearest plot nearest the viewer, so its block and price are in plain sight.
-  const [no, setNo] = useState(
-    () =>
-      [...layout.plots].sort((a, b) => plotPrice(b, p) - plotPrice(a, p) || a.centroid.y - b.centroid.y)[0]
-        .no,
-  );
-  const picked = layout.plots.find((q) => q.no === no)!;
-  // Height is in proportion to price. The shade runs from the cheapest plot to the dearest.
-  const { height, shade } = useMemo(() => {
-    const all = layout.plots.map((q) => plotPrice(q, p));
-    const top = Math.max(...all);
-    const low = Math.min(...all);
-    return {
-      height: (q: Plot) => (plotPrice(q, p) / top) * 24,
-      shade: (q: Plot) => (plotPrice(q, p) - low) / (top - low || 1),
-    };
-  }, [layout, p]);
-  return (
-    <div>
-      <figure className="-mt-8 mb-16 md:-mt-28 md:mb-24">
-        <Model3D
-          label="3D model with each plot raised by its price"
-          scene={{
-            kind: 'site',
-            layout,
-            show: FULL,
-            shade,
-            height,
-            selected: no,
-            tag: `Plot ${no}, ${money(plotPrice(picked, p))}`,
-            onPick: setNo,
-          }}
-          fallback={<PlanFigure layout={layout} emphasis="all" className="h-full w-full" />}
-          bare
-          className="h-[min(84svh,860px)] max-md:h-[420px]"
-        />
-        <figcaption className="num mt-3 text-[clamp(16px,1.4vw,20px)]" aria-live="polite">
-          Plot {no}, {facingName(picked.facing).toLowerCase()} facing, {fmtInt(picked.area / SQYD)} sq yd,{' '}
-          {rupees(plotPrice(picked, p))}.<span> Taller blocks cost more. Tap a plot to see its price.</span>
-        </figcaption>
-      </figure>
-      <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
-        <div className="min-w-0">
-          <h3 className="text-[26px] font-bold">Plot schedule</h3>
-          <div className="mt-4 overflow-x-auto">
-            <table className="num w-full text-[15px]">
-              <thead>
-                <tr className="border-b border-line-strong text-left text-[14px] text-ink">
-                  <th className="py-2 pr-4 font-medium">Plot</th>
-                  <th className="py-2 pr-4 font-medium">Size</th>
-                  <th className="py-2 pr-4 font-medium">Facing</th>
-                  <th className="py-2 text-right font-medium max-sm:hidden">Area, sq yd</th>
-                  <th className="py-2 pl-4 text-right font-medium">Price</th>
-                </tr>
-              </thead>
-              <tbody>
-                {layout.plots.slice(1, 7).map((q) => (
-                  <tr key={q.no} className="border-b border-line">
-                    <td className="py-2.5 pr-4">{q.no}</td>
-                    <td className="py-2.5 pr-4">
-                      {(q.width / FT).toFixed(0)} × {(q.depth / FT).toFixed(0)} ft
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      {facingName(q.facing)}
-                      {q.corner && ', corner'}
-                    </td>
-                    <td className="py-2.5 text-right max-sm:hidden">{fmtInt(q.area / SQYD)}</td>
-                    <td className="py-2.5 pl-4 text-right">{rupees(plotPrice(q, p))}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div className="min-w-0">
-          <h3 className="text-[26px] font-bold">Projected revenue by plot size</h3>
-          <ul className="mt-5 space-y-4">
-            {bySize.map(([k, e]) => (
-              <li key={k} className="num text-[15px]">
-                <div className="flex justify-between gap-4">
-                  <span>
-                    {k}, {e.n} {e.n === 1 ? 'plot' : 'plots'}
-                  </span>
-                  <span>{money(e.v)}</span>
-                </div>
-                <div className="mt-1.5 h-3 rounded-sm bg-sunken">
-                  <div className="h-3 rounded-sm bg-chart-1" style={{ width: `${(e.v / max) * 100}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-          <p className="num mt-5 text-[15px] text-muted">
-            Sample total {money(fin.revenue)} at {rupees(p.money.baseRate)} per sq yd plus facing and corner
-            premiums. Costs, cash flow and IRR use the same plots.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function HouseOptions() {
-  const { house } = useSampleHouse(SAMPLE_PLOT);
-  const [i, setI] = useState(0);
-  const [view, setView] = useState<'open' | 'whole' | 'plans'>('open');
-  if (!house)
-    return (
-      <div className="skeleton h-[420px] rounded-lg" role="status" aria-label="Solving the sample house" />
-    );
-  const o = house.options[i] ?? house.options[0];
-  return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-14">
-      <div>
-        <div role="radiogroup" aria-label="Plan option" className="space-y-2">
-          {house.options.map((q, k) => (
-            <button
-              key={q.id}
-              type="button"
-              role="radio"
-              aria-checked={k === i}
-              onClick={() => setI(k)}
-              className={cx(
-                'ctl block w-full rounded-[20px] border px-5 py-4 text-left transition-colors duration-150',
-                k === i ? 'border-action bg-tint' : 'border-line hover:bg-sunken',
-              )}
-            >
-              <span className="flex items-center justify-between text-[17px] font-semibold">
-                {q.title}
-                {k === i && <Icon name="check" className="text-action-ink" />}
-              </span>
-              <span className="num block text-[14px] text-muted">{q.tradeoffs.slice(0, 2).join('. ')}</span>
-            </button>
-          ))}
-        </div>
-        <p className="mt-5 text-[15px] leading-relaxed text-muted">
-          All three fit the setbacks of plot {SAMPLE_PLOT} in the sample. Choose one, then move walls, doors
-          and windows, or lock the rooms you like and rearrange the rest.
-        </p>
-        <LinkButton to="/projects/new?type=house" variant="primary" className="mt-5">
-          Design a house
-        </LinkButton>
-      </div>
-      <div className="min-w-0">
-        <Segmented
-          label="House view"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'open', label: 'Floors apart' },
-            { value: 'whole', label: 'Together' },
-            { value: 'plans', label: 'Floor plans' },
-          ]}
-          className="mb-3"
-        />
-        {view === 'plans' ? (
-          <div className="drawing-ground grid gap-6 rounded-lg p-4 sm:grid-cols-2 sm:p-6">
-            {o.floors.map((f) => (
-              <figure key={f.level}>
-                <FlatPlan
-                  house={{ ...house, plan: o }}
-                  floor={f.level}
-                  dimensions={false}
-                  className="h-[min(56svh,460px)] w-full max-sm:h-[380px]"
-                />
-                <figcaption className="mt-2 text-center text-[14px] text-muted">{f.name}</figcaption>
-              </figure>
-            ))}
-          </div>
-        ) : (
-          <Model3D
-            label={`3D model of ${o.title}, ${o.floors.length} floors`}
-            scene={{ kind: 'house', plan: o, open: view === 'open' }}
-            fallback={<HouseAxo plan={o} theme="light" className="h-full w-full" />}
-            className="h-[min(80svh,780px)] max-md:h-[420px]"
-          />
-        )}
-      </div>
+    <div className="grid gap-8 sm:grid-cols-2">
+      {house.plan.floors.slice(0, 2).map((f) => (
+        <figure key={f.level}>
+          <FlatPlan house={house} floor={f.level} dimensions={false} className="h-auto w-full" />
+          <figcaption className="mt-3 text-center text-[15px] text-muted">{f.name}</figcaption>
+        </figure>
+      ))}
     </div>
   );
 }
 
 function Types() {
-  const [k, setK] = useState<ProjectKind>('villas');
-  const info = kindInfo(k);
-  const layout = useMemo<Layout | null>(
-    () =>
-      k === 'house'
-        ? null
-        : generate(
-            paramsFor(k as ProjectType, info.title, { ...defaultDetails(k as ProjectType), vastu: true }),
-          ),
-    [k, info.title],
+  const plans = useMemo(
+    () => DEV_TYPES.map((t) => ({ t, layout: study(t, t === 'plots' ? { shape: 'trap' } : {}) })),
+    [],
   );
-  const { house } = useSampleHouse(SAMPLE_PLOT);
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
-      <div>
-        <div role="radiogroup" aria-label="Project type">
-          {([...DEV_TYPES, 'house'] as ProjectKind[]).map((t) => {
-            const q = kindInfo(t);
-            return (
-              <button
-                key={t}
-                type="button"
-                role="radio"
-                aria-checked={t === k}
-                onClick={() => setK(t)}
-                className={cx(
-                  'ctl block w-full border-b border-line py-4 text-left',
-                  t === k ? 'text-ink' : 'text-muted hover:text-ink',
+    <ul className="border-t border-line">
+      {[...plans, { t: 'house' as ProjectKind, layout: null }].map(({ t, layout }) => {
+        const k = kindInfo(t);
+        return (
+          <li key={t} className="border-b border-line">
+            <a
+              {...link(`/projects/new?type=${t}`)}
+              className="group grid grid-cols-[88px_minmax(0,1fr)] items-center gap-x-5 gap-y-1 py-5 sm:grid-cols-[132px_minmax(0,1fr)_76px] md:gap-x-10 lg:grid-cols-[132px_minmax(0,4fr)_minmax(0,6fr)_76px]"
+            >
+              <span aria-hidden className="row-span-2 flex h-20 items-center justify-center lg:row-span-1">
+                {layout ? (
+                  <PlanFigure layout={layout} className="h-full w-full" />
+                ) : (
+                  <Icon name="home" size={40} className="text-action-ink" />
                 )}
-              >
-                <span className="flex items-center justify-between gap-3 font-display text-[clamp(28px,3.7vw,58px)] leading-[1.04] font-bold tracking-[-0.035em]">
-                  {q.title}
-                  {t === k && <Icon name="check" className="text-action-ink" />}
-                </span>
-                {t === k && (
-                  <span className="mt-1.5 block max-w-[52ch] text-[16px] leading-relaxed text-muted">
-                    {q.blurb}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-        <LinkButton to={`/projects/new?type=${k}`} variant="primary" size="lg" className="mt-6">
-          {k === 'house'
-            ? 'Design a house'
-            : `Plan ${k === 'plots' ? 'residential plots' : info.title.toLowerCase()}`}
-        </LinkButton>
-      </div>
-      <figure className="min-w-0">
-        {layout ? (
-          <Model3D
-            label={`3D model of ${info.title.toLowerCase()}`}
-            scene={{ kind: 'site', layout, show: FULL, bands: k === 'plots' || k === 'villas' }}
-            fallback={<PlanFigure layout={layout} emphasis="all" className="h-full w-full" />}
-            className="h-[min(76svh,760px)] max-md:h-[360px]"
-          />
-        ) : house ? (
-          <Model3D
-            label="3D model of the sample house"
-            scene={{ kind: 'house', plan: house.plan!, open: false }}
-            fallback={<HouseAxo plan={house.plan!} theme="light" className="h-full w-full" />}
-            className="h-[min(76svh,760px)] max-md:h-[360px]"
-          />
-        ) : (
-          <div className="skeleton h-[400px] rounded" />
-        )}
-        <figcaption className="mt-3 text-[14px] text-muted">
-          {layout
-            ? `Default ${info.title.toLowerCase()} on a ${fmtInt(layout.params.site.acres)}-acre site.`
-            : 'The sample house on two floors.'}{' '}
-          {info.bullets.join('. ')}.
-        </figcaption>
-      </figure>
-    </div>
+              </span>
+              <span className="font-display text-[clamp(20px,2vw,26px)] font-semibold tracking-[-0.02em] underline-offset-4 group-hover:underline">
+                {k.title}
+              </span>
+              <span className="text-[16px] leading-relaxed text-muted max-lg:col-start-2">{k.blurb}</span>
+              <span className="text-[15px] font-medium text-action-ink max-lg:col-start-2 max-sm:pt-1 sm:max-lg:col-start-3 sm:max-lg:row-span-2 sm:max-lg:row-start-1">
+                {t === 'house' ? 'Design it' : 'Plan it'}
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-function RulesExample() {
-  const checks = useMemo(() => runChecks(sampleLayout()), []);
-  const pick = ['chk-frontage', 'chk-os-total', 'chk-mortgage', 'chk-plot-min', 'chk-buffer-lake']
-    .map((id) => checks.find((c) => c.id === id))
-    .filter((c) => !!c);
-  const s = checkState(tally(checks));
-  return (
-    <div>
-      <div className="overflow-hidden rounded-[28px] border border-line bg-surface">
-        {pick.map((c) => {
-          const r = RULES.find((q) => q.id === c.ruleIds[0]);
-          return (
-            <div
-              key={c.id}
-              className="grid gap-x-6 gap-y-1 border-b border-line px-4 py-4 last:border-0 sm:grid-cols-[150px_minmax(0,1fr)] sm:px-5 lg:grid-cols-[150px_minmax(0,1.2fr)_minmax(0,1fr)]"
-            >
-              <div>
-                <StatusChip status={c.status} />
-              </div>
-              <div>
-                <div className="text-[16px] font-medium">{c.title}</div>
-                {r && (
-                  <a
-                    href={r.sourceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-[14px] text-action-ink underline underline-offset-4"
-                  >
-                    {r.reference}
-                  </a>
-                )}
-              </div>
-              <div className="num text-[15px] text-muted max-lg:sm:col-start-2">
-                {c.status === 'na' ? c.note : `Measured ${c.actual}. Needed ${c.required}.`}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <p className="mt-4 flex flex-wrap items-center gap-2 text-[15px] text-muted">
-        Overall state of this sample:
-        <Badge tone={s.tone} icon={s.icon}>
-          {s.label}
-        </Badge>
-      </p>
-    </div>
-  );
-}
+const SHOWN = ['OS-10', 'RD-APPROACH', 'PL-MIN', 'MG-15', 'BF-RAIL', 'HER-ASI'];
+/** Plainer wording where the short label is not enough on its own. */
+const NOTE: Record<string, string> = {
+  'RD-APPROACH': 'At least 9 m today, 18 m required',
+  'MG-15': '15% of plotted area. HMDA’s own FAQ says 25%, so you choose',
+  'HER-ASI': 'No building within 100 m, permission needed to 200 m',
+};
+const FAQ = [
+  [
+    'Can I submit this to HMDA or DTCP?',
+    'No. It is a yield study. Use it to decide whether a site works and to brief your surveyor, architect or licensed technical person, who prepares the submission drawings.',
+  ],
+  [
+    'Do I need a survey to start?',
+    'No. Start from a standard shape and an area, or trace the land on a map. Replace it with the survey when you have one and the plan refits.',
+  ],
+  [
+    'What happens when two rules disagree?',
+    'Both are shown with their sources. You choose which one the project follows, and the choice is recorded in the report.',
+  ],
+  [
+    'Does it cover land outside Telangana?',
+    'Telangana has the full rule set. Andhra Pradesh is partly covered. Elsewhere the layout tools work, but the rule checks do not apply.',
+  ],
+];
 
 export function Landing() {
   useHashScroll();
   return (
     <div className="flex min-h-full flex-col bg-ground">
-      <SiteHeader over />
+      <SiteHeader />
       <main id="main">
-        <section className="sky relative -mt-16 overflow-hidden pt-16 lg:h-[max(700px,100svh)]">
-          <div className="cloud cloud-a" aria-hidden />
-          <div className="cloud cloud-b" aria-hidden />
-          <SampleHero />
+        <Hero />
+
+        <section id="how" className="scroll-mt-16 bg-sunken">
+          <div className={cx(WRAP, 'py-16 md:py-24')}>
+            <h2 className="head max-w-[22ch]">From a boundary to a priced layout</h2>
+            <ol className="mt-10 grid gap-x-10 gap-y-9 sm:grid-cols-2 lg:grid-cols-4">
+              {STEPS.map((s, i) => (
+                <li key={s.title} className="border-t-2 border-ink pt-4">
+                  <h3 className="text-[19px] font-semibold">
+                    {i + 1}. {s.title}
+                  </h3>
+                  <p className="mt-2 text-[16px] leading-relaxed text-muted">{s.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
         </section>
-        <section id="how" className="scroll-mt-16">
-          <div className="mx-auto max-w-[1560px] px-4 pt-20 pb-6 md:px-8 md:pt-36">
-            <h2 className="huge reveal max-w-[16ch]">Change one thing and the whole plan answers</h2>
-            <p className="reveal mt-6 max-w-[54ch] text-[clamp(17px,1.4vw,21px)] leading-relaxed text-muted">
-              Scroll through a small site. These controls run the same layout engine as the Studio.
-            </p>
-          </div>
-          <div className="mx-auto max-w-[1920px]">
-            <Walkthrough />
+
+        <img
+          src="/landing-site.webp"
+          srcSet="/landing-site-1200.webp 1200w, /landing-site.webp 2400w"
+          sizes="100vw"
+          width={2400}
+          height={1160}
+          loading="lazy"
+          alt="Aerial 3D view of a villa layout made in LandPlan, with homes, roads, a park and a water tank"
+          className="h-[min(74svh,760px)] w-full object-cover max-md:h-[320px]"
+        />
+
+        <section className={cx(WRAP, 'py-16 md:py-24')}>
+          <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+            <div>
+              <h2 className="head">What you take away</h2>
+              <p className="mt-4 max-w-[44ch] text-[17px] leading-relaxed text-muted">
+                Every document is built from the same layout, so the plan, the schedule and the money always
+                agree.
+              </p>
+            </div>
+            <dl className="border-t border-line">
+              {OUTPUTS.map(([name, what, as]) => (
+                <div
+                  key={name}
+                  className="grid gap-x-8 gap-y-1 border-b border-line py-4 text-[16px] md:grid-cols-[180px_minmax(0,1fr)_190px]"
+                >
+                  <dt className="font-semibold">{name}</dt>
+                  <dd className="text-muted">{what}</dd>
+                  <dd className="md:text-right">{as}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
-        <Section title="Fit more in without breaking the site">
-          <div className="space-y-20 md:space-y-36">
-            <Grid />
-            <Lake />
-          </div>
-        </Section>
-        <div className="sky-band">
-          <Section title="Every plot has a price, and it adds up">
-            <Money />
-          </Section>
-        </div>
-        <Section title="Then plan the house that goes on it" intro={HOUSE_INFO.blurb}>
-          <HouseOptions />
-        </Section>
-        <div className="bg-sunken">
-          <Section id="types" title="What are you planning?">
-            <Types />
-          </Section>
-        </div>
-        <Section
-          id="rules"
-          title="Checks that show their source"
-          intro="Each rule links to the order or guidance it comes from. Where two sources disagree, you choose which to follow and the plan records why."
-        >
-          <RulesExample />
-        </Section>
-        <section className="sky-end">
-          <div className="mx-auto flex min-h-[84svh] max-w-[1560px] flex-col justify-end px-4 py-16 md:px-8 md:py-20">
-            <h2 className="giant reveal">
-              Start with
-              <br />
-              the land you have
-            </h2>
-            <div className="mt-10 flex flex-wrap gap-3">
-              <LinkButton to="/projects/new" variant="primary" size="lg" className="pill">
-                Plan a site
-              </LinkButton>
-              <LinkButton to="/projects/new?type=house" size="lg" className="pill">
+
+        <section className="border-t border-line">
+          <div
+            className={cx(
+              WRAP,
+              'grid items-center gap-x-16 gap-y-10 py-16 md:py-24 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]',
+            )}
+          >
+            <div>
+              <h2 className="head">Then design the house that goes on it</h2>
+              <p className="mt-4 max-w-[46ch] text-[17px] leading-relaxed text-muted">{HOUSE_INFO.blurb}</p>
+              <p className="mt-3 max-w-[46ch] text-[17px] leading-relaxed text-muted">
+                You get up to three plans to compare. Move walls and doors, furnish the rooms, then walk
+                through the house in 3D.
+              </p>
+              <LinkButton to="/projects/new?type=house" size="lg" className="mt-7">
                 Design a house
               </LinkButton>
-              <LinkButton to="/projects" size="lg" className="pill">
-                Open my projects
+            </div>
+            <Near className="min-h-[340px] min-w-0">
+              <House />
+            </Near>
+          </div>
+        </section>
+
+        <section id="types" className="scroll-mt-16 border-t border-line">
+          <div className={cx(WRAP, 'py-16 md:py-24')}>
+            <h2 className="head">What are you planning?</h2>
+            <Near className="mt-8 min-h-[600px]">
+              <Types />
+            </Near>
+          </div>
+        </section>
+
+        <section id="rules" className="scroll-mt-16 bg-sunken">
+          <div
+            className={cx(
+              WRAP,
+              'grid gap-x-16 gap-y-8 py-16 md:py-24 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]',
+            )}
+          >
+            <div>
+              <h2 className="head">Checks that show their source</h2>
+              <p className="mt-4 max-w-[44ch] text-[17px] leading-relaxed text-muted">
+                Rules for HMDA, DTCP and municipal layouts, each linked to the document it comes from. These
+                are a few of them. Orders change, so confirm the current text before you rely on one.
+              </p>
+            </div>
+            <ul className="border-t border-line-strong">
+              {SHOWN.map((id) => {
+                const r = RULES_BY_ID[id];
+                return (
+                  <li
+                    key={id}
+                    className="grid gap-x-8 gap-y-1 border-b border-line-strong py-4 text-[16px] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_170px]"
+                  >
+                    <span className="font-semibold">{r.title}</span>
+                    <span className="num">{NOTE[id] ?? r.valueLabel.replaceAll(' · ', ', ')}</span>
+                    <a
+                      href={r.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="ctl inline-flex items-center text-[15px] text-action-ink underline underline-offset-4 md:justify-end"
+                    >
+                      {r.reference}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </section>
+
+        <section
+          className={cx(
+            WRAP,
+            'grid gap-x-16 gap-y-8 py-16 md:py-24 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]',
+          )}
+        >
+          <h2 className="head">Common questions</h2>
+          <div className="faq border-t border-line">
+            {FAQ.map(([q, a]) => (
+              <details key={q} className="border-b border-line">
+                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-[17px] font-semibold">
+                  {q}
+                  <Icon name="down" size={20} className="shrink-0 text-muted" />
+                </summary>
+                <p className="max-w-[68ch] pb-5 text-[16px] leading-relaxed text-muted">{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className="closing">
+          <div className={cx(WRAP, 'flex flex-wrap items-center justify-between gap-8 py-16 md:py-20')}>
+            <h2 className="head max-w-[20ch]">Start with the land you have</h2>
+            <div className="flex flex-wrap gap-3">
+              <LinkButton to="/projects/new" variant="primary" size="lg">
+                Plan a site
+              </LinkButton>
+              <LinkButton to="/projects/new?type=house" size="lg">
+                Design a house
               </LinkButton>
             </div>
           </div>
@@ -759,41 +414,5 @@ export function Landing() {
       </main>
       <SiteFooter />
     </div>
-  );
-}
-
-/** The words and the model share one sky. The model stands in front of the headline's lower edge. */
-function SampleHero() {
-  return (
-    <>
-      <div className="relative z-10 mx-auto max-w-[1560px] px-4 pt-6 md:px-8 lg:pointer-events-none lg:flex lg:h-full lg:flex-col lg:justify-between lg:pt-[3.2svh] lg:pb-9">
-        <h1 className="giant">
-          Plan the land.
-          <br />
-          Design the home.
-        </h1>
-        <div className="mt-5 lg:pointer-events-auto lg:mt-0 lg:w-[19rem]">
-          <p className="max-w-[46ch] text-[18px] leading-[1.45] text-ink">
-            Lay out roads and plots, check feasibility, then turn a chosen plot into a house you can explore
-            in 3D.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-2.5">
-            <LinkButton to="/projects/new" variant="primary" size="lg" className="pill">
-              Plan a site
-            </LinkButton>
-            <LinkButton to="/projects/new?type=house" size="lg" className="pill">
-              Design a house
-            </LinkButton>
-          </div>
-          <a
-            {...link('/studio?sample=1')}
-            className="ctl mt-3 inline-flex items-center text-[16px] font-medium text-ink underline underline-offset-4"
-          >
-            Explore sample
-          </a>
-        </div>
-      </div>
-      <SampleStage />
-    </>
   );
 }

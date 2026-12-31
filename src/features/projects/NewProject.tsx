@@ -6,7 +6,7 @@ import { Confirm } from '@/components/ui/overlays';
 import { generate } from '@/engine/layout';
 import type { Candidate } from '@/engine/optimize';
 import { placeTowers, towerStats } from '@/engine/towers';
-import type { Layout, Params } from '@/engine/types';
+import type { Layout, Params, PresetId } from '@/engine/types';
 import type { OptimizerApi } from '@/engine/worker';
 import { BriefFields, SiteFields, SiteSketch } from '@/features/house/fields';
 import { PlanFigure } from '@/features/landing/PlanFigure';
@@ -78,6 +78,17 @@ function Stepper({ step, names, go }: { step: number; names: string[]; go: (n: n
 
 /** New projects follow Vastu unless it is turned off. Saved projects keep the layout they have. */
 const startDetails = (t: ProjectType): ProjectDetails => ({ ...defaultDetails(t), vastu: true });
+const SHAPES: PresetId[] = ['rect', 'tri', 'trap', 'L', 'irr'];
+/** The homepage passes on the shape and size already tried there. Anything unreadable is ignored. */
+export function fromQuery(search: string): Partial<ProjectDetails> {
+  const q = new URLSearchParams(search);
+  const acres = Number(q.get('acres'));
+  const shape = q.get('shape') as PresetId;
+  return {
+    ...(acres >= 1 && acres <= 500 ? { acres } : {}),
+    ...(SHAPES.includes(shape) ? { shape } : {}),
+  };
+}
 const cache = new Map<string, Layout>();
 /** A real layout for each type, from the same defaults the wizard starts with. */
 const example = (t: ProjectType) => {
@@ -228,9 +239,11 @@ export function NewProject() {
   const [name, setName] = useState('');
   /** Each type keeps its own answers, so looking at another type loses nothing. */
   const [all, setAll] = useState<Partial<Record<ProjectType, ProjectDetails>>>({});
-  const details = all[type] ?? startDetails(type);
+  const [given] = useState(() => fromQuery(window.location.search));
+  const begin = { ...startDetails(type), ...given };
+  const details = all[type] ?? begin;
   const set = (p: Partial<ProjectDetails>) =>
-    setAll((a) => ({ ...a, [type]: { ...(a[type] ?? startDetails(type)), ...p } }));
+    setAll((a) => ({ ...a, [type]: { ...(a[type] ?? begin), ...p } }));
   const [h, setH] = useState<HouseRecord>(() => newHouse('House', exampleSite()));
   const [units, setUnits] = useState<HouseUnits>('ft');
   const [place, setPlace] = useState('');
