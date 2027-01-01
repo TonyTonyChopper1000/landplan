@@ -4,23 +4,14 @@ import { Button, cx, IconButton } from '@/components/ui/controls';
 import { Icon } from '@/components/ui/Icon';
 import { areaOf, length, type CadEntity, type CadLayer } from '@/engine/cad';
 import { light } from '@/theme/tokens';
-import { SQYD } from '@/engine/geometry';
+import { SQYD, type Pt } from '@/engine/geometry';
 import { useProject } from '@/state/project';
 import { prompt, TOOL_INFO, useCad, type CadTool } from './store';
 import { setEntities, useCadDoc } from './useCadEditor';
 
-const TOOLS: CadTool[] = [
-  'select',
-  'line',
-  'pline',
-  'rect',
-  'circle',
-  'text',
-  'dim',
-  'move',
-  'copy',
-  'rotate',
-  'mirror',
+const GROUPS: { name: string; tools: CadTool[] }[] = [
+  { name: 'Draw', tools: ['line', 'pline', 'rect', 'circle', 'text', 'dim'] },
+  { name: 'Change', tools: ['move', 'copy', 'rotate', 'mirror'] },
 ];
 const ICON: Record<CadTool, string> = {
   select: 'M5 3l12 9-6 1 3 7-2 1-3-7-4 4z',
@@ -39,8 +30,9 @@ const ICON: Record<CadTool, string> = {
 function I({ d }: { d: string }) {
   return (
     <svg
-      width="16"
-      height="16"
+      width="17"
+      height="17"
+      className="shrink-0"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -56,108 +48,159 @@ function I({ d }: { d: string }) {
 
 const tile = (on: boolean) =>
   cx(
-    'ctl flex h-9 w-9 items-center justify-center rounded',
-    on ? 'bg-tint text-action-ink' : 'text-ink hover:bg-sunken',
+    'ctl flex h-8 w-full items-center gap-2.5 rounded px-2 text-[14px] @max-4xl:h-9 @max-4xl:justify-center @max-4xl:px-0',
+    on ? 'bg-ink font-medium text-ground' : 'text-ink hover:bg-sunken',
   );
+/** Words beside the icons once the workspace is wide enough; the label is always there for screen readers. */
+const wide = '@max-4xl:hidden';
+
+function Tool({ t, on, onTool }: { t: CadTool; on: boolean; onTool: (t: CadTool) => void }) {
+  const i = TOOL_INFO[t];
+  return (
+    <button
+      type="button"
+      title={`${i.label} (${i.alias})`}
+      aria-label={i.label}
+      aria-pressed={on}
+      onClick={() => onTool(t)}
+      className={tile(on)}
+    >
+      <I d={ICON[t]} />
+      <span className={cx('flex-1 text-left', wide)}>{i.label}</span>
+      <span className={cx('text-[12px]', wide, !on && 'text-muted')}>{i.key ?? i.alias}</span>
+    </button>
+  );
+}
 
 export function CadPalette({ onTool, onErase }: { onTool: (t: CadTool) => void; onErase: () => void }) {
   const tool = useCad((s) => s.tool);
-  const ortho = useCad((s) => s.ortho);
-  const snap = useCad((s) => s.snap);
   const count = useCad((s) => s.selected.length);
   return (
     <div
-      className="absolute top-14 left-3 z-20 max-h-[calc(100%-130px)] w-[84px] overflow-y-auto rounded border border-line bg-surface p-1"
+      className="w-[164px] shrink-0 overflow-y-auto border-r border-line bg-surface p-2 @max-4xl:w-[52px] @max-4xl:p-1.5"
       role="toolbar"
+      aria-orientation="vertical"
       aria-label="Drafting tools"
     >
-      <div className="grid grid-cols-2 gap-0.5">
-        {TOOLS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            title={`${TOOL_INFO[t].label} (${TOOL_INFO[t].alias})`}
-            aria-label={TOOL_INFO[t].label}
-            aria-pressed={tool === t}
-            onClick={() => onTool(t)}
-            className={tile(tool === t)}
-          >
-            <I d={ICON[t]} />
-          </button>
-        ))}
-        <IconButton
-          icon="trash"
-          label="Erase selection"
-          shortcut="Del"
-          reason={count ? undefined : 'Select something first'}
-          onClick={onErase}
-        />
-      </div>
-      <div className="mt-1 space-y-0.5 border-t border-line pt-1">
-        <button
-          type="button"
-          title="Keep lines square to the layout (F8, or hold Shift)"
-          aria-pressed={ortho}
-          onClick={() => useCad.setState({ ortho: !ortho })}
-          className={cx(tile(ortho), 'w-full text-[13px] font-medium')}
+      <Tool t="select" on={tool === 'select'} onTool={onTool} />
+      {GROUPS.map((g) => (
+        <div
+          key={g.name}
+          role="group"
+          aria-label={g.name}
+          className="mt-3 @max-4xl:mt-1.5 @max-4xl:border-t @max-4xl:border-line @max-4xl:pt-1.5"
         >
-          Square
-        </button>
-        <button
-          type="button"
-          title="Catch corners and midpoints (F3)"
-          aria-pressed={snap}
-          onClick={() => useCad.setState({ snap: !snap })}
-          className={cx(tile(snap), 'w-full text-[13px] font-medium')}
-        >
-          Snap
-        </button>
-      </div>
+          <p className={cx('mb-1 px-2 text-[13px] text-muted', wide)}>{g.name}</p>
+          {g.tools.map((t) => (
+            <Tool key={t} t={t} on={tool === t} onTool={onTool} />
+          ))}
+          {g.name === 'Change' && (
+            <button
+              type="button"
+              aria-label="Erase selection"
+              title={count ? 'Erase selection (Del)' : 'Select something first'}
+              aria-disabled={!count || undefined}
+              onClick={() => count && onErase()}
+              className={cx(tile(false), !count && 'cursor-not-allowed opacity-50')}
+            >
+              <Icon name="trash" size={17} />
+              <span className={cx('flex-1 text-left', wide)}>Erase</span>
+              <span className={cx('text-[12px] text-muted', wide)}>Del</span>
+            </button>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
 
-export function CadCommandLine({ onSubmit }: { onSubmit: (s: string) => void }) {
-  const tool = useCad((s) => s.tool);
-  const pts = useCad((s) => s.pts);
+function Switch({
+  on,
+  label,
+  title,
+  onClick,
+}: {
+  on: boolean;
+  label: string;
+  title: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-pressed={on}
+      onClick={onClick}
+      className={cx(
+        'ctl flex h-8 items-center gap-2 rounded px-2 text-[13px] hover:bg-sunken',
+        on ? 'text-ink' : 'text-muted',
+      )}
+    >
+      <i aria-hidden className={cx('h-2 w-2 rounded-full border border-current', on && 'bg-current')} />
+      {label}
+    </button>
+  );
+}
+
+/** The bottom of the sheet: what the tool wants next, what you type, and the drawing aids. */
+export function CadCommandLine({ onSubmit, cursor }: { onSubmit: (s: string) => void; cursor: Pt | null }) {
+  const { tool, pts, input, log, ortho, snap, panel } = useCad();
   const sel = useCad((s) => s.selected.length);
-  const input = useCad((s) => s.input);
-  const log = useCad((s) => s.log);
-  const p = prompt(tool, pts.length, sel > 0);
   return (
     <div
-      className="absolute bottom-10 left-1/2 z-20 w-[min(720px,calc(100%-24px))] -translate-x-1/2 rounded border border-line bg-surface text-[14px]"
+      className="shrink-0 border-t border-line bg-surface px-3 pt-2 pb-1.5 text-[14px]"
       role="group"
       aria-label="Command line"
     >
-      <div
-        className="code max-h-[54px] overflow-hidden px-3 pt-1.5 text-[13px] text-muted"
-        aria-live="polite"
-      >
-        {log.slice(-2).map((l, i) => (
-          <div key={i} className="truncate">
-            {l}
-          </div>
-        ))}
+      <div className="flex items-baseline gap-4">
+        <p className="min-w-0 flex-1">
+          <span className="mr-2 font-semibold">{TOOL_INFO[tool].label}</span>
+          <span className="text-muted">{prompt(tool, pts.length, sel > 0)}</span>
+        </p>
+        <p className="max-w-[40%] truncate text-[13px] text-muted @max-2xl:sr-only" aria-live="polite">
+          {log[log.length - 1]}
+        </p>
       </div>
-      <form
-        className="flex items-center gap-2 px-3 py-1"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSubmit(input);
-        }}
-      >
-        <span className="shrink-0 text-action-ink">{p}</span>
-        <input
-          data-cad-input
-          value={input}
-          onChange={(e) => useCad.setState({ input: e.target.value })}
-          aria-label="Command or value"
-          className="code ctl h-8 min-w-0 flex-1 bg-transparent text-ink outline-none"
-          placeholder="Command, distance or x,y"
-          autoComplete="off"
+      <div className="mt-1 flex flex-wrap items-center gap-x-1">
+        <form
+          className="min-w-[180px] flex-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSubmit(input);
+          }}
+        >
+          <input
+            data-cad-input
+            value={input}
+            onChange={(e) => useCad.setState({ input: e.target.value })}
+            aria-label="Command or value"
+            className="code ctl h-8 w-full bg-transparent text-ink outline-none placeholder:text-muted"
+            placeholder="Command, distance or x,y"
+            autoComplete="off"
+          />
+        </form>
+        <span className="code mr-2 w-[132px] text-right text-[13px] text-muted @max-2xl:hidden">
+          {cursor ? `${cursor.x.toFixed(2)}, ${cursor.y.toFixed(2)} m` : ''}
+        </span>
+        <Switch
+          on={ortho}
+          label="Square"
+          title="Keep lines square to the layout (F8, or hold Shift)"
+          onClick={() => useCad.setState({ ortho: !ortho })}
         />
-      </form>
+        <Switch
+          on={snap}
+          label="Snap"
+          title="Catch corners and midpoints (F3)"
+          onClick={() => useCad.setState({ snap: !snap })}
+        />
+        <Switch
+          on={panel}
+          label="Layers"
+          title="Show layers and properties"
+          onClick={() => useCad.setState({ panel: !panel })}
+        />
+      </div>
     </div>
   );
 }
@@ -211,6 +254,7 @@ function LayerRow({ l, current, count }: { l: CadLayer; current: boolean; count:
 export function CadSidePanel() {
   const doc = useCadDoc();
   const cur = useCad((s) => s.layer);
+  const panel = useCad((s) => s.panel);
   const selected = useCad((s) => s.selected);
   const sel = useMemo(() => doc.entities.filter((e) => selected.includes(e.id)), [doc.entities, selected]);
   const counts = useMemo(() => {
@@ -254,12 +298,13 @@ export function CadSidePanel() {
   };
   const setOnSel = (patch: (e: CadEntity) => CadEntity) =>
     setEntities((all) => all.map((e) => (selected.includes(e.id) ? patch(e) : e)));
+  if (!panel) return null;
   const kinds = { line: 'line', poly: 'polyline', circle: 'circle', text: 'text', dim: 'dimension' };
   return (
-    <div className="absolute top-14 right-3 z-20 max-h-[calc(100%-130px)] w-[272px] overflow-y-auto max-md:hidden space-y-2 text-[14px]">
-      <section className="rounded border border-line bg-surface p-2" aria-label="Layers">
+    <div className="w-[256px] shrink-0 overflow-y-auto border-l border-line bg-surface text-[14px] @max-2xl:absolute @max-2xl:inset-y-0 @max-2xl:right-0 @max-2xl:z-30">
+      <section className="p-2" aria-label="Layers">
         <div className="mb-1 flex items-center justify-between pl-1.5">
-          <h3 className="text-[14px] font-semibold">Layers</h3>
+          <h3 className="text-[15px] font-semibold">Layers</h3>
           <Button
             size="sm"
             onClick={() => setNaming(naming === null ? '' : null)}
@@ -303,8 +348,8 @@ export function CadSidePanel() {
         </ul>
       </section>
       {sel.length > 0 && (
-        <section className="rounded border border-line bg-surface p-2" aria-label="Properties">
-          <h3 className="pl-1 text-[14px] font-semibold">Selection</h3>
+        <section className="border-t border-line p-3" aria-label="Properties">
+          <h3 className="text-[15px] font-semibold">Selection</h3>
           <div className="mt-1">{sel.length === 1 ? `1 ${kinds[sel[0].kind]}` : `${sel.length} objects`}</div>
           <label className="mt-1.5 flex items-center justify-between gap-2">
             <span className="text-muted">Layer</span>

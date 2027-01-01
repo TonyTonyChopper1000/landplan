@@ -21,7 +21,8 @@ export function TabBar() {
         role="tablist"
         aria-label="Views"
         onKeyDown={move}
-        className="flex h-11 shrink-0 items-stretch gap-1 border-b border-line bg-surface px-3 max-md:hidden"
+        data-scheme="dark"
+        className="dusk-tabs flex h-11 shrink-0 items-stretch gap-1 px-3 max-md:hidden"
       >
         {views.map((v) => (
           <button
@@ -40,13 +41,14 @@ export function TabBar() {
             )}
           >
             {v.label}
-            {tab === v.id && (
-              <span className="absolute inset-x-2 -bottom-px h-[3px] rounded-t-sm bg-action" />
-            )}
+            {tab === v.id && <span className="horizon absolute inset-x-2 bottom-0 h-[3px]" />}
           </button>
         ))}
       </div>
-      <label className="flex shrink-0 items-center gap-3 border-b border-line bg-surface px-3 py-1.5 text-[14px] md:hidden">
+      <label
+        data-scheme="dark"
+        className="dusk-tabs flex shrink-0 items-center gap-3 px-3 pb-2 text-[14px] md:hidden"
+      >
         <span className="text-muted">View</span>
         <span className="relative flex-1">
           <select

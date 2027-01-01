@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDerived } from '@/state/derived';
 import { useProject } from '@/state/project';
 import { useHouses } from '@/state/scenarios';
@@ -11,13 +11,15 @@ import {
   Defs,
   Dimensions,
   HousesLayer,
+  LabelsLayer,
   NumbersLayer,
-  OpenLabels,
   OpenLayer,
+  OutlineLayer,
   ParcelLayer,
   PlotsLayer,
   RoadsLayer,
   TowersLayer,
+  TreesLayer,
   regionsOf,
 } from './layers';
 import { DraftShape, ParcelEditor, finishConstraint } from './editors';
@@ -28,6 +30,8 @@ import { useCadEditor } from '@/features/cad/useCadEditor';
 import { CadCommandLine, CadPalette, CadSidePanel } from '@/features/cad/CadPanels';
 
 const CANVAS_THRESHOLD = 600;
+/** Buttons lying on the drawing. Presses on them never reach it. */
+const onControl = (e: React.SyntheticEvent) => !!(e.target as Element).closest('[data-ui]');
 const DRAW_TOOLS = ['lake', 'nala', 'ht', 'rail', 'heritage'];
 
 function hitPlot(layout: Layout, w: Pt): number | null {
@@ -39,7 +43,15 @@ function hitPlot(layout: Layout, w: Pt): number | null {
   return null;
 }
 
-export function PlanCanvas({ layout, interactive = true }: { layout: Layout; interactive?: boolean }) {
+export function PlanCanvas({
+  layout,
+  interactive = true,
+  corner,
+}: {
+  layout: Layout;
+  interactive?: boolean;
+  /** Sits at the top left of the drawing. */ corner?: ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const bounds = useMemo(() => bbox(layout.parcel), [layout.parcel]);
   const pz = usePanZoom(box, bounds);
@@ -57,6 +69,7 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
   const [lasso, setLasso] = useState<Pt[] | null>(null);
   const [draft, setDraft] = useState<Pt[]>([]);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const pressed = useRef(false);
 
   useEffect(() => {
     const el = box.current;
@@ -105,6 +118,8 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
   }, [locate, size.w, layout.plots, show]);
 
   const onDown = (e: React.PointerEvent) => {
+    if (onControl(e)) return;
+    pressed.current = true;
     if (pz.pinch.down(e)) return setLasso(null);
     if (cad.on) return cad.onDown(e);
     if (!interactive || e.button !== 0) return;
@@ -140,6 +155,8 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
     }
   };
   const onUp = (e: React.PointerEvent) => {
+    if (!pressed.current) return;
+    pressed.current = false;
     if (pz.pinch.up(e)) return;
     if (cad.on) return cad.onUp(e);
     if (lasso) {
@@ -186,10 +203,10 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
   const cursorCls = DRAW_TOOLS.includes(tool) || tool === 'lasso' ? 'cursor-crosshair' : 'cursor-default';
   void origin;
 
-  return (
+  const draw = (
     <div
       ref={box}
-      className={`drawing-ground relative h-full w-full touch-none overflow-hidden select-none ${cursorCls}`}
+      className={`drawing-ground relative h-full min-w-0 flex-1 touch-none overflow-hidden select-none ${cursorCls}`}
       style={{
         // The grid thins out as you zoom away, so it never turns to noise.
         backgroundImage:
@@ -202,31 +219,43 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
-      onPointerCancel={(e) => (pz.pinch.up(e), pz.onPanEnd(), setLasso(null))}
+      onPointerCancel={(e) => ((pressed.current = false), pz.pinch.up(e), pz.onPanEnd(), setLasso(null))}
       onPointerLeave={() => {
         setCursor(null);
         setScreen(null);
         if (hover !== null) useUi.setState({ hover: null });
       }}
-      onDoubleClick={() =>
-        cad.on ? cad.submit('') : DRAW_TOOLS.includes(tool) && finishConstraint(tool as ConstraintKind, draft)
+      onDoubleClick={(e) =>
+        onControl(e)
+          ? undefined
+          : cad.on
+            ? cad.submit('')
+            : DRAW_TOOLS.includes(tool) && finishConstraint(tool as ConstraintKind, draft)
       }
       onContextMenu={(e) => cad.on && e.preventDefault()}
       role="application"
       aria-label={`Site plan with ${layout.plots.length} plots. The Schedule view lists every plot and can show it here.`}
     >
-      {useCanvas && size.w > 0 && <PlotsCanvas layout={layout} view={view} w={size.w} h={size.h} />}
       <svg className="absolute inset-0 h-full w-full" aria-hidden>
         <Defs s={view.s} />
         <g transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
           <ParcelLayer layout={layout} />
           <ConstraintLayer layout={layout} constraints={constraints} />
           <OpenLayer layout={layout} genKey={genKey} />
+          <TreesLayer layout={layout} far={view.s < 0.55} />
           <RoadsLayer layout={layout} genKey={genKey} />
+        </g>
+      </svg>
+      {useCanvas && size.w > 0 && (
+        <PlotsCanvas layout={layout} view={view} w={size.w} h={size.h} sheet={cad.on} />
+      )}
+      <svg className="absolute inset-0 h-full w-full" aria-hidden>
+        <g transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
           {!useCanvas && <PlotsLayer layout={layout} genKey={genKey} />}
+          <OutlineLayer layout={layout} />
           <TowersLayer layout={layout} s={view.s} />
           <HousesLayer houses={houses} />
-          <OpenLabels layout={layout} s={view.s} />
+          <LabelsLayer layout={layout} s={view.s} />
           <NumbersLayer layout={layout} s={view.s} />
           {selRegion.length > 0 && (
             <path
@@ -304,6 +333,7 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
           {tool === 'parcel' && interactive && <ParcelEditor s={view.s} toWorld={pz.toWorld} />}
         </g>
       </svg>
+      {corner}
       {interactive && (
         <>
           <NorthArrow offset={northOffset} />
@@ -318,19 +348,26 @@ export function PlanCanvas({ layout, interactive = true }: { layout: Layout; int
           )}
           <ScaleBar s={view.s} />
           {!cad.on && <Legend />}
-          <Coords p={cursor} />
+          {!cad.on && <Coords p={cursor} />}
           {hovered && screen && !cad.on && (
             <PlotTooltip plot={hovered} x={screen.x} y={screen.y} w={size.w} />
           )}
-          {cad.on && (
-            <>
-              <CadPalette onTool={cad.startTool} onErase={cad.erase} />
-              <CadSidePanel />
-              <CadCommandLine onSubmit={cad.submit} />
-            </>
-          )}
         </>
       )}
+    </div>
+  );
+  // CAD turns the sheet to line work on night blue, with its tools docked around the drawing rather than over it.
+  return (
+    <div
+      className={`@container flex h-full w-full flex-col ${cad.on ? 'sheet' : ''}`}
+      data-scheme={cad.on ? 'dark' : undefined}
+    >
+      <div className="relative flex min-h-0 flex-1">
+        {cad.on && <CadPalette key="tools" onTool={cad.startTool} onErase={cad.erase} />}
+        <Fragment key="draw">{draw}</Fragment>
+        {cad.on && <CadSidePanel key="layers" />}
+      </div>
+      {cad.on && <CadCommandLine onSubmit={cad.submit} cursor={cursor} />}
     </div>
   );
 }

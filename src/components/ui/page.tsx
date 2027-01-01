@@ -22,9 +22,7 @@ export function Page({
       >
         <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
           <div className="min-w-0">
-            <h1 className="font-display text-[28px] leading-tight font-semibold break-words md:text-[32px]">
-              {title}
-            </h1>
+            <h1 className="page-title break-words">{title}</h1>
             {lead && <div className="mt-2 max-w-[70ch] text-[15px] text-muted">{lead}</div>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -54,7 +52,7 @@ export function Section({
     <section id={id} aria-label={title} className={cx('min-w-0 scroll-mt-6', className)}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-[20px] font-semibold">{title}</h2>
+          <h2 className="stone text-[24px] leading-tight">{title}</h2>
           {note && <p className="mt-1 max-w-[70ch] text-[14px] text-muted">{note}</p>}
         </div>
         {actions}
@@ -92,7 +90,7 @@ export function Facts({
               <span
                 className={cx(
                   'num block leading-tight font-semibold break-words',
-                  big ? 'mt-1 text-[22px] md:text-[26px]' : 'mt-0.5 text-[17px]',
+                  big ? 'stone mt-1 text-[26px] md:text-[34px]' : 'mt-0.5 text-[17px]',
                   f.tone === 'pass' && 'text-pass-ink',
                   f.tone === 'fail' && 'text-fail-ink',
                   f.tone === 'action' && 'text-action-ink',

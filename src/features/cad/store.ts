@@ -56,6 +56,8 @@ type CadUi = {
   layer: string;
   ortho: boolean;
   snap: boolean;
+  /** Layers and properties beside the drawing. */
+  panel: boolean;
   snaps: SnapKind[];
   input: string;
   /** Last messages on the command line (newest last). */
@@ -71,9 +73,10 @@ export const useCad = create<CadUi>()((set) => ({
   layer: 'plots',
   ortho: false,
   snap: true,
+  panel: typeof window === 'undefined' || window.innerWidth >= 1180,
   snaps: ['end', 'int', 'mid', 'center', 'perp'],
   input: '',
-  log: ['CAD ready. Type a command (L, PL, REC, C, T, DIM, M, CO, RO, MI, E) or pick a tool.'],
+  log: ['Pick a tool, or type its letters and press Enter.'],
   set: (p) => set(p),
 }));
 
@@ -81,27 +84,34 @@ export const say = (msg: string) => useCad.setState((s) => ({ log: [...s.log.sli
 
 /** What the command line asks for at each step of each tool. */
 export function prompt(tool: CadTool, n: number, hasSel: boolean): string {
+  const pick = 'Click the objects to change, then press Enter.';
   switch (tool) {
     case 'select':
-      return hasSel ? 'Drag grips to edit · Del erases · or type a command' : 'Click or drag to select (left→right window, right→left crossing) · or type a command';
+      return hasSel
+        ? 'Drag a square handle to reshape, or press Delete to erase.'
+        : 'Click an object. Drag right to take what is inside the box, left to take all it touches.';
     case 'line':
-      return n === 0 ? 'LINE  First point:' : 'LINE  Next point (length, @dx,dy, @len<angle) · Enter ends:';
+      return n === 0 ? 'Pick the first point.' : 'Pick the next point, or type a length. Enter ends.';
     case 'pline':
-      return n === 0 ? 'POLYLINE  First point:' : `POLYLINE  Next point · C closes · Enter ends (${n} points):`;
+      return n === 0 ? 'Pick the first point.' : `Pick the next point. C closes, Enter ends. ${n} so far.`;
     case 'rect':
-      return n === 0 ? 'RECTANGLE  First corner:' : 'RECTANGLE  Opposite corner (or @width,depth):';
+      return n === 0 ? 'Pick the first corner.' : 'Pick the opposite corner, or type @width,depth.';
     case 'circle':
-      return n === 0 ? 'CIRCLE  Centre:' : 'CIRCLE  Radius (type or pick):';
+      return n === 0 ? 'Pick the centre.' : 'Pick or type the radius.';
     case 'text':
-      return n === 0 ? 'TEXT  Insertion point:' : 'TEXT  Type the text and press Enter:';
+      return n === 0 ? 'Pick where the text goes.' : 'Type the text and press Enter.';
     case 'dim':
-      return n === 0 ? 'DIMENSION  First point:' : n === 1 ? 'DIMENSION  Second point:' : 'DIMENSION  Place the dimension line:';
+      return ['Pick the first point.', 'Pick the second point.'][n] ?? 'Place the dimension line.';
     case 'move':
     case 'copy':
-      return !hasSel ? `${tool.toUpperCase()}  Select objects first (click them), then press Enter:` : n === 0 ? `${tool.toUpperCase()}  Base point:` : `${tool.toUpperCase()}  Second point (or @dx,dy)${tool === 'copy' ? ' · Enter ends' : ''}:`;
+      if (!hasSel) return pick;
+      if (n === 0) return 'Pick a point to hold it by.';
+      return `Pick where it goes, or type @dx,dy.${tool === 'copy' ? ' Enter ends.' : ''}`;
     case 'rotate':
-      return !hasSel ? 'ROTATE  Select objects first, then press Enter:' : n === 0 ? 'ROTATE  Base point:' : 'ROTATE  Angle in degrees (or pick):';
+      if (!hasSel) return pick;
+      return n === 0 ? 'Pick the point to turn about.' : 'Pick or type the angle in degrees.';
     case 'mirror':
-      return !hasSel ? 'MIRROR  Select objects first, then press Enter:' : n === 0 ? 'MIRROR  First point of mirror line:' : 'MIRROR  Second point:';
+      if (!hasSel) return pick;
+      return n === 0 ? 'Pick the first point of the mirror line.' : 'Pick the second point.';
   }
 }

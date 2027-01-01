@@ -126,7 +126,7 @@ export function LeftRail() {
       style={{ width }}
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-line pr-1.5 pl-3.5">
-        <span className="font-display text-[16px] font-semibold">Settings</span>
+        <span className="stone text-[19px]">Settings</span>
         <IconButton icon="panel" label="Hide settings" onClick={() => useUi.setState({ settings: false })} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">

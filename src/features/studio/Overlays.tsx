@@ -4,7 +4,8 @@ import type { IconName } from '@/components/ui/Icon';
 import type { Pt } from '@/engine/geometry';
 import { useMobile } from '@/lib/useMedia';
 import { useUi, type Tool } from '@/state/ui';
-import { BAND_LEGEND } from './style';
+import { useCad } from '@/features/cad/store';
+import { bandFill, bandLine, BAND_LEGEND } from './style';
 
 // Reserved places on the drawing: top left layers, top centre drawing help, top right north and tools,
 // bottom left legend and scale, bottom right coordinates.
@@ -75,7 +76,7 @@ export function Coords({ p }: { p: Pt | null }) {
 export function Legend() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="absolute bottom-11 left-3 max-md:hidden" onPointerDown={(e) => e.stopPropagation()}>
+    <div className="absolute bottom-11 left-3 max-md:hidden" data-ui>
       {open && (
         <ul className={cx(plate, 'mb-2 space-y-1.5 p-3 text-[13px]')}>
           <li className="label">Plot size, sq yd</li>
@@ -85,8 +86,8 @@ export function Legend() {
                 aria-hidden
                 className="h-3 w-4 rounded-[2px] border"
                 style={{
-                  borderColor: `color-mix(in srgb, ${b.color} 55%, var(--ink))`,
-                  background: `color-mix(in srgb, ${b.color} 34%, var(--paper))`,
+                  borderColor: bandLine(b.color),
+                  background: bandFill(b.color),
                 }}
               />
               {b.label}
@@ -128,14 +129,15 @@ const TOOLS: { id: Tool; icon: IconName; label: string; key?: string }[] = [
 export function Toolbar({ onZoom, onFit }: { onZoom: (f: number) => void; onFit: () => void }) {
   const tool = useUi((s) => s.tool);
   const mobile = useMobile();
+  const cad = useCad((s) => s.on);
   return (
     <div
       className={cx(plate, 'absolute top-16 right-3 flex flex-col gap-0.5 p-1')}
       role="toolbar"
       aria-label="Drawing tools"
-      onPointerDown={(e) => e.stopPropagation()}
+      data-ui
     >
-      {!mobile && (
+      {!mobile && !cad && (
         <>
           {TOOLS.map((x) => (
             <IconButton
@@ -184,8 +186,7 @@ export function DrawBar({
   return (
     <div
       role="status"
-      onPointerDown={(e) => e.stopPropagation()}
-      onDoubleClick={(e) => e.stopPropagation()}
+      data-ui
       className={cx(
         plate,
         'absolute top-3 left-1/2 z-20 flex w-max max-w-[calc(100%-120px)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-1 py-2 pr-2 pl-3 text-[14px] max-md:top-auto max-md:bottom-12 max-md:max-w-[calc(100%-24px)]',

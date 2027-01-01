@@ -1,5 +1,20 @@
 # Changelog
 
+## Studio, plan drawing and CAD tools redrawn to match the homepage
+
+- The plan reads as a surveyor's drawing: line weights step up from plot to block to boundary, roads have kerbs, a centre line and their width, every boundary edge has its length, and parks are planted and carry their area.
+- Plot numbers follow the layout angle and turn to fit narrow plots. Closer in, each plot also shows its area. When most numbers would not fit, each row shows its first and last.
+- **CAD tools** turn the sheet to line work on night blue, with named tools, layers and the command line docked around the drawing instead of over it. Instructions are in plain words.
+- The Studio and house planner share the homepage's dusk header, tighter headings and larger figures.
+- PDF and SVG sheets use the same drawing, and their key now matches the plot colours.
+- Fixed: plots were invisible on layouts of more than 600 plots, and mortgaged ones there had no hatch.
+- Fixed: choosing another CAD tool while drawing a line added a stray line to the plan.
+- Fixed: the CAD layers panel covered the zoom buttons, and pale layer colours vanished on the white plan.
+- Fixed: pressing a button on the plan could select the plot behind it.
+- Fixed: an edit made just before refreshing or closing the page is now saved as the page leaves.
+- Corner plots lose their inner outline. The plot details and the schedule still mark them.
+- New browser check: `npm run e2e:cad`.
+
 ## Homepage redesign
 
 - A new opening: a lit house at dusk whose reflection in the water is its own line drawing, with a large headline behind it.

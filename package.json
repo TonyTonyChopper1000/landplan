@@ -18,6 +18,7 @@
     "lint": "eslint .",
     "e2e:projects": "node scripts/e2e-projects.mjs",
     "e2e:house": "node scripts/e2e-house.mjs",
+    "e2e:cad": "node scripts/e2e-cad.mjs",
     "e2e:responsive": "node scripts/e2e-responsive.mjs",
     "kit:add": "node scripts/kit-add.mjs",
     "kit:build": "python scripts/blender/build_kit.py --thumbs",

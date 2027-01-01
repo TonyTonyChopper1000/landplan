@@ -1,10 +1,13 @@
-import { memo } from 'react';
+import { memo, useId } from 'react';
 import { regionToPath, polyToPath, rotate, type Poly, type Pt, type Region } from '@/engine/geometry';
 import type { Constraint, Layout, Plot } from '@/engine/types';
 import { apartmentKpis } from '@/engine/towers';
 import { toWorld } from '@/house/geom';
 import type { HouseRecord } from '@/house/types';
-import { bandColor, OPEN_FILL, OPEN_LABEL } from './style';
+import { drawingOf, labelSpot, numbersAt, upright } from '@/engine/drawing';
+import { area as fmtArea } from '@/lib/format';
+import { useUi } from '@/state/ui';
+import { OPEN_FILL, OPEN_LABEL, plotFill, plotLine } from './style';
 
 /** `s` is pixels per metre; hatching keeps the same weight on screen at every zoom. */
 export function Defs({ s = 2 }: { s?: number }) {
@@ -43,26 +46,23 @@ export function Defs({ s = 2 }: { s?: number }) {
   );
 }
 
-const shrink = (ring: Poly, c: Pt, by: number): Poly => {
-  return ring.map((q) => {
-    const dx = q.x - c.x;
-    const dy = q.y - c.y;
-    const d = Math.hypot(dx, dy) || 1;
-    const k = Math.max(0, (d - by) / d);
-    return { x: c.x + dx * k, y: c.y + dy * k };
-  });
-};
+const still = { vectorEffect: 'non-scaling-stroke' as const };
 
+/** Land, kerbs and block outlines. Lines get heavier from plot to block to boundary. */
 export const ParcelLayer = memo(function ParcelLayer({ layout }: { layout: Layout }) {
+  const d = drawingOf(layout);
+  const id = `site-${useId().replace(/:/g, '')}`;
+  const blocks = regionToPath(d.blocks);
   return (
     <g>
-      <path
-        d={polyToPath(layout.parcel)}
-        fill="var(--road)"
-        stroke="var(--ink)"
-        strokeWidth={2}
-        vectorEffect="non-scaling-stroke"
-      />
+      <clipPath id={id}>
+        <path d={polyToPath(layout.parcel)} />
+      </clipPath>
+      <path className="land" d={polyToPath(layout.parcel)} fill="var(--road)" />
+      <g clipPath={`url(#${id})`}>
+        <path className="kerb" d={blocks} fill="none" stroke="var(--road-edge)" strokeWidth={3.6} />
+        <path className="verge" d={blocks} fill="none" stroke="var(--paper)" strokeWidth={3} />
+      </g>
       {layout.params.roads.boundary > 0 && (
         <path
           d={regionToPath(layout.inset)}
@@ -70,9 +70,20 @@ export const ParcelLayer = memo(function ParcelLayer({ layout }: { layout: Layou
           stroke="var(--road-edge)"
           strokeDasharray="6 4"
           strokeWidth={1}
-          vectorEffect="non-scaling-stroke"
+          {...still}
         />
       )}
+    </g>
+  );
+});
+
+/** Drawn over the plots, so shared plot lines never thin out the block outline or the boundary. */
+export const OutlineLayer = memo(function OutlineLayer({ layout }: { layout: Layout }) {
+  const d = drawingOf(layout);
+  return (
+    <g fill="none" stroke="var(--ink)" strokeLinejoin="round" pointerEvents="none">
+      <path d={regionToPath(d.blocks)} strokeWidth={1.1} strokeOpacity={0.65} {...still} />
+      <path d={polyToPath(layout.parcel)} strokeWidth={2.6} {...still} />
     </g>
   );
 });
@@ -101,14 +112,18 @@ export const ConstraintLayer = memo(function ConstraintLayer({
       {constraints.map((c) => {
         if (c.kind === 'lake' && c.pts.length >= 3)
           return (
-            <path
-              key={c.id}
-              d={polyToPath(c.pts)}
-              fill="var(--water)"
-              stroke="var(--info)"
-              strokeWidth={1.4}
-              vectorEffect="non-scaling-stroke"
-            />
+            <g key={c.id}>
+              <clipPath id={`lake-${c.id}`}>
+                <path d={polyToPath(c.pts)} />
+              </clipPath>
+              <path d={polyToPath(c.pts)} fill="var(--water)" />
+              <g clipPath={`url(#lake-${c.id})`} fill="none" stroke="var(--paper)">
+                {[26, 14].map((w) => (
+                  <path key={w} d={polyToPath(c.pts)} strokeOpacity={0.22} strokeWidth={w} {...still} />
+                ))}
+              </g>
+              <path d={polyToPath(c.pts)} fill="none" stroke="var(--info)" strokeWidth={1.4} {...still} />
+            </g>
           );
         if (c.kind === 'heritage' && c.pts[0])
           return (
@@ -153,9 +168,9 @@ export const RoadsLayer = memo(function RoadsLayer({ layout, genKey }: { layout:
             y1={-r.a.y}
             x2={r.b.x}
             y2={-r.b.y}
-            stroke="var(--road-edge)"
-            strokeWidth={1}
-            strokeDasharray="10 8"
+            stroke="var(--line-strong)"
+            strokeWidth={0.9}
+            strokeDasharray="14 5 3 5"
             vectorEffect="non-scaling-stroke"
           />
           <line
@@ -172,7 +187,7 @@ export const RoadsLayer = memo(function RoadsLayer({ layout, genKey }: { layout:
         </g>
       ))}
       {layout.splays.length > 0 && (
-        <path d={regionToPath(layout.splays)} fill="var(--road-edge)" fillOpacity={0.45} />
+        <path d={regionToPath(layout.splays)} fill="var(--road-edge)" fillOpacity={0.3} />
       )}
     </g>
   );
@@ -196,39 +211,92 @@ export const OpenLayer = memo(function OpenLayer({ layout, genKey }: { layout: L
   );
 });
 
-export const OpenLabels = memo(function OpenLabels({ layout, s }: { layout: Layout; s: number }) {
-  if (s < 0.35) return null;
+/** Parks planted to scale. Left out when they would be specks. */
+export const TreesLayer = memo(function TreesLayer({ layout, far }: { layout: Layout; far: boolean }) {
+  if (far) return null;
   return (
-    <g pointerEvents="none">
+    <g className="trees" pointerEvents="none">
+      {drawingOf(layout).trees.map((t, i) => (
+        <g key={i}>
+          <circle className="canopy" cx={t.x} cy={-t.y} r={t.r} />
+          <circle className="crown" cx={t.x - t.r * 0.12} cy={-t.y - t.r * 0.12} r={t.r * 0.62} />
+        </g>
+      ))}
+    </g>
+  );
+});
+
+/** Open space names and areas, road widths and boundary lengths. Each waits until there is room for it. */
+export const LabelsLayer = memo(function LabelsLayer({ layout, s }: { layout: Layout; s: number }) {
+  const units = useUi((u) => u.units);
+  const d = drawingOf(layout);
+  const halo = { stroke: 'var(--road)', strokeWidth: 5 / s, paintOrder: 'stroke' as const };
+  return (
+    <g pointerEvents="none" textAnchor="middle" className="num">
       {layout.open.map((o) => {
-        const ring = o.region[0];
-        if (!ring) return null;
-        // A label only appears when its own area has room for it.
-        const xs = ring.map((q) => q.x);
-        const ys = ring.map((q) => q.y);
-        if (
-          (Math.max(...xs) - Math.min(...xs)) * s < OPEN_LABEL[o.use].length * 7.2 ||
-          (Math.max(...ys) - Math.min(...ys)) * s < 18
-        )
-          return null;
-        const c = ring.reduce((a, q) => ({ x: a.x + q.x / ring.length, y: a.y + q.y / ring.length }), {
-          x: 0,
-          y: 0,
-        });
+        const spot = labelSpot(o.region);
+        const size = fmtArea(o.area, units);
+        if (!spot) return null;
+        const ys = o.region[0].map((q) => q.y);
+        const tall = (Math.max(...ys) - Math.min(...ys)) * s;
+        const wide = spot.room * s;
+        if (tall < 18 || wide < OPEN_LABEL[o.use].length * 8) return null;
+        const two = tall > 44 && wide > size.length * 7.5;
         return (
-          <text
-            key={o.id}
-            x={c.x}
-            y={-c.y}
-            textAnchor="middle"
-            dominantBaseline="middle"
-            fontSize={12 / s}
-            fill="var(--ink)"
-          >
-            {OPEN_LABEL[o.use]}
-          </text>
+          <g key={o.id} stroke={OPEN_FILL[o.use]} strokeWidth={5 / s} paintOrder="stroke">
+            <text
+              x={spot.at.x}
+              y={-spot.at.y - (two ? 7 / s : 0)}
+              dominantBaseline="central"
+              fontSize={13 / s}
+              fontWeight={600}
+              fill="var(--ink)"
+            >
+              {OPEN_LABEL[o.use]}
+            </text>
+            {two && (
+              <text
+                x={spot.at.x}
+                y={-spot.at.y + 9 / s}
+                dominantBaseline="central"
+                fontSize={12 / s}
+                fill="var(--ink)"
+              >
+                {size}
+              </text>
+            )}
+          </g>
         );
       })}
+      {d.roads.map((r) =>
+        r.room * s > 84 && r.width * s > 13 ? (
+          <text
+            key={r.id}
+            transform={`translate(${r.at.x} ${-r.at.y}) rotate(${-r.angle})`}
+            dominantBaseline="central"
+            fontSize={11.5 / s}
+            fill="var(--muted)"
+            {...halo}
+          >
+            {r.text}
+          </text>
+        ) : null,
+      )}
+      {d.edges.map((e, i) =>
+        e.room * s > 76 ? (
+          <text
+            key={i}
+            transform={`translate(${e.at.x + (e.out.x * 13) / s} ${-(e.at.y + (e.out.y * 13) / s)}) rotate(${-e.angle})`}
+            dominantBaseline="central"
+            fontSize={12 / s}
+            fill="var(--ink)"
+            {...halo}
+            stroke="var(--paper)"
+          >
+            {e.text}
+          </text>
+        ) : null,
+      )}
     </g>
   );
 });
@@ -242,7 +310,6 @@ export const PlotsLayer = memo(function PlotsLayer({ layout, genKey }: { layout:
   return (
     <g key={genKey}>
       {layout.plots.map((p) => {
-        const col = bandColor(p);
         const d = regionToPath(p.region);
         return (
           <g
@@ -253,23 +320,13 @@ export const PlotsLayer = memo(function PlotsLayer({ layout, genKey }: { layout:
           >
             <path
               d={d}
-              fill={`color-mix(in srgb, ${col} 34%, var(--paper))`}
-              stroke={`color-mix(in srgb, ${col} 55%, var(--ink))`}
-              strokeWidth={0.8}
+              className="plot"
+              fill={plotFill(p)}
+              stroke={plotLine(p)}
+              strokeWidth={0.7}
               vectorEffect="non-scaling-stroke"
             />
             {p.mortgaged && <path d={d} fill="url(#hatch-mort)" pointerEvents="none" />}
-            {p.corner && p.region[0] && (
-              <path
-                d={polyToPath(shrink(p.region[0], p.centroid, 0.9))}
-                fill="none"
-                stroke={col}
-                strokeWidth={0.6}
-                strokeOpacity={0.9}
-                vectorEffect="non-scaling-stroke"
-                pointerEvents="none"
-              />
-            )}
           </g>
         );
       })}
@@ -277,28 +334,35 @@ export const PlotsLayer = memo(function PlotsLayer({ layout, genKey }: { layout:
   );
 });
 
+/** Every plot number that can be read at this zoom, in line with the plot. Close up, the area joins it. */
 export const NumbersLayer = memo(function NumbersLayer({ layout, s }: { layout: Layout; s: number }) {
+  const units = useUi((u) => u.units);
   if (s < 0.5) return null;
   return (
-    <g pointerEvents="none">
-      {layout.plots.map((p) => {
-        // Never wider than the plot; below a readable size the number waits for a closer zoom.
-        const px = Math.min(13, (p.width * s * 1.25) / String(p.no).length, p.depth * s * 0.5);
-        if (px < 8.5) return null;
+    <g pointerEvents="none" textAnchor="middle" className="num" fill="var(--ink)">
+      {numbersAt(layout.plots, s).map(({ p, fit }) => {
+        const size = fmtArea(p.area, units);
+        const two = !fit.turned && p.depth * s > 64 && p.width * s > size.length * 7;
+        const px = two ? 15 : fit.px;
         return (
-          <text
+          <g
             key={p.no}
-            x={p.centroid.x}
-            y={-p.centroid.y}
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize={px / s}
-            className="num"
-            fontWeight={550}
-            fill="var(--ink)"
+            transform={`translate(${p.centroid.x} ${-p.centroid.y}) rotate(${-upright(layout.theta + (fit.turned ? 90 : 0))})`}
           >
-            {p.no}
-          </text>
+            <text
+              y={two ? -8 / s : 0}
+              dominantBaseline="central"
+              fontSize={px / s}
+              fontWeight={two ? 600 : 550}
+            >
+              {p.no}
+            </text>
+            {two && (
+              <text y={10 / s} dominantBaseline="central" fontSize={11.5 / s}>
+                {size}
+              </text>
+            )}
+          </g>
         );
       })}
     </g>

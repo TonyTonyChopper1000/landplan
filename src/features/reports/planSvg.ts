@@ -1,5 +1,6 @@
 // Pure SVG string for exports (paper styling regardless of UI theme).
 import { bbox, regionToPath, polyToPath } from '../../engine/geometry';
+import { drawingOf } from '../../engine/drawing';
 import type { Layout, Plot } from '../../engine/types';
 import { ACRE } from '../../engine/geometry';
 import { profileOf } from '../../rules/profiles';
@@ -10,6 +11,8 @@ import { siteIsGeoreferenced } from '../../lib/geo';
 const INK = PRINT.ink;
 const BAND = (p: Plot) =>
   PRINT.bands[p.irregular ? 4 : p.sizeSqYd <= 200 ? 0 : p.sizeSqYd <= 300 ? 1 : p.sizeSqYd <= 450 ? 2 : 3];
+/** Plots and their key share it, so the key always matches. */
+const BAND_OPACITY = 0.5;
 const OPEN: Record<string, string> = { park: PRINT.park, util: PRINT.util, social: PRINT.social };
 export const YIELD_NOTICE = 'Yield study only, not a submission drawing';
 const esc = (s: string) =>
@@ -18,9 +21,10 @@ const esc = (s: string) =>
 /** The plan drawn in world metres (y flipped). */
 export function planGroup(layout: Layout, numbers = true): string {
   const parts: string[] = [];
-  parts.push(
-    `<path d="${polyToPath(layout.parcel)}" fill="${PRINT.road}" stroke="${INK}" stroke-width="0.6"/>`,
-  );
+  const d = drawingOf(layout);
+  const text = (x: number, y: number, angle: number, size: number, fill: string, words: string) =>
+    `<text transform="translate(${x.toFixed(2)} ${(-y).toFixed(2)}) rotate(${(-angle).toFixed(2)})" font-size="${size}" text-anchor="middle" dominant-baseline="central" font-family="Helvetica, Arial, sans-serif" fill="${fill}">${words}</text>`;
+  parts.push(`<path d="${polyToPath(layout.parcel)}" fill="${PRINT.road}"/>`);
   for (const b of layout.buffers)
     parts.push(
       `<path d="${regionToPath(b.region)}" fill="url(#hb)" stroke="${PRINT.buffer}" stroke-width="0.25" stroke-dasharray="1.5 1.5"/>`,
@@ -39,6 +43,10 @@ export function planGroup(layout: Layout, numbers = true): string {
     parts.push(
       `<path d="${regionToPath(o.region)}" fill="${OPEN[o.use]}" stroke="${PRINT.parkEdge}" stroke-width="0.3" fill-rule="evenodd"/>`,
     );
+  for (const t of d.trees)
+    parts.push(
+      `<circle cx="${t.x.toFixed(2)}" cy="${(-t.y).toFixed(2)}" r="${t.r.toFixed(2)}" fill="${PRINT.parkEdge}" fill-opacity="0.35" stroke="${PRINT.parkEdge}" stroke-width="0.15"/>`,
+    );
   for (const r of layout.roadRuns)
     parts.push(
       `<line x1="${r.a.x.toFixed(2)}" y1="${(-r.a.y).toFixed(2)}" x2="${r.b.x.toFixed(2)}" y2="${(-r.b.y).toFixed(2)}" stroke="${PRINT.roadEdge}" stroke-width="0.25" stroke-dasharray="3 2"/>`,
@@ -47,9 +55,25 @@ export function planGroup(layout: Layout, numbers = true): string {
     parts.push(`<path d="${regionToPath(layout.splays)}" fill="#0b86d3" fill-opacity="0.35"/>`);
   for (const p of layout.plots) {
     const d = regionToPath(p.region);
-    parts.push(`<path d="${d}" fill="${BAND(p)}" fill-opacity="0.4" stroke="${INK}" stroke-width="0.18"/>`);
+    parts.push(
+      `<path d="${d}" fill="${BAND(p)}" fill-opacity="${BAND_OPACITY}" stroke="${INK}" stroke-width="0.18"/>`,
+    );
     if (p.mortgaged) parts.push(`<path d="${d}" fill="url(#hm)"/>`);
   }
+  // Line weights step up from plot to block to boundary.
+  parts.push(
+    `<path d="${regionToPath(d.blocks)}" fill="none" stroke="${INK}" stroke-width="0.35"/>`,
+    `<path d="${polyToPath(layout.parcel)}" fill="none" stroke="${INK}" stroke-width="0.8"/>`,
+  );
+  for (const r of d.roads)
+    if (r.room > 24 && r.width > 5)
+      parts.push(
+        `<g transform="translate(${r.at.x.toFixed(2)} ${(-r.at.y).toFixed(2)}) rotate(${(-r.angle).toFixed(2)})"><rect x="-6.5" y="-1.8" width="13" height="3.6" fill="${PRINT.road}"/></g>`,
+        text(r.at.x, r.at.y, r.angle, 3, PRINT.muted, r.text),
+      );
+  for (const e of d.edges)
+    if (e.room > 20)
+      parts.push(text(e.at.x + e.out.x * 3.6, e.at.y + e.out.y * 3.6, e.angle, 3.4, INK, e.text));
   if (numbers)
     for (const p of layout.plots)
       parts.push(
@@ -154,7 +178,7 @@ ${DEFS}
 ${rows.map(([kk, v], i) => `<text x="${tx + 4}" y="${y0 + 3 + i * step}" font-size="2.6" fill="${PRINT.muted}">${kk}</text><text x="${tx + 4}" y="${y0 + 7.2 + i * step}" font-size="3.4" fill="${INK}">${esc(v)}</text>`).join('\n')}
 <text x="${tx + 4}" y="${a0}" font-size="3.4" font-weight="bold" fill="${INK}">Area statement</text>
 ${lines.map((l, i) => `<text x="${tx + 4}" y="${a0 + 6 + i * 4.6}" font-size="2.9" fill="${INK}">${esc(l.label)}</text><text x="${tx + tbW - 18}" y="${a0 + 6 + i * 4.6}" font-size="2.9" text-anchor="end" fill="${INK}">${Math.round(l.m2).toLocaleString('en-IN')} m²</text><text x="${tx + tbW - 4}" y="${a0 + 6 + i * 4.6}" font-size="2.9" text-anchor="end" fill="${PRINT.muted}">${((l.m2 / layout.gross) * 100).toFixed(1)}%</text>`).join('\n')}
-${key.map(([fill, label], i) => `<rect x="${tx + 4 + (i % 2) * 46}" y="${a0 + 12 + lines.length * 4.6 + Math.floor(i / 2) * 5}" width="4" height="3" fill="${fill}" stroke="${INK}" stroke-width="0.15"/><text x="${tx + 10 + (i % 2) * 46}" y="${a0 + 14.5 + lines.length * 4.6 + Math.floor(i / 2) * 5}" font-size="2.6" fill="${INK}">${label}</text>`).join('\n')}
+${key.map(([fill, label], i) => `<rect x="${tx + 4 + (i % 2) * 46}" y="${a0 + 12 + lines.length * 4.6 + Math.floor(i / 2) * 5}" width="4" height="3" fill="${fill}" fill-opacity="${fill.startsWith('url') ? 1 : BAND_OPACITY}" stroke="${INK}" stroke-width="0.15"/><text x="${tx + 10 + (i % 2) * 46}" y="${a0 + 14.5 + lines.length * 4.6 + Math.floor(i / 2) * 5}" font-size="2.6" fill="${INK}">${label}</text>`).join('\n')}
 <rect x="${tx + 3}" y="${m + fh - 21}" width="${tbW - 6}" height="18" fill="none" stroke="${PRINT.accent}" stroke-width="0.5"/>
 <text x="${tx + 7}" y="${m + fh - 14.5}" font-size="3.8" font-weight="bold" fill="${PRINT.accent}">Yield study only</text>
 <text x="${tx + 7}" y="${m + fh - 9.8}" font-size="2.7" fill="${PRINT.accent}">Not a submission drawing.</text>

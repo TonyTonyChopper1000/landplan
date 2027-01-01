@@ -193,7 +193,10 @@ export function startAutosave(): () => void {
   };
   const schedule = (ms = 1200) => {
     window.clearTimeout(timer);
-    timer = window.setTimeout(() => void save(), ms);
+    timer = window.setTimeout(() => {
+      timer = 0;
+      void save();
+    }, ms);
   };
   const u1 = useProject.subscribe((s, p) => s.params !== p.params && schedule());
   const u2 = useScenarios.subscribe((s, p) => {
@@ -211,8 +214,13 @@ export function startAutosave(): () => void {
   });
   const onHide = () => document.visibilityState === 'hidden' && void save();
   document.addEventListener('visibilitychange', onHide);
+  // By the time a closing page is hidden it is too late to finish writing, so a waiting edit is saved as it starts to leave.
+  const onLeave = () => {
+    if (timer) void flush();
+  };
+  window.addEventListener('beforeunload', onLeave);
   // Retry buttons and leaving a page both save straight away.
-  flush = () => (window.clearTimeout(timer), save());
+  flush = () => (window.clearTimeout(timer), (timer = 0), save());
   return () => {
     window.clearTimeout(timer);
     u1();
@@ -220,5 +228,6 @@ export function startAutosave(): () => void {
     u2();
     u3();
     document.removeEventListener('visibilitychange', onHide);
+    window.removeEventListener('beforeunload', onLeave);
   };
 }

@@ -64,7 +64,10 @@ function Entity({
           fill={color}
           opacity={ghost ? 0.7 : 1}
           transform={`rotate(${-e.rot} ${e.p.x} ${-e.p.y})`}
-          style={{ fontFamily: 'var(--font-mono, monospace)' }}
+          className="num"
+          stroke="var(--paper)"
+          strokeWidth={4 / s}
+          paintOrder="stroke"
           textDecoration={sel ? 'underline' : undefined}
         >
           {e.text}
@@ -118,7 +121,10 @@ function Entity({
             fill={color}
             textAnchor="middle"
             transform={`rotate(${-ang} ${m.x} ${-m.y})`}
-            style={{ fontFamily: 'var(--font-mono, monospace)' }}
+            className="num"
+            stroke="var(--paper)"
+            strokeWidth={4 / s}
+            paintOrder="stroke"
           >
             {fmt(L)}
           </text>
@@ -191,6 +197,7 @@ export function CadSvg({
   box,
   theta,
   gathering,
+  live,
 }: {
   doc: CadDoc;
   scale: number;
@@ -202,8 +209,12 @@ export function CadSvg({
   box: { a: Pt; b: Pt } | null;
   theta: number;
   gathering: boolean;
+  /** CAD mode is on. */ live: boolean;
 }) {
-  const colour = new Map(doc.layers.map((l) => [l.id, l.color]));
+  // Layer colours are picked for the night-blue sheet. On the plain plan they lean towards the ink, so none vanish.
+  const colour = new Map(
+    doc.layers.map((l) => [l.id, live ? l.color : `color-mix(in srgb, ${l.color} 55%, var(--ink))`]),
+  );
   const shown = new Set(doc.layers.filter((l) => l.visible).map((l) => l.id));
   const sel = new Set(selected);
   const selEnts = doc.entities.filter((e) => sel.has(e.id));
@@ -228,7 +239,7 @@ export function CadSvg({
       for (const e of selEnts) preview.push(rotateAbout(e, pts[0], angleOf(pts[0], cursor)));
     if (tool === 'mirror' && last) for (const e of selEnts) preview.push(mirrorAcross(e, pts[0], cursor));
   }
-  const live =
+  const reading =
     tool !== 'select' && last && cursor && !gathering
       ? { L: dist(last, cursor), a: angleOf(last, cursor) }
       : null;
@@ -261,7 +272,7 @@ export function CadSvg({
       {pts.map((q, i) => (
         <circle key={`pt${i}`} cx={q.x} cy={-q.y} r={3 / s} fill="var(--accent)" />
       ))}
-      {live && cursor && (
+      {reading && cursor && (
         <text
           x={cursor.x}
           y={-cursor.y}
@@ -274,7 +285,7 @@ export function CadSvg({
           stroke="var(--label)"
           strokeWidth={3 / s}
         >
-          {`${fmt(live.L)} m < ${((live.a + 360) % 360).toFixed(1)}°`}
+          {`${fmt(reading.L)} m < ${((reading.a + 360) % 360).toFixed(1)}°`}
         </text>
       )}
       {box && (
