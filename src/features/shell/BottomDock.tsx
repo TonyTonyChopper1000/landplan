@@ -76,7 +76,7 @@ export function CanvasSummary() {
   const { layout, fin, tally } = useDerived();
   const units = useUi((s) => s.units);
   const [open, setOpen] = useState(false);
-  if (!layout || !fin) return <div className="h-11 shrink-0 border-t border-line bg-surface" />;
+  if (!layout || !fin) return <div className="h-16 shrink-0 border-t border-line bg-surface" />;
   const g = layout.gross || 1;
   const v = landShares(layout);
   const apt = apartmentKpis(layout);
@@ -111,12 +111,18 @@ export function CanvasSummary() {
   ];
   return (
     <section aria-label="Layout summary" className="shrink-0 border-t border-line bg-surface px-3">
-      <div className="flex min-h-11 items-center gap-x-5 gap-y-0.5 max-md:gap-x-3">
-        <dl className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-5 gap-y-0.5 text-[14px] max-md:gap-x-3">
+      <div className="flex min-h-16 items-center gap-x-5 max-md:min-h-14">
+        <dl className="flex min-w-0 flex-1 flex-wrap items-end gap-x-10 gap-y-1 py-1.5 max-md:gap-x-5">
           {head.map(([k, x]) => (
-            <div key={k} className="flex items-baseline gap-1.5">
-              <dt className={k === 'Checks' ? 'sr-only' : 'text-muted'}>{k}</dt>
-              <dd className="font-semibold">
+            <div key={k}>
+              <dt className="text-[13px] leading-tight text-muted">{k}</dt>
+              <dd
+                className={
+                  k === 'Checks'
+                    ? 'text-[15px] leading-[30px] font-semibold max-md:leading-6'
+                    : 'num stone text-[26px] leading-[30px] max-md:text-[20px] max-md:leading-6'
+                }
+              >
                 <Figure watch={x}>{x}</Figure>
               </dd>
             </div>
@@ -138,7 +144,7 @@ export function CanvasSummary() {
             {all.map(([k, x]) => (
               <div key={k}>
                 <dt className="text-[13px] text-muted">{k}</dt>
-                <dd className="text-[16px] font-semibold">
+                <dd className="stone text-[19px]">
                   <Figure watch={x}>{x}</Figure>
                 </dd>
               </div>

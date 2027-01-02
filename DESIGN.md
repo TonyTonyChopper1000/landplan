@@ -24,6 +24,16 @@ python scripts/landing/compose.py shots/landing hero public
 
 `scripts/landing/scenes.mjs` takes the raw aerial and living room pictures.
 
+## Studio
+
+The homepage shows a building and, under the waterline, the drawing of it. The Studio keeps both halves: the plan is the finished drawing, and CAD tools turn the same plan into line work on night blue.
+
+- The header is the homepage sky (`.dusk-bar`, `.dusk-tabs` in `src/styles/site.css`), dark in both themes. The open view sits on the amber horizon line, the only amber in the app.
+- `src/engine/drawing.ts` works out block outlines, road and edge labels, number sizes and trees. The screen and the printed sheets both read it.
+- Three line weights: plot 0.7, block 1.1, boundary 2.6. A label appears only when its own space has room for it.
+- Trees are illustration. They do not change any figure.
+- The CAD sheet is the class `.sheet` with `data-scheme="dark"`. Its tools are docked, so nothing covers the drawing.
+
 ## Colour decision
 
 **Chosen: white and sky blue** (background `#FFFFFF`, text `#08243C`, action `#0878BD`, selection tint `#DCF1FE`, sky `#6FC6F7`).

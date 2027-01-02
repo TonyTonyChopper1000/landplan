@@ -435,10 +435,10 @@ export function useCadEditor({ enabled, layout, scale, toWorld, local, pan }: Ar
   };
 
   const svg: ReactNode = on ? (
-    <CadSvg doc={doc} scale={scale} selected={selected} tool={tool} pts={pts} cursor={cursor ? resolve(cursor).p : null} snap={snap} box={box} theta={theta} gathering={gather.current} />
+    <CadSvg doc={doc} scale={scale} selected={selected} tool={tool} pts={pts} cursor={cursor ? resolve(cursor).p : null} snap={snap} box={box} theta={theta} gathering={gather.current} live />
   ) : (
     // Drawings stay visible (read-only) when CAD mode is off.
-    <CadSvg doc={doc} scale={scale} selected={[]} tool="select" pts={[]} cursor={null} snap={null} box={null} theta={theta} gathering={false} />
+    <CadSvg doc={doc} scale={scale} selected={[]} tool="select" pts={[]} cursor={null} snap={null} box={null} theta={theta} gathering={false} live={false} />
   );
 
   return { on, onDown, onMove, onUp, svg, startTool, erase, submit, cursorWorld: cursor };

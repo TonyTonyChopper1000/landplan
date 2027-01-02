@@ -264,7 +264,8 @@ export const SECTIONS_1: DocSection[] = [
         <h3>CAD tools</h3>
         <p>
           Turn on <b>CAD tools</b> to draw lines, shapes, text and dimensions over the plan on their own
-          layers. You can type commands and exact distances. Your drawing is included in the DXF. It does not
+          layers. The plan turns dark while you draw, and the line at the bottom says what each tool needs
+          next. You can type commands and exact distances. Your drawing is included in the DXF. It does not
           change the generated layout.
         </p>
       </>

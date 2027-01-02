@@ -240,7 +240,7 @@ which ("Neon cloud" / "this browser") and the save state.
    (roads draw, blocks fade, plots ripple outward); canvas renderer above 600 plots; designed empty state
    with the three most effective one-click fixes.
    **CAD mode** (CAD button on the plan; `src/engine/cad.ts`, `src/features/cad/`): draft over the
-   generated layout. Tools: Select, Line (L), Polyline (PL, C closes), Rectangle (REC), Circle (C),
+   generated layout, shown as line work on a dark sheet with the tools docked around it. Tools: Select, Line (L), Polyline (PL, C closes), Rectangle (REC), Circle (C),
    Text (T), Dimension (DIM), Move (M), Copy (CO), Rotate (RO), Mirror (MI), Erase (E / Del).
    Object snaps to endpoints, intersections, midpoints, centres and perpendicular (F3), over both
    drawings and the layout (plot corners, parcel and open-space edges, road centrelines). Ortho (F8 or

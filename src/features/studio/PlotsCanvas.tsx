@@ -5,7 +5,19 @@ import { useUi } from '@/state/ui';
 import { bandColor } from './style';
 
 /** Canvas renderer used above ~600 plots; SVG stays for overlays. */
-export function PlotsCanvas({ layout, view, w, h }: { layout: Layout; view: View; w: number; h: number }) {
+export function PlotsCanvas({
+  layout,
+  view,
+  w,
+  h,
+  sheet,
+}: {
+  layout: Layout;
+  view: View;
+  w: number;
+  h: number;
+  /** Drawn as line work, for CAD. */ sheet: boolean;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const theme = useUi((s) => s.theme);
   useEffect(() => {
@@ -16,11 +28,26 @@ export function PlotsCanvas({ layout, view, w, h }: { layout: Layout; view: View
     c.height = h * dpr;
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    const css = getComputedStyle(document.documentElement);
+    const css = getComputedStyle(c);
     const resolve = (v: string) => css.getPropertyValue(v.slice(4, -1)).trim() || '#888';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.lineWidth = 0.8;
+    // The same hatch as the SVG drawing, for plots mortgaged to the authority.
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 7;
+    const t = tile.getContext('2d');
+    if (t) {
+      t.strokeStyle = resolve('var(--mortgage)');
+      t.globalAlpha = 0.7;
+      for (const o of [-7, 0, 7]) {
+        t.moveTo(o - 1, 8);
+        t.lineTo(o + 8, -1);
+      }
+      t.stroke();
+    }
+    const hatch = ctx.createPattern(tile, 'repeat');
+    const ink = resolve('var(--ink)');
+    ctx.lineWidth = 0.7;
     for (const p of layout.plots) {
       const col = resolve(bandColor(p));
       ctx.beginPath();
@@ -33,14 +60,20 @@ export function PlotsCanvas({ layout, view, w, h }: { layout: Layout; view: View
         });
         ctx.closePath();
       }
-      ctx.globalAlpha = 0.34;
+      ctx.globalAlpha = sheet ? 0.12 : 0.52;
       ctx.fillStyle = col;
       ctx.fill('evenodd');
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = col;
+      if (p.mortgaged && hatch) {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = hatch;
+        ctx.fill('evenodd');
+      }
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = ink;
       ctx.stroke();
+      ctx.globalAlpha = 1;
     }
-  }, [layout, view, w, h, theme]);
+  }, [layout, view, w, h, theme, sheet]);
   return (
     <canvas
       ref={ref}

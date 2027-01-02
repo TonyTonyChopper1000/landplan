@@ -97,7 +97,7 @@ export function TopBar() {
   ];
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-line bg-surface px-2 md:px-3">
+    <header data-scheme="dark" className="dusk-bar flex h-14 shrink-0 items-center gap-1 px-2 md:px-3">
       <a
         {...link(saved ? '/projects' : '/')}
         title={saved ? 'All projects' : 'Home'}

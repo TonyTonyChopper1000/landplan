@@ -30,3 +30,66 @@
   stroke-width: 1;
   opacity: 0.55;
 }
+
+/* The app's own pages: headings set like the homepage, a step smaller. */
+.page-title {
+  font-size: clamp(30px, 2.9vw, 42px);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+}
+
+/* Studio header: the homepage sky at blue hour, in both themes. The open view sits on the horizon line. */
+.dusk-bar,
+.dusk-tabs {
+  --surface: #0e2f40;
+  --sunken: #1a4355;
+  --line: #2a5467;
+  --tint: #1d4a5e;
+  --action: #ffffff;
+  --action-hover: #dbeef4;
+  --on-action: #08243c;
+  color: var(--ink);
+}
+.dusk-bar {
+  background: linear-gradient(#113a4e, #0b2a3a);
+}
+.dusk-tabs {
+  background: linear-gradient(#0b2a3a, #08212e);
+}
+.horizon {
+  background: #f8a755;
+}
+
+/* Trees on the plan, and the CAD sheet: the same plan as line work, like the reflection on the homepage. */
+.canopy {
+  fill: color-mix(in srgb, var(--park-edge) 30%, var(--park));
+  stroke: color-mix(in srgb, var(--park-edge) 80%, var(--ink));
+  stroke-width: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+.crown {
+  fill: color-mix(in srgb, var(--park-edge) 46%, var(--park));
+}
+.sheet[data-scheme='dark'] {
+  --paper: #08212e;
+  --surface: #0c2938;
+  --ground: #08212e;
+  --sunken: #16394a;
+  --line: #21475a;
+  --road: #0b2735;
+  --grid: #0f2e3d;
+  color: var(--ink);
+}
+.sheet .plot {
+  fill-opacity: 0.16;
+}
+.sheet .kerb,
+.sheet .verge,
+.sheet .crown {
+  display: none;
+}
+.sheet .canopy {
+  fill: none;
+  stroke-opacity: 0.55;
+}

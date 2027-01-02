@@ -11,7 +11,7 @@ import { houseBlocked, plotKey } from '@/house/link';
 import { len } from '@/house/drawing';
 import { t } from '@/i18n';
 import { useHouses } from '@/state/scenarios';
-import { bandColor } from './style';
+import { plotFill } from './style';
 import { designHouse, openHouse } from './houses';
 
 export const STATUSES: PlotStatus[] = ['Available', 'Held', 'Booked', 'Sold', 'Mortgaged'];
@@ -77,9 +77,9 @@ function PlotCard({ p }: { p: Plot }) {
           <i
             aria-hidden
             className="h-4 w-4 rounded-sm border border-line-strong"
-            style={{ background: `color-mix(in srgb, ${bandColor(p)} 45%, var(--paper))` }}
+            style={{ background: plotFill(p) }}
           />
-          <h3 className="num text-[22px] font-bold">Plot {p.no}</h3>
+          <h3 className="num stone text-[30px] leading-tight">Plot {p.no}</h3>
         </div>
         <p className="num mt-1 text-[14px] text-muted">
           {len(p.width, 'ft')} × {len(p.depth, 'ft')}, {facingName(p.facing).toLowerCase()} facing
@@ -136,7 +136,7 @@ function Bulk({ plots }: { plots: Plot[] }) {
   const same = new Set(plots.map((p) => statusOf(p, params.inventory)));
   return (
     <div className="space-y-4">
-      <h3 className="num text-[20px] font-bold">{plots.length} plots selected</h3>
+      <h3 className="num stone text-[26px] leading-tight">{plots.length} plots selected</h3>
       <Rows
         rows={[
           [
@@ -237,9 +237,7 @@ export function InspectorPanel() {
       aria-label="Inspector"
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-line pr-1.5 pl-4">
-        <span className="font-display text-[16px] font-semibold">
-          {selected.length ? 'Selection' : 'Layout'}
-        </span>
+        <span className="stone text-[19px]">{selected.length ? 'Selection' : 'Layout'}</span>
         <span className="flex">
           <IconButton
             icon={pinned ? 'unpin' : 'pin'}

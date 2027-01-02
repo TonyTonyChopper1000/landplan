@@ -28,7 +28,7 @@ export function SitePanel() {
   return (
     <div>
       <p className="num text-[14px]">
-        <span className="text-[18px] font-semibold">{(a / ACRE).toFixed(2)} acres</span>
+        <span className="stone text-[30px] leading-tight">{(a / ACRE).toFixed(2)} acres</span>
         <span className="block text-[13px] text-muted">
           {fmtInt(a)} m², or {(a / GUNTA).toFixed(1)} guntas
         </span>

@@ -24,11 +24,55 @@ export function StudioView() {
   const [sat, setSat] = useState(false);
   const cadOn = useCad((s) => s.on);
   const geo = !!params && siteIsGeoreferenced(params.site);
+  const layers = (
+    <div
+      className="absolute top-3 left-3 z-20 flex gap-0.5 rounded bg-surface p-1 shadow-[var(--shadow-pop)]"
+      role="group"
+      aria-label="Drawing layers"
+      data-ui
+    >
+      <Button
+        size="sm"
+        aria-pressed={sat && geo}
+        reason={geo ? null : 'This site has no location yet. Trace it on the map or import a KML file.'}
+        onClick={() => {
+          if (!sat) useCad.setState({ on: false });
+          setSat((v) => !v);
+        }}
+      >
+        <Icon name="map" size={16} /> Satellite
+      </Button>
+      {!mobile && (
+        <Button
+          size="sm"
+          aria-pressed={cadOn}
+          title="Draw lines, text and dimensions over the layout"
+          onClick={() => {
+            useCad.setState({ on: !cadOn, selected: [] });
+            if (cadOn) return;
+            setSat(false);
+            useUi.setState({ tool: 'select', selected: [], hover: null });
+          }}
+        >
+          <Icon name="draw" size={16} /> CAD tools
+        </Button>
+      )}
+      {focus && (
+        <Button size="sm" onClick={() => useUi.setState({ focus: false })}>
+          <Icon name="close" size={15} /> Leave focus
+        </Button>
+      )}
+    </div>
+  );
   return (
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="relative min-h-0 flex-1">
-          {layout ? <PlanCanvas layout={layout} /> : <div className="drawing-ground h-full" />}
+          {layout ? (
+            <PlanCanvas layout={layout} corner={layers} />
+          ) : (
+            <div className="drawing-ground h-full" />
+          )}
           {layout && params && layout.plots.length === 0 && !apartmentKpis(layout)?.list.length && (
             <NoPlots params={params} />
           )}
@@ -44,42 +88,6 @@ export function StudioView() {
             <Suspense fallback={<div className="skeleton absolute inset-0" />}>
               <SatellitePlan layout={layout} />
             </Suspense>
-          )}
-          {layout && (
-            <div
-              className="absolute top-3 left-3 z-20 flex gap-1 rounded bg-surface p-1 shadow-[var(--shadow-pop)]"
-              role="group"
-              aria-label="Drawing layers"
-            >
-              <Button
-                size="sm"
-                aria-pressed={sat && geo}
-                reason={
-                  geo ? null : 'This site has no location yet. Trace it on the map or import a KML file.'
-                }
-                onClick={() => setSat((v) => !v)}
-              >
-                Satellite
-              </Button>
-              {!mobile && (
-                <Button
-                  size="sm"
-                  aria-pressed={cadOn}
-                  title="Draw lines, text and dimensions over the layout"
-                  onClick={() => {
-                    useCad.setState({ on: !cadOn, selected: [] });
-                    if (!cadOn) useUi.setState({ tool: 'select', selected: [], hover: null });
-                  }}
-                >
-                  CAD tools
-                </Button>
-              )}
-              {focus && (
-                <Button size="sm" onClick={() => useUi.setState({ focus: false })}>
-                  <Icon name="close" size={15} /> Leave focus
-                </Button>
-              )}
-            </div>
           )}
           {mapTrace && (
             <Suspense fallback={<div className="skeleton absolute inset-0" />}>

@@ -125,7 +125,7 @@ export function ScheduleBar<G extends string>({
     <div className="border-b border-line bg-ground px-4 pt-5 pb-3 md:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-[24px] leading-tight font-semibold md:text-[28px]">{title}</h1>
+          <h1 className="page-title">{title}</h1>
           <p className="num mt-1 text-[14px] text-muted" role="status">
             {count}
           </p>
